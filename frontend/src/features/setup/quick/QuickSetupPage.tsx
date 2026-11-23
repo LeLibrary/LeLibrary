@@ -1,8 +1,8 @@
 import { useEffect, useMemo, useState } from 'react';
 import { ConfirmModal } from '@/features/setup/shared/Modal';
 import { ManifestResult } from '@/features/setup/shared/ManifestResult';
-import { ProviderKeys } from '@/features/setup/shared/sections';
-import { MetadataKeyCards } from '@/features/setup/shared/ApiKeysSection';
+import { ApiKeysAccordion } from '@/features/setup/shared/ApiKeysSection';
+import { Accordion } from '@/features/setup/shared/Accordion';
 import {
   EMPTY_FORMATTING,
   FormattingSection,
@@ -267,40 +267,48 @@ export function QuickSetupPage({ edit, previewOpen }: { edit?: EditMode; preview
         }}
       >
         <TierStep id="providers" title="Connect your library" lede="Choose the debrid service where your files are saved. You can connect more than one.">
-          <ProviderKeys
-            values={keys} onChange={setKeys}
-            {...(edit ? { savedServices: edit.savedServices, revealSaved: revealEdit, onRemove: edit.onRemoveKey } : {})}
-          />
-          <h3 className="qs-sub"><strong>Match titles and artwork</strong><span>TMDB required · TVDB and OMDb optional</span></h3>
-          <MetadataKeyCards
-            values={keys} onChange={setKeys}
-            {...(edit ? { savedServices: edit.savedServices, revealSaved: revealEdit, onRemove: edit.onRemoveKey } : {})}
-          />
-          <LibraryRowsCard value={libraryRows} onChange={setLibraryRows} hideAnime={extras.hideAnime} />
+          <div className="qs-accordions qs-setup-page">
+            <ApiKeysAccordion keys={keys} onKeys={setKeys} edit={edit} revealSaved={revealEdit} />
+            <Accordion title="Library rows" icon="🎬" desc="The rows LeLibrary adds to your Home screen.">
+              <LibraryRowsCard value={libraryRows} onChange={setLibraryRows} hideAnime={extras.hideAnime} />
+            </Accordion>
+          </div>
         </TierStep>
 
         <TierStep id="artwork" title="Posters" lede="Pick a look. The preview updates as you choose.">
-          <PostersSection draft={posters} keys={keys} onDraft={setPosters} onKeys={setKeys} savedServices={edit?.savedServices} />
+          <div className="qs-accordions qs-setup-page">
+            <Accordion title="Posters" icon="🖼️" desc="Poster provider and the live preview.">
+              <PostersSection draft={posters} keys={keys} onDraft={setPosters} onKeys={setKeys} savedServices={edit?.savedServices} />
+            </Accordion>
+          </div>
         </TierStep>
 
         <TierStep id="stream-look" title="Playback style" lede="Choose how your library files appear in the player.">
-          <h3 className="qs-sub"><strong>Badge packs</strong><span>Nuvio</span></h3>
-          <BadgePackStrip
-            pack={badgePack.pack}
-            customUrl={badgePack.url}
-            onChange={(next) => setBadgePack(next.pack === 'custom' ? next : { pack: next.pack, url: badgePack.url })}
-          />
-          <h3 className="qs-sub"><strong>Stream display style</strong><span>Stremio and Nuvio</span></h3>
-          <StreamStylePicker draft={formatting} onPick={pickPreset}>
-            <FormattingSection draft={formatting} onChange={setFormatting} templatesOnly />
-          </StreamStylePicker>
-          <OptionsCard label="Library options" chips={quickExtrasChips(extras)}>
-            <QuickExtrasFields draft={extras} onChange={setExtras} />
-          </OptionsCard>
+          <div className="qs-accordions qs-setup-page">
+            <Accordion title="Formatting" icon="🎨" desc="Badge packs, stream display and library options.">
+              <h3 className="qs-sub"><strong>Badge packs</strong><span>Nuvio</span></h3>
+              <BadgePackStrip
+                pack={badgePack.pack}
+                customUrl={badgePack.url}
+                onChange={(next) => setBadgePack(next.pack === 'custom' ? next : { pack: next.pack, url: badgePack.url })}
+              />
+              <h3 className="qs-sub"><strong>Stream display style</strong><span>Stremio and Nuvio</span></h3>
+              <StreamStylePicker draft={formatting} onPick={pickPreset}>
+                <FormattingSection draft={formatting} onChange={setFormatting} templatesOnly />
+              </StreamStylePicker>
+              <OptionsCard label="Library options" chips={quickExtrasChips(extras)}>
+                <QuickExtrasFields draft={extras} onChange={setExtras} />
+              </OptionsCard>
+            </Accordion>
+          </div>
         </TierStep>
 
         <TierStep id="favourites" title="Favourites" lede="Keep the films and shows you care about in one place. They show in the Hub's Favourites folder and on the Releases page.">
-          <FavouritesSection uuid={edit?.uuid ?? null} editToken={edit?.editToken ?? null} locked={edit?.locked === true} />
+          <div className="qs-accordions qs-setup-page">
+            <Accordion title="Favourites" icon="⭐" desc="Your own picks from your library.">
+              <FavouritesSection uuid={edit?.uuid ?? null} editToken={edit?.editToken ?? null} locked={edit?.locked === true} />
+            </Accordion>
+          </div>
         </TierStep>
 
         {edit ? (

@@ -273,7 +273,7 @@ describe('old key layouts are gone', () => {
   });
 
   it('gives Quick Look the shared cards for TMDB, TVDB and OMDb (no MDBList)', () => {
-    expect(read('quick/QuickSetupPage.tsx')).toContain('<MetadataKeyCards');
+    expect(read('quick/QuickSetupPage.tsx')).toContain('<ApiKeysAccordion');
     expect(read('quick/QuickSetupPage.tsx')).not.toContain('mdblist=');
   });
 });
