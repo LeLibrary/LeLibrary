@@ -68,9 +68,10 @@ function serviceStatus(def: ServiceDef, keys: SetupKeysDraft, savedServices: rea
     if ((keys[def.key.field] ?? '').trim()) return 'added';
     return savedServices.includes(def.key.field) ? 'saved' : 'off';
   }
-  // A WebDAV service is only usable when every field it asks for is present:
-  // address, API key (AltMount/NZBDav) and the WebDAV/StremThru login.
-  const fields = serviceFields(def);
+  // A WebDAV service is usable with its address and share login. The
+  // SABnzbd API key is optional (it is for the tool's own stream search), so
+  // it must not keep a working library looking unconfigured.
+  const fields = serviceFields(def).filter((field) => field !== 'altmountApiKey' && field !== 'nzbdavApiKey');
   if (fields.length && fields.every((field) => String(keys[field] ?? '').trim())) return 'added';
   if (fields.length && fields.every((field) => savedServices.includes(field))) return 'saved';
   return 'off';
