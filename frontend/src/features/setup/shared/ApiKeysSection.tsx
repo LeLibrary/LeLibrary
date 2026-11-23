@@ -304,7 +304,6 @@ export function ApiKeysAccordion({ keys, onKeys, edit, revealSaved, children }: 
   const summary = apiKeysSummary({ keys, savedServices: edit?.savedServices, mdblistName });
   return (
     <Accordion title="Services" icon="🧩" summary={summary}>
-      <h3 className="qs-sub"><strong>Services</strong><span>Debrid and Usenet</span></h3>
       <ProviderKeys values={keys} onChange={onKeys} {...reveal} />
       {children}
       <h3 className="qs-sub"><strong>Metadata and lists</strong><span>TMDB required</span></h3>

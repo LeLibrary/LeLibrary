@@ -19,6 +19,7 @@ import { INSTALL_FORM_ID, TierInstall } from '@/features/setup/shared/tier/TierI
 import { useTierPreview } from '@/features/setup/shared/tier/TierPreview';
 import { TierStep } from '@/features/setup/shared/tier/TierChrome';
 import { ShellSidebar, TierShell } from '@/features/setup/shared/tier/TierShell';
+import { useWizardStep } from '@/features/setup/shared/WizardStepper';
 import { turnstileReady } from '@/features/setup/shared/turnstile';
 import { createBlocker, optionalChecks, posterFacts, preferenceFacts, requiredChecks, setupCompletion } from '@/features/setup/shared/tier/shell-model';
 import '@/features/setup/shared/tier/tier.css';
@@ -216,6 +217,9 @@ export function QuickSetupPage({ edit, previewOpen }: { edit?: EditMode; preview
     { id: 'favourites', label: 'Favourites', done: false },
     { id: 'password', label: 'Install', done: passwordReady },
   ], [connected.length, hasTmdb, passwordReady]);
+  // One step at a time, like Settle In: each page is a short card stack
+  // instead of one long scroll. The step tabs and Back move between them.
+  const wizard = useWizardStep(steps.length);
 
   const posterLabel = POSTER_PROVIDERS.find((provider) => provider.id === posters.provider)?.name ?? 'TMDB default';
   const streamLabel = STREAM_PRESETS.find((preset) => preset.id === formatting.preset)?.name ?? 'LeLibrary';
@@ -243,6 +247,7 @@ export function QuickSetupPage({ edit, previewOpen }: { edit?: EditMode; preview
       <TierShell
         tierLabel="Quick Look" name={name} editing={Boolean(edit)}
         steps={steps}
+        active={wizard.step} onStep={wizard.go}
         onPreview={preview.openPreview}
         sidebar={(
           <ShellSidebar
@@ -266,7 +271,7 @@ export function QuickSetupPage({ edit, previewOpen }: { edit?: EditMode; preview
             : null,
         }}
       >
-        <TierStep id="providers" title="Connect your library" lede="Choose the debrid service where your files are saved. You can connect more than one.">
+        <TierStep id="providers" hidden={wizard.step !== 0} title="Connect your library" lede="Choose the debrid service where your files are saved. You can connect more than one.">
           <div className="qs-accordions qs-setup-page">
             <ApiKeysAccordion keys={keys} onKeys={setKeys} edit={edit} revealSaved={revealEdit} />
             <Accordion title="Library rows" icon="🎬" desc="The rows LeLibrary adds to your Home screen.">
@@ -275,7 +280,7 @@ export function QuickSetupPage({ edit, previewOpen }: { edit?: EditMode; preview
           </div>
         </TierStep>
 
-        <TierStep id="artwork" title="Posters" lede="Pick a look. The preview updates as you choose.">
+        <TierStep id="artwork" hidden={wizard.step !== 1} title="Posters" lede="Pick a look. The preview updates as you choose.">
           <div className="qs-accordions qs-setup-page">
             <Accordion title="Posters" icon="🖼️" desc="Poster provider and the live preview.">
               <PostersSection draft={posters} keys={keys} onDraft={setPosters} onKeys={setKeys} savedServices={edit?.savedServices} />
@@ -283,7 +288,7 @@ export function QuickSetupPage({ edit, previewOpen }: { edit?: EditMode; preview
           </div>
         </TierStep>
 
-        <TierStep id="stream-look" title="Playback style" lede="Choose how your library files appear in the player.">
+        <TierStep id="stream-look" hidden={wizard.step !== 2} title="Playback style" lede="Choose how your library files appear in the player.">
           <div className="qs-accordions qs-setup-page">
             <Accordion title="Formatting" icon="🎨" desc="Badge packs, stream display and library options.">
               <h3 className="qs-sub"><strong>Badge packs</strong><span>Nuvio</span></h3>
@@ -303,7 +308,7 @@ export function QuickSetupPage({ edit, previewOpen }: { edit?: EditMode; preview
           </div>
         </TierStep>
 
-        <TierStep id="favourites" title="Favourites" lede="Keep the films and shows you care about in one place. They show in the Hub's Favourites folder and on the Releases page.">
+        <TierStep id="favourites" hidden={wizard.step !== 3} title="Favourites" lede="Keep the films and shows you care about in one place. They show in the Hub's Favourites folder and on the Releases page.">
           <div className="qs-accordions qs-setup-page">
             <Accordion title="Favourites" icon="⭐" desc="Your own picks from your library.">
               <FavouritesSection uuid={edit?.uuid ?? null} editToken={edit?.editToken ?? null} locked={edit?.locked === true} />
@@ -312,11 +317,11 @@ export function QuickSetupPage({ edit, previewOpen }: { edit?: EditMode; preview
         </TierStep>
 
         {edit ? (
-          <TierStep id="password" title="Save your changes" lede="Nothing changes until you save. Your install link stays the same.">
+          <TierStep id="password" hidden={wizard.step !== 4} title="Save your changes" lede="Nothing changes until you save. Your install link stays the same.">
             {edit.renderFinish({ name: { value: name, onChange: setName } })}
           </TierStep>
         ) : (
-        <TierStep id="password" title="Create your install link" lede="Set a password to protect future edits. Your player won’t ask for it when you watch.">
+        <TierStep id="password" hidden={wizard.step !== 4} title="Create your install link" lede="Set a password to protect future edits. Your player won’t ask for it when you watch.">
           <TierInstall
             password={creation.password} confirmation={creation.confirmation} error={creation.error}
             onPassword={creation.setPassword} onConfirmation={creation.setConfirmation}
