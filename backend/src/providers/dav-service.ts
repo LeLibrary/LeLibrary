@@ -66,7 +66,9 @@ function makeDavService(spec: DavServiceSpec) {
   const connection = (config: any) => {
     const url = config && config[spec.urlField];
     if (!String(url || '').trim()) return null;
-    if (spec.apiKeyField && !String((config && config[spec.apiKeyField]) || '').trim()) return null;
+    // The SABnzbd API key is for the tool's own search/stream API; reading the
+    // library only needs the share login. It is collected when the user has
+    // it, but a WebDAV-only setup works.
     const credentials = credentialsFrom(config);
     if (!credentials) return null;
     return davConnectionFrom(url, credentials.user, credentials.password, spec.pathSuffix);
@@ -84,7 +86,6 @@ function makeDavService(spec: DavServiceSpec) {
     async verify(values: any = {}, deps: any = {}) {
       const url = String(values.url || '').trim();
       if (!url) return { valid: false, error: 'bad-url' };
-      if (spec.apiKeyField && !String(values.apiKey || '').trim()) return { valid: false, error: 'bad-key' };
       // The modal sends generic names (url/user/password/apiKey/auth); map
       // them onto this service's fields so one connection rule serves both.
       const config: any = { [spec.urlField]: url };

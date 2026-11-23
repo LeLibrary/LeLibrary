@@ -634,14 +634,15 @@ the server); click it again to change them, or use **Remove this service**.
 The fields follow AIOStreams' service configuration. LeLibrary uses the same
 service's library mount for playback, so it does not need the separate **Public
 URL** field AIOStreams asks for: playback always streams through LeLibrary,
-which keeps the tool private. The API key is stored for the service's own
-streaming/search API and is never shown to players.
+which keeps the tool private. The API key is **optional** for the library: add
+it when you want the service's own stream search, and it stays sealed on the
+server.
 
 Notes:
 
 - **AltMount** should use import strategy `NONE` (Configuration > Import): its
   library is then laid out as categories (`movies`, `tv`, ...) with one folder
-  per release. `SYMLINK` and `STRM` write files for other apps and do not change
+  per release. Paste the WebDAV address AltMount shows (`.../webdav/`). `SYMLINK` and `STRM` write files for other apps and do not change
   that layout. Change the default `usenet` / `usenet` login to your own.
 - **NZBDav** must have its media sharing enabled with a username and password.
 - **StremThru Newz** needs its `newz` and `vault` features enabled. LeLibrary

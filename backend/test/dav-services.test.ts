@@ -35,7 +35,7 @@ const ST_FILES = {
   '/v0/webdav/newz/Heat (1995)/Heat.1995.1080p.mkv': GB,
 };
 
-test('AltMount reads its /webdav/complete tree as a library', async () => {
+test('AltMount reads its /webdav tree as a library', async () => {
   const dav = await createFakeWebdav({ files: ALT_FILES });
   try {
     const items = await altmount.listAltMountLibrary(altConfig(dav), { deps: { cache: memoryCache() } });
@@ -45,16 +45,20 @@ test('AltMount reads its /webdav/complete tree as a library', async () => {
     assert.match(heat.id, /^am:[0-9a-f]{24}$/);
     const file = heat.files.find((f) => f.name.endsWith('.mkv'));
     // Refs stay relative to the service's own folder, so the proxy can add it.
-    assert.equal(webdav.fileRefToPath(file.id), '/Movies/Heat (1995)/Heat.1995.1080p.mkv');
+    // Refs stay relative to the share root, so the proxy rebuilds the full
+    // path (here AltMount's extra /complete level).
+    assert.equal(webdav.fileRefToPath(file.id), '/complete/Movies/Heat (1995)/Heat.1995.1080p.mkv');
   } finally { await dav.close(); }
 });
 
 test('an AltMount address with the content path already in it is not doubled', async () => {
   const dav = await createFakeWebdav({ files: ALT_FILES });
   try {
-    const config = { ...altConfig(dav), altmountUrl: `${dav.url}/webdav/complete` };
-    const items = await altmount.listAltMountLibrary(config, { deps: { cache: memoryCache() } });
-    assert.equal(items.length, 2);
+    const full = await altmount.listAltMountLibrary({ ...altConfig(dav), altmountUrl: `${dav.url}/webdav/complete` }, { deps: { cache: memoryCache() } });
+    assert.equal(full.length, 2);
+    // People copy the share address AltMount shows, .../webdav/, not the root.
+    const share = await altmount.listAltMountLibrary({ ...altConfig(dav), altmountUrl: `${dav.url}/webdav/` }, { deps: { cache: memoryCache() } });
+    assert.equal(share.length, 2);
   } finally { await dav.close(); }
 });
 
@@ -87,10 +91,11 @@ test('StremThru accepts its auth token base64-encoded', async () => {
   } finally { await dav.close(); }
 });
 
-test('the SABnzbd API key is part of the service configuration', async () => {
-  assert.equal(altmount.enabled({ altmountUrl: 'http://x:1', altmountUser: 'u', altmountPassword: 'p' }), false);
-  assert.equal(altmount.enabled({ altmountUrl: 'http://x:1', altmountApiKey: 'k', altmountUser: 'u', altmountPassword: 'p' }), true);
-  assert.deepEqual(await altmount.verifyAltMount({ url: 'http://x:1', user: 'u', password: 'p' }), { valid: false, error: 'bad-key' });
+test('the SABnzbd API key is optional for the library', async () => {
+  // The share login is what reads the library; the API key is for the tool's
+  // own stream search. A WebDAV-only setup is valid.
+  assert.equal(altmount.enabled({ altmountUrl: 'http://x:1', altmountUser: 'u', altmountPassword: 'p' }), true);
+  assert.equal(altmount.enabled({ altmountUrl: 'http://x:1' }), false);
 });
 
 test('connection checks count what the scan will read', async () => {
@@ -109,7 +114,22 @@ test('a wrong password is reported as auth, not an empty library', async () => {
     const result = await altmount.verifyAltMount({ url: dav.url, apiKey: 'sab-key', user: 'u', password: 'wrong' }, { cache: memoryCache() });
     assert.equal(result.valid, false);
     assert.equal(result.error, 'auth');
+    // The reply carries a code only: no address, user or password.
+    const raw = JSON.stringify(result);
+    assert.ok(!raw.includes(dav.url) && !raw.includes('wrong'));
   } finally { await dav.close(); }
+});
+
+test('a failed DAV scan leaks no address or login in its error', async () => {
+  const url = 'http://127.0.0.1:1/';
+  await assert.rejects(
+    altmount.listAltMountLibrary({ altmountUrl: url, altmountUser: 'owner', altmountPassword: 'secret-pass' }, { deps: { cache: memoryCache() } }),
+    (err) => {
+      assert.equal(err.code, 'unreachable');
+      assert.equal(err.message, 'webdav unreachable');
+      return true;
+    },
+  );
 });
 
 test('the change probe notices a new release folder without crawling', async () => {
@@ -155,7 +175,7 @@ test('playback proxies the requested byte range from the right folder', async ()
 });
 
 test('AltMount and NZBDav are active only with an address and both login fields', () => {
-  assert.equal(providers.activeProviders({ provider: 'altmount', altmountUrl: 'http://x:1', altmountUser: 'u', altmountPassword: 'p' }).includes('altmount'), false);
+  assert.equal(providers.activeProviders({ provider: 'altmount', altmountUrl: 'http://x:1', altmountUser: 'u', altmountPassword: 'p' }).includes('altmount'), true);
   assert.equal(providers.activeProviders({ provider: 'altmount', altmountUrl: 'http://x:1', altmountApiKey: 'k', altmountUser: 'u', altmountPassword: 'p' }).includes('altmount'), true);
   assert.equal(providers.activeProviders({ provider: 'nzbdav', nzbdavUrl: 'http://x:1', nzbdavApiKey: 'k', nzbdavUser: 'u', nzbdavPassword: 'p' }).includes('nzbdav'), true);
   assert.equal(providers.providerBySource('altmount'), 'altmount');

@@ -87,7 +87,12 @@ function davConnectionFrom(rawUrl: any, user: any, password: any, pathSuffix: st
   let basePath = hrefToPath(base.pathname);
   const suffix = hrefToPath(pathSuffix || '');
   if (suffix !== '/' && basePath !== suffix && !basePath.startsWith(`${suffix}/`)) {
-    basePath = `${basePath === '/' ? '' : basePath}${suffix}`;
+    // The user may paste the tool's share address (AltMount: .../webdav)
+    // rather than the server root. When what they gave is the start of the
+    // service's content path, use the full path instead of doubling it.
+    basePath = basePath !== '/' && suffix.startsWith(`${basePath}/`)
+      ? suffix
+      : `${basePath === '/' ? '' : basePath}${suffix}`;
   }
   const name = String(user || '');
   const secret = String(password || '');

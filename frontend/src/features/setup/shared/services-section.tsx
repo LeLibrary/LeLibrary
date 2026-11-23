@@ -23,10 +23,12 @@ type KeyFieldDef = {
   placeholder?: string;
 };
 
+type ServiceKind = 'debrid' | 'usenet' | 'both' | 'library';
 type ServiceDef = {
   id: string;
   name: string;
   blurb: string;
+  kind: ServiceKind;
   logo: string;
   brand: string;
   key?: KeyFieldDef;
@@ -35,15 +37,22 @@ type ServiceDef = {
 };
 
 const SERVICES: ServiceDef[] = [
-  { id: 'torbox', name: 'TorBox', blurb: 'Torrents and Usenet', logo: '/provider-logos/torbox.png', brand: '48, 164, 144', key: { field: 'torboxApiKey', label: 'TorBox API key', hint: 'From your TorBox settings page.', verifyEndpoint: '/api/verify/torbox', docsUrl: 'https://torbox.app/settings', placeholder: 'tb-xxxxxxxxxxxxxxxxxxxxxxxx' } },
-  { id: 'realdebrid', name: 'Real-Debrid', blurb: 'Torrents', logo: '/provider-logos/realdebrid.svg', brand: '159, 211, 238', key: { field: 'rdApiKey', label: 'Real-Debrid API key', hint: 'From your Real-Debrid account page.', verifyEndpoint: '/api/verify/realdebrid', docsUrl: 'https://real-debrid.com/apitoken', placeholder: 'xxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxx' } },
-  { id: 'alldebrid', name: 'AllDebrid', blurb: 'Torrents', logo: '/provider-logos/alldebrid.png', brand: '224, 86, 138', key: { field: 'adApiKey', label: 'AllDebrid API key', hint: 'From your AllDebrid account.', verifyEndpoint: '/api/verify/alldebrid', docsUrl: 'https://alldebrid.com/apikeys', placeholder: 'Your AllDebrid API key' } },
-  { id: 'premiumize', name: 'Premiumize', blurb: 'Torrents and Usenet', logo: '/provider-logos/premiumize.svg', brand: '238, 90, 61', key: { field: 'pmApiKey', label: 'Premiumize API key', hint: 'From your Premiumize account page.', verifyEndpoint: '/api/verify/premiumize', docsUrl: 'https://www.premiumize.me/account', placeholder: 'Your Premiumize API key' } },
-  { id: 'altmount', name: 'AltMount', blurb: 'Usenet streaming server', logo: '/provider-logos/altmount.png', brand: '110, 231, 183', dav: 'altmount' },
-  { id: 'nzbdav', name: 'NZBDav', blurb: 'Usenet streaming server', logo: '/provider-logos/nzbdav.svg', brand: '251, 191, 36', dav: 'nzbdav' },
-  { id: 'stremthru', name: 'StremThru Newz', blurb: 'Usenet streaming server', logo: '/provider-logos/stremthru-newz.png', brand: '167, 139, 250', dav: 'stremthru' },
-  { id: 'webdav', name: 'WebDAV', blurb: 'Your own NAS or rclone share', logo: '/provider-logos/webdav.svg', brand: '148, 163, 184', webdav: true },
+  { id: 'torbox', name: 'TorBox', blurb: 'Torrents and Usenet', kind: 'both', logo: '/provider-logos/torbox.png', brand: '48, 164, 144', key: { field: 'torboxApiKey', label: 'TorBox API key', hint: 'From your TorBox settings page.', verifyEndpoint: '/api/verify/torbox', docsUrl: 'https://torbox.app/settings', placeholder: 'tb-xxxxxxxxxxxxxxxxxxxxxxxx' } },
+  { id: 'realdebrid', name: 'Real-Debrid', blurb: 'Torrents', kind: 'debrid', logo: '/provider-logos/realdebrid.svg', brand: '159, 211, 238', key: { field: 'rdApiKey', label: 'Real-Debrid API key', hint: 'From your Real-Debrid account page.', verifyEndpoint: '/api/verify/realdebrid', docsUrl: 'https://real-debrid.com/apitoken', placeholder: 'xxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxx' } },
+  { id: 'alldebrid', name: 'AllDebrid', blurb: 'Torrents', kind: 'debrid', logo: '/provider-logos/alldebrid.png', brand: '224, 86, 138', key: { field: 'adApiKey', label: 'AllDebrid API key', hint: 'From your AllDebrid account.', verifyEndpoint: '/api/verify/alldebrid', docsUrl: 'https://alldebrid.com/apikeys', placeholder: 'Your AllDebrid API key' } },
+  { id: 'premiumize', name: 'Premiumize', blurb: 'Torrents and Usenet', kind: 'both', logo: '/provider-logos/premiumize.svg', brand: '238, 90, 61', key: { field: 'pmApiKey', label: 'Premiumize API key', hint: 'From your Premiumize account page.', verifyEndpoint: '/api/verify/premiumize', docsUrl: 'https://www.premiumize.me/account', placeholder: 'Your Premiumize API key' } },
+  { id: 'altmount', name: 'AltMount', blurb: 'Usenet streaming server', kind: 'usenet', logo: '/provider-logos/altmount.png', brand: '110, 231, 183', dav: 'altmount' },
+  { id: 'nzbdav', name: 'NZBDav', blurb: 'Usenet streaming server', kind: 'usenet', logo: '/provider-logos/nzbdav.svg', brand: '251, 191, 36', dav: 'nzbdav' },
+  { id: 'stremthru', name: 'StremThru Newz', blurb: 'Usenet streaming server', kind: 'usenet', logo: '/provider-logos/stremthru-newz.png', brand: '167, 139, 250', dav: 'stremthru' },
+  { id: 'webdav', name: 'WebDAV', blurb: 'Your own NAS or rclone share', kind: 'library', logo: '/provider-logos/webdav.svg', brand: '148, 163, 184', webdav: true },
 ];
+
+const KIND_LABEL: Record<ServiceKind, string> = {
+  debrid: 'Debrid',
+  usenet: 'Usenet',
+  both: 'Debrid + Usenet',
+  library: 'Library',
+};
 
 const WEBDAV_FIELDS = { url: 'webdavUrl', user: 'webdavUser', password: 'webdavPassword' } as const;
 
@@ -133,8 +142,9 @@ function DavForm({ def, keys, onChange, savedServices, onRemove, onRemoved, reve
       {names.apiKey && (
         <KeyInput
           label={kind === 'altmount' ? setupCopy('AltMount API key', 'AltMount API key') : setupCopy('NZBDav API key', 'NZBDav API key')}
-          hint={kind === 'altmount' ? setupCopy('From your AltMount settings.', 'From your AltMount settings.') : setupCopy('From your NZBDav settings.', 'From your NZBDav settings.')}
-          required
+          hint={kind === 'altmount'
+            ? setupCopy('Optional. Used for AltMount’s own stream search; the library works without it.', 'Optional. Used for AltMount’s own stream search; the library works without it.')
+            : setupCopy('Optional. Used for NZBDav’s own stream search; the library works without it.', 'Optional. Used for NZBDav’s own stream search; the library works without it.')}
           value={value(names.apiKey)}
           onChange={(next) => set(names.apiKey as keyof SetupKeysDraft, next)}
           {...revealProps(names.apiKey)}
@@ -258,7 +268,10 @@ export function ServicesSection({ values, onChange, onRemove, savedServices = []
             >
               <img src={service.logo} alt="" />
               <span className="service-tile-text">
-                <strong>{service.name}</strong>
+                <strong>
+                  {service.name}
+                  <span className={`service-kind is-${service.kind}`}>{setupCopy(KIND_LABEL[service.kind], KIND_LABEL[service.kind])}</span>
+                </strong>
                 <small>{service.blurb}</small>
               </span>
               <span className={`service-pill is-${status}`}>

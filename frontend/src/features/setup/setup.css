@@ -1029,7 +1029,12 @@ details.source-group[open] .source-group-items { max-height: 340px; overflow-y: 
 .service-tile.is-added { border-color: rgba(52, 211, 153, 0.45); }
 .service-tile img { width: 34px; height: 34px; object-fit: contain; flex: 0 0 auto; }
 .service-tile-text { display: flex; flex-direction: column; min-width: 0; flex: 1; }
-.service-tile-text strong { font-size: 0.86rem; }
+.service-tile-text strong { display: flex; align-items: center; flex-wrap: wrap; gap: 6px; font-size: 0.86rem; }
+.service-kind { padding: 1px 6px; border-radius: 999px; border: 1px solid var(--border); color: var(--muted); font-size: 0.6rem; font-weight: 700; letter-spacing: 0.02em; white-space: nowrap; }
+.service-kind.is-debrid { border-color: rgba(159, 211, 238, 0.45); color: #9fd3ee; }
+.service-kind.is-usenet { border-color: rgba(167, 139, 250, 0.5); color: #b7a4fb; }
+.service-kind.is-both { border-color: rgba(52, 211, 153, 0.5); color: #6ee7b7; }
+.service-kind.is-library { border-color: rgba(148, 163, 184, 0.45); color: #cbd5e1; }
 .service-tile-text small { color: var(--muted); font-size: 0.7rem; }
 .service-pill { flex: 0 0 auto; padding: 3px 8px; border: 1px dashed var(--border); border-radius: 999px; color: var(--muted); font-size: 0.66rem; font-weight: 700; }
 .service-pill.is-added, .service-pill.is-saved { border-style: solid; border-color: rgba(52, 211, 153, 0.5); background: rgba(52, 211, 153, 0.1); color: #34d399; }

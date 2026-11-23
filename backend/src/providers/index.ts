@@ -31,6 +31,15 @@ const PROVIDER_META: Record<string, ProviderMetaRow> = {
 };
 const PROVIDER_ORDER = ['torbox', 'realdebrid', 'alldebrid', 'premiumize', 'webdav', 'altmount', 'nzbdav', 'stremthru'];
 
+// DAV services must never put their address, login or key in a log line. Their
+// adapters already convert request failures to a short code; this keeps the
+// provider fan-out to that code even if a different error slips through.
+const DAV_PROVIDER_IDS = new Set(['webdav', 'altmount', 'nzbdav', 'stremthru']);
+function providerFailureDetail(id: string, err: any): string {
+  if (DAV_PROVIDER_IDS.has(id)) return String((err && err.code) || 'unreachable');
+  return String((err && err.message) || 'failed');
+}
+
 // item.source → provider id (torrents/usenet/webdl all live on TorBox)
 const SOURCE_TO_PROVIDER: Record<string, string | null> = {
   torrent: 'torbox',
@@ -221,7 +230,7 @@ async function fetchAllDownloads(config: any = {}, { only = null, useCache = tru
       try {
         results.push(...await downloadsForProvider(config, id, { requireFresh }));
       } catch (err: any) {
-        console.error(`[Providers] ${id} downloads failed (continuing): ${err.message}`);
+        console.error(`[Providers] ${id} downloads failed (continuing): ${providerFailureDetail(id, err)}`);
         failures.push({ id, err });
       }
     }));
