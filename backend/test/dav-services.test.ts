@@ -174,6 +174,17 @@ test('playback proxies the requested byte range from the right folder', async ()
   } finally { await dav.close(); }
 });
 
+test('AltMount copies use the DAV playback bridge everywhere', () => {
+  const builder = require('../src/catalog/builder.ts');
+  const item = { source: 'altmount', id: 'am:abc', name: 'Heat (1995)', files: [{ id: 'ref', name: 'Heat.mkv', size: 10 }] };
+  assert.equal(builder.wholeItemFileId(item), 'ref');
+  assert.equal(builder.embeddedItemFiles(item).length, 1);
+  const hints = builder.ownedStreamHints('Heat.mkv', 10, 'altmount', '');
+  assert.equal(hints.notWebReady, true);
+  assert.equal(hints.videoSize, 10);
+  assert.match(builder.playRef('altmount', 'am:abc', 'ref', 'Heat.mkv'), /^lelibrary-play:\/\/altmount\//);
+});
+
 test('AltMount and NZBDav are active only with an address and both login fields', () => {
   assert.equal(providers.activeProviders({ provider: 'altmount', altmountUrl: 'http://x:1', altmountUser: 'u', altmountPassword: 'p' }).includes('altmount'), true);
   assert.equal(providers.activeProviders({ provider: 'altmount', altmountUrl: 'http://x:1', altmountApiKey: 'k', altmountUser: 'u', altmountPassword: 'p' }).includes('altmount'), true);
