@@ -622,43 +622,41 @@ on" switch any more: every service tile is available, and this is the only flag.
 
 | Service | Address to enter | Credentials |
 |---|---|---|
-| **AltMount** | `http://altmount:8080/` (container), `http://host.docker.internal:8080/` (host), or `http://192.168.1.x:8080/` | **SABnzbd API key** (AltMount settings) plus its **WebDAV username and password** (`webdav.user` / `webdav.password`), not the admin login |
-| **NZBDav** | `http://nzbdav:3000/` or its LAN address | **SABnzbd API key** (SABnzbd tab) plus its **WebDAV username and password** (WebDAV tab) |
-| **StremThru Newz** | `http://stremthru:8080/` or its LAN address | The `STREMTHRU_AUTH` **Auth token** (`username:password`, or its base64 form) |
+| **AltMount** | `http://altmount:8080/` (container), `http://host.docker.internal:8080/` (host), or `http://192.168.1.x:8080/` | **AltMount API key** (from its settings) plus its **username and password** (from its settings, not the admin login) |
+| **NZBDav** | `http://nzbdav:3000/` or its LAN address | **NZBDav API key** (from its settings) plus its **username and password** (from its settings) |
+| **StremThru Newz** | `http://stremthru:8080/` or its LAN address | **StremThru auth token** (`username:password`, or its base64 form) |
 
 Each tile opens a form with exactly those fields, plus **Check connection**. The
 result says how many release folders and top-level videos it found. Once added,
 the tile reads **Added** (or **Saved** for a setup whose values are stored on
 the server); click it again to change them, or use **Remove this service**.
 
-The API key and token follow AIOStreams' service configuration. LeLibrary uses
-the WebDAV side of the same service for the library and playback, so it does not
-need the separate **Public URL** field AIOStreams asks for: playback always
-streams through LeLibrary, which keeps the tool private. The API key is stored
-for the service's own streaming/search API and is never shown to players.
+The fields follow AIOStreams' service configuration. LeLibrary uses the same
+service's library mount for playback, so it does not need the separate **Public
+URL** field AIOStreams asks for: playback always streams through LeLibrary,
+which keeps the tool private. The API key is stored for the service's own
+streaming/search API and is never shown to players.
 
 Notes:
 
-- **AltMount** should use import strategy `NONE` (Configuration > Import): the
-  WebDAV tree is then your library, laid out as categories (`movies`, `tv`, ...)
-  with one folder per release. `SYMLINK` and `STRM` write files on AltMount's
-  disk for other apps and do not change that tree. Change the default
-  `usenet` / `usenet` WebDAV login.
-- **NZBDav** must have its WebDAV tab enabled with a username and password.
-- **StremThru Newz** needs its `newz` and `vault` features enabled. Its WebDAV
-  tree is `/v0/webdav/newz/`; LeLibrary uses the `STREMTHRU_AUTH` credentials,
-  not a SABnzbd API key.
+- **AltMount** should use import strategy `NONE` (Configuration > Import): its
+  library is then laid out as categories (`movies`, `tv`, ...) with one folder
+  per release. `SYMLINK` and `STRM` write files for other apps and do not change
+  that layout. Change the default `usenet` / `usenet` login to your own.
+- **NZBDav** must have its media sharing enabled with a username and password.
+- **StremThru Newz** needs its `newz` and `vault` features enabled. LeLibrary
+  uses the `STREMTHRU_AUTH` credentials as the auth token.
 - **One title per release folder.** A season pack is one title with its
   episodes inside, so season and episode matching works like a debrid pack.
   Folder names do the matching; fix a bad one on the Library page.
-- **Playback goes through LeLibrary.** Players cannot send the WebDAV password,
-  so LeLibrary fetches the file and passes it on, with seeking. For 4K, the
-  server's own prefetch setting matters most (AltMount:
+- **Playback goes through LeLibrary.** Players cannot send the service
+  password, so LeLibrary fetches the file and passes it on, with seeking. For
+  4K, the server's own prefetch setting matters most (AltMount:
   `streaming.max_prefetch`).
-- **The first scan of a large tree takes longer than a debrid listing**
-  (`PROPFIND` per folder, depth 8, up to 50,000 entries). Later scans are reused
-  for `WEBDAV_SCAN_MINUTES` (default 15), and a shallow folder check notices a
-  new release in about half a minute while the library is in use.
+- **The first scan of a large library takes longer than a debrid listing**
+  (one folder request per level, depth 8, up to 50,000 entries). Later scans are
+  reused for `WEBDAV_SCAN_MINUTES` (default 15), and a shallow folder check
+  notices a new release in about half a minute while the library is in use.
 - If it does not connect: `WEBDAV_ALLOW_PRIVATE=on` is the usual answer for a
   LAN address, and `http://` is only accepted for a private server, so use
   `https://` over the internet.
