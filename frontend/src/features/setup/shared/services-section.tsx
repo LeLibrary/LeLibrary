@@ -132,8 +132,9 @@ function DavForm({ def, keys, onChange, savedServices, onRemove, onRemoved, reve
       </label>
       {names.apiKey && (
         <KeyInput
-          label={setupCopy('SABnzbd API key', 'SABnzbd API key')}
-          hint={setupCopy("From the service's SABnzbd settings.", "From the service's SABnzbd settings.")}
+          label={kind === 'altmount' ? setupCopy('AltMount API key', 'AltMount API key') : setupCopy('NZBDav API key', 'NZBDav API key')}
+          hint={kind === 'altmount' ? setupCopy('From your AltMount settings.', 'From your AltMount settings.') : setupCopy('From your NZBDav settings.', 'From your NZBDav settings.')}
+          required
           value={value(names.apiKey)}
           onChange={(next) => set(names.apiKey as keyof SetupKeysDraft, next)}
           {...revealProps(names.apiKey)}
@@ -141,8 +142,9 @@ function DavForm({ def, keys, onChange, savedServices, onRemove, onRemoved, reve
       )}
       {names.auth && (
         <KeyInput
-          label={setupCopy('Auth token', 'Auth token')}
-          hint={setupCopy('The STREMTHRU_AUTH value (user:password, or its base64 form).', 'The STREMTHRU_AUTH value (user:password, or its base64 form).')}
+          label={setupCopy('StremThru auth token', 'StremThru auth token')}
+          hint={setupCopy('The auth token from your StremThru setup.', 'The auth token from your StremThru setup.')}
+          required
           value={value(names.auth)}
           onChange={(next) => set(names.auth as keyof SetupKeysDraft, next)}
           {...revealProps(names.auth)}
@@ -150,7 +152,7 @@ function DavForm({ def, keys, onChange, savedServices, onRemove, onRemoved, reve
       )}
       {names.user && (
         <label className="setup-field">
-          <span>{setupCopy('WebDAV username', 'WebDAV username')}</span>
+          <span>Username</span>
           <input
             type="text" autoComplete="off" spellCheck={false}
             data-field={String(names.user)}
@@ -161,8 +163,9 @@ function DavForm({ def, keys, onChange, savedServices, onRemove, onRemoved, reve
       )}
       {names.password && (
         <KeyInput
-          label={setupCopy('WebDAV password', 'WebDAV password')}
-          hint="" value={value(names.password)}
+          label="Password"
+          hint="" required
+          value={value(names.password)}
           onChange={(next) => set(names.password as keyof SetupKeysDraft, next)}
           {...revealProps(names.password)}
         />
