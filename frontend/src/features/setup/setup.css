@@ -1017,6 +1017,30 @@ details.source-group[open] .source-group-items { max-height: 340px; overflow-y: 
 .btn-danger { padding: 10px 18px; border: 1px solid rgba(239, 107, 115, 0.5); border-radius: 9px; background: rgba(239, 107, 115, 0.12); color: #ef6b73; font: inherit; font-size: 0.84rem; font-weight: 700; cursor: pointer; }
 .btn-danger:hover { background: rgba(239, 107, 115, 0.2); }
 
+/* Services: one tile per service, details in a modal. */
+.service-tiles { display: grid; grid-template-columns: repeat(auto-fill, minmax(min(100%, 210px), 1fr)); gap: 10px; }
+.service-tile {
+  box-sizing: border-box; display: flex; align-items: center; gap: 11px; width: 100%;
+  padding: 11px 12px; border: 1px solid var(--border); border-radius: 12px;
+  background: rgba(255, 255, 255, 0.02); color: var(--text); font: inherit; text-align: left;
+  cursor: pointer; transition: border-color 0.15s, transform 0.15s;
+}
+.service-tile:hover { border-color: rgba(245, 158, 11, 0.45); transform: translateY(-1px); }
+.service-tile.is-added { border-color: rgba(52, 211, 153, 0.45); }
+.service-tile img { width: 34px; height: 34px; object-fit: contain; flex: 0 0 auto; }
+.service-tile-text { display: flex; flex-direction: column; min-width: 0; flex: 1; }
+.service-tile-text strong { font-size: 0.86rem; }
+.service-tile-text small { color: var(--muted); font-size: 0.7rem; }
+.service-pill { flex: 0 0 auto; padding: 3px 8px; border: 1px dashed var(--border); border-radius: 999px; color: var(--muted); font-size: 0.66rem; font-weight: 700; }
+.service-pill.is-added, .service-pill.is-saved { border-style: solid; border-color: rgba(52, 211, 153, 0.5); background: rgba(52, 211, 153, 0.1); color: #34d399; }
+.service-modal-box { max-width: 520px; max-height: calc(100vh - 44px); overflow: auto; }
+.service-modal-body { display: grid; gap: 14px; }
+.service-modal-blurb { margin: 0; }
+.service-modal-body .setup-field { margin: 0; }
+.service-modal-actions { justify-content: flex-end; }
+.service-modal-remove-confirm { display: flex; flex-wrap: wrap; align-items: center; gap: 8px; font-size: 0.8rem; }
+.service-modal-remove-confirm .setup-secondary { padding: 7px 11px; }
+
 /* Toast */
 .toast-host { position: fixed; right: 20px; bottom: 20px; z-index: 120; display: grid; gap: 10px; justify-items: end; width: min(380px, calc(100vw - 24px)); pointer-events: none; }
 .toast { box-sizing: border-box; position: relative; display: grid; grid-template-columns: 30px minmax(0, 1fr) 24px; align-items: center; gap: 12px; width: 100%; padding: 12px 12px 14px 14px; overflow: hidden; border: 1px solid rgba(255, 255, 255, 0.1); border-radius: 14px; background: linear-gradient(90deg, rgba(52, 211, 153, 0.1), transparent 45%), rgba(18, 18, 22, 0.97); box-shadow: 0 18px 44px -14px rgba(0, 0, 0, 0.75), 0 0 0 1px rgba(0, 0, 0, 0.4); color: var(--text); pointer-events: auto; backdrop-filter: blur(10px); animation: toast-in 0.32s cubic-bezier(0.2, 0.8, 0.2, 1); }

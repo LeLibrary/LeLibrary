@@ -366,10 +366,9 @@ services:
       # Optional. Stream sources your server cannot reach (for example if
       # Torrentio blocks its IP): shown as unavailable and skipped.
       # - STREAM_ADDONS_UNAVAILABLE=torrentio
-      # Optional. Use your own WebDAV server (NAS, rclone, Nextcloud,
-      # Synology) as a library. Playback streams through this server.
-      # - WEBDAV_SOURCE=on
-      # Also needed when that WebDAV server is on your own network.
+      # Only for a LAN address (192.168.x.x, .local, a Docker service name).
+      # A public address needs no flag. Applies to the WebDAV, AltMount,
+      # NZBDav and StremThru Newz tiles.
       # - WEBDAV_ALLOW_PRIVATE=on
       # Minutes between WebDAV scans (default 15, minimum 5).
       # - WEBDAV_SCAN_MINUTES=15
@@ -543,19 +542,18 @@ line back and restart.
 
 ---
 
-## Your own WebDAV server (self-hosted only)
+## Your own WebDAV server
 
-A self-hosted LeLibrary can read a WebDAV server as a library, next to (or
-instead of) a debrid service: a NAS, `rclone serve webdav`, Nextcloud or
-Synology. Its videos are matched and shown in My Movies and My Shows like a
-debrid library.
+LeLibrary can read a WebDAV server as a library, next to (or instead of) a
+debrid service: a NAS, `rclone serve webdav`, Nextcloud or Synology. Its videos
+are matched and shown in My Movies and My Shows like a debrid library.
 
-1. Add `WEBDAV_SOURCE=on` to the `lelibrary` environment in `compose.yml`.
-   If the WebDAV server is on your own network (almost always), add
-   `WEBDAV_ALLOW_PRIVATE=on` too. Never set these on an instance other people
-   use. Restart with `docker compose up -d`.
-2. In the setup, open **Your own WebDAV server** under the providers, fill in
-   the address, username and password, and press **Check connection**.
+1. For a public address, no flag is needed. If the WebDAV server is on your
+   own network (a private IP such as `192.168.x.x`, `.local`, or a Docker
+   service name), add `WEBDAV_ALLOW_PRIVATE=on` to the `lelibrary` environment
+   in `compose.yml`. Restart with `docker compose up -d`.
+2. In the setup, open **Services**, click the **WebDAV** tile, fill in the
+   address, username and password, and press **Check connection**.
 
 Example addresses:
 
@@ -604,56 +602,66 @@ Good to know:
   as a normal WebDAV server here (port 9999 by default), as long as the account
   behind it is one you are allowed to read. It is slower than the key, because
   playback goes through this server instead of Real-Debrid directly.
-- The address, username and password are sealed like your other keys and are
-  never shown again. To change them, type them again.
+- The address, username and password are sealed like your other keys. Opening
+  the service again shows the address and username for the owner (the setup
+  password is required); the password stays hidden, and typing a new one
+  replaces it.
 
-### AltMount (Usenet) as the library
+## Usenet streaming services (AltMount, NZBDav, StremThru Newz)
 
-[AltMount](https://github.com/kipsilabs/altmount) is a WebDAV server backed by
-Usenet: add an NZB through its web interface or its SABnzbd-compatible API, and
-the files appear over WebDAV. Nothing extra is needed here, because it is a
-WebDAV server like the ones above. This is also the usual way off a debrid
-account onto Usenet while keeping Sonarr/Radarr.
+These are Usenet servers that keep your finished releases and serve them over
+WebDAV. Each is its own tile under **Services**, next to the debrid services.
+LeLibrary reads the library and streams playback through itself, exactly like
+the WebDAV source above, so the server stays private and needs no public
+address. Sonarr/Radarr keep sending it NZBs; your automation does not change.
 
-On the AltMount side:
+No flag is needed for a public address. Add `WEBDAV_ALLOW_PRIVATE=on` only when
+the address is a **LAN address** (a private IP such as `192.168.x.x`, `.local`,
+or a Docker service name like `altmount`). There is no separate "turn WebDAV
+on" switch any more: every service tile is available, and this is the only flag.
 
-1. **Configuration > Import**: set **Import strategy** to `NONE`. The WebDAV
-   tree is then your library, laid out as categories (`movies`, `tv`, ...) with
-   one folder per release. `SYMLINK` and `STRM` write files on AltMount's own
-   disk for other apps; they do not change the WebDAV tree.
-2. **WebDAV login**: change the default `usenet` / `usenet` to your own username
-   and password (`webdav.user`, `webdav.password`). LeLibrary uses Basic login.
-3. Keep your Sonarr/Radarr pointing at AltMount's SABnzbd API. Your automation
-   does not change; LeLibrary only reads what it imports.
+| Service | Address to enter | Credentials |
+|---|---|---|
+| **AltMount** | `http://altmount:8080/` (container), `http://host.docker.internal:8080/` (host), or `http://192.168.1.x:8080/` | **SABnzbd API key** (AltMount settings) plus its **WebDAV username and password** (`webdav.user` / `webdav.password`), not the admin login |
+| **NZBDav** | `http://nzbdav:3000/` or its LAN address | **SABnzbd API key** (SABnzbd tab) plus its **WebDAV username and password** (WebDAV tab) |
+| **StremThru Newz** | `http://stremthru:8080/` or its LAN address | The `STREMTHRU_AUTH` **Auth token** (`username:password`, or its base64 form) |
 
-On the LeLibrary side: `WEBDAV_SOURCE=on`, plus `WEBDAV_ALLOW_PRIVATE=on` when it
-is on your network, then fill in **Your own WebDAV server** with:
+Each tile opens a form with exactly those fields, plus **Check connection**. The
+result says how many release folders and top-level videos it found. Once added,
+the tile reads **Added** (or **Saved** for a setup whose values are stored on
+the server); click it again to change them, or use **Remove this service**.
 
-| Setup | Address |
-|---|---|
-| Both containers on one Docker network | `http://altmount:8080/` |
-| AltMount on the host, LeLibrary in a container | `http://host.docker.internal:8080/` |
-| AltMount on another machine | `http://192.168.1.x:8080/` |
+The API key and token follow AIOStreams' service configuration. LeLibrary uses
+the WebDAV side of the same service for the library and playback, so it does not
+need the separate **Public URL** field AIOStreams asks for: playback always
+streams through LeLibrary, which keeps the tool private. The API key is stored
+for the service's own streaming/search API and is never shown to players.
 
-What to expect:
+Notes:
 
-- **One title per release folder.** A season pack is one title with its episodes
-  inside, so the season and episode matching works like a debrid pack.
-- **Folder names do the matching.** AltMount names the folders after the release,
-  which is what LeLibrary parses; if a folder is renamed to something
-  unrecognisable, fix it on the Library page like any other mismatch.
-- **Archives**: AltMount unpacks RAR and 7z transparently, so the video files
-  inside are visible over WebDAV and are matched normally.
-- **Seeking goes through both servers.** LeLibrary fetches and passes the file
-  on, so a 4K seek costs one extra hop compared with a debrid source. On a busy
-  pool, AltMount's `streaming.max_prefetch` is the setting that helps most.
+- **AltMount** should use import strategy `NONE` (Configuration > Import): the
+  WebDAV tree is then your library, laid out as categories (`movies`, `tv`, ...)
+  with one folder per release. `SYMLINK` and `STRM` write files on AltMount's
+  disk for other apps and do not change that tree. Change the default
+  `usenet` / `usenet` WebDAV login.
+- **NZBDav** must have its WebDAV tab enabled with a username and password.
+- **StremThru Newz** needs its `newz` and `vault` features enabled. Its WebDAV
+  tree is `/v0/webdav/newz/`; LeLibrary uses the `STREMTHRU_AUTH` credentials,
+  not a SABnzbd API key.
+- **One title per release folder.** A season pack is one title with its
+  episodes inside, so season and episode matching works like a debrid pack.
+  Folder names do the matching; fix a bad one on the Library page.
+- **Playback goes through LeLibrary.** Players cannot send the WebDAV password,
+  so LeLibrary fetches the file and passes it on, with seeking. For 4K, the
+  server's own prefetch setting matters most (AltMount:
+  `streaming.max_prefetch`).
 - **The first scan of a large tree takes longer than a debrid listing**
   (`PROPFIND` per folder, depth 8, up to 50,000 entries). Later scans are reused
-  for `WEBDAV_SCAN_MINUTES` (default 15).
-
-If it does not connect: `WEBDAV_ALLOW_PRIVATE=on` is the usual answer for a LAN
-address, and `http://` is only accepted for a private server, so use `https://`
-over the internet.
+  for `WEBDAV_SCAN_MINUTES` (default 15), and a shallow folder check notices a
+  new release in about half a minute while the library is in use.
+- If it does not connect: `WEBDAV_ALLOW_PRIVATE=on` is the usual answer for a
+  LAN address, and `http://` is only accepted for a private server, so use
+  `https://` over the internet.
 
 ## Nuvio playback (Settle In and Move In only)
 

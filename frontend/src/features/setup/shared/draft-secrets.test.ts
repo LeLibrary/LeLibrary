@@ -30,6 +30,16 @@ const KEYS: Required<SetupKeysDraft> = {
   webdavUrl: 'https://dav.example/SECRET-davurl-gggg',
   webdavUser: 'SECRET-davuser-hhhh',
   webdavPassword: 'SECRET-davpass-iiii',
+  altmountUrl: 'https://altmount.example/SECRET-amurl-jjjj',
+  altmountApiKey: 'SECRET-amkey-jjj2',
+  altmountUser: 'SECRET-amuser-kkkk',
+  altmountPassword: 'SECRET-ampass-llll',
+  nzbdavUrl: 'https://nzbdav.example/SECRET-nzurl-mmmm',
+  nzbdavApiKey: 'SECRET-nzkey-mmm2',
+  nzbdavUser: 'SECRET-nzuser-nnnn',
+  nzbdavPassword: 'SECRET-nzpass-oooo',
+  stremthruUrl: 'https://stremthru.example/SECRET-sturl-pppp',
+  stremthruAuth: 'SECRET-stauth-rrrr',
 };
 
 const WATCHLIST = {

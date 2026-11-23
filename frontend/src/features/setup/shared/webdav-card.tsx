@@ -21,6 +21,7 @@ const ERRORS: Record<string, string> = {
   timeout: 'The server took too long to answer.',
   'insecure-http': 'Use https:// for a server outside your own network, so the password is not sent in clear text.',
   'too-large': 'This WebDAV folder is too big to read in one go. Point the address at a smaller folder.',
+  'bad-key': "Add the SABnzbd API key from this service's settings.",
 };
 
 export function webdavErrorMessage(code: string | undefined): string {

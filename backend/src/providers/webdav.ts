@@ -41,7 +41,7 @@ export type DavErrorCode = 'disabled' | 'bad-url' | 'blocked-host' | 'insecure-h
 export interface DavConnection { base: URL; basePath: string; auth: string; scopeSeed: string; cacheKey: string }
 export interface DavFile { id: string; name: string; short_name: string; size: number }
 export interface WebdavItem {
-  id: string; name: string; filename: string; source: 'webdav'; size: number;
+  id: string; name: string; filename: string; source: string; size: number;
   created_at?: string; updated_at?: string; download_finished: true; download_state: 'completed';
   files: DavFile[];
 }
@@ -72,8 +72,11 @@ function sha256(value: string): string {
   return crypto.createHash('sha256').update(value).digest('hex');
 }
 
-function davConnection(config: any): DavConnection | null {
-  const raw = String((config && config.webdavUrl) || '').trim();
+// Build a connection from an address, login and the service's own path. The
+// same core serves WebDAV, AltMount (`/webdav`) and NZBDav (`/content`); an
+// address that already carries that path keeps it, so either form works.
+function davConnectionFrom(rawUrl: any, user: any, password: any, pathSuffix: string): DavConnection | null {
+  const raw = String(rawUrl || '').trim();
   if (!raw) return null;
   let base: URL;
   try { base = new URL(raw); } catch { return null; }
@@ -81,12 +84,21 @@ function davConnection(config: any): DavConnection | null {
   if (base.username || base.password) return null;
   base.hash = '';
   base.search = '';
-  const basePath = hrefToPath(base.pathname);
-  const user = String((config && config.webdavUser) || '');
-  const password = String((config && config.webdavPassword) || '');
-  const auth = `Basic ${Buffer.from(`${user}:${password}`, 'utf8').toString('base64')}`;
-  const scopeSeed = `${base.origin}${basePath}|${user}`;
+  let basePath = hrefToPath(base.pathname);
+  const suffix = hrefToPath(pathSuffix || '');
+  if (suffix !== '/' && basePath !== suffix && !basePath.startsWith(`${suffix}/`)) {
+    basePath = `${basePath === '/' ? '' : basePath}${suffix}`;
+  }
+  const name = String(user || '');
+  const secret = String(password || '');
+  const auth = `Basic ${Buffer.from(`${name}:${secret}`, 'utf8').toString('base64')}`;
+  const scopeSeed = `${base.origin}${basePath}|${name}`;
   return { base, basePath, auth, scopeSeed, cacheKey: `davscan:${sha256(`${scopeSeed}|${sha256(auth)}`)}` };
+}
+
+// The generic self-host WebDAV source (no path of its own).
+function davConnection(config: any): DavConnection | null {
+  return davConnectionFrom(config && config.webdavUrl, config && config.webdavUser, config && config.webdavPassword, '');
 }
 
 // Resolve once, enforce the host rules, and pin the request to that address
@@ -217,7 +229,7 @@ function baseName(path: string): string {
   return path.slice(path.lastIndexOf('/') + 1);
 }
 
-function groupItems(files: { path: string; size: number; modified: string | null }[], basePath: string): WebdavItem[] {
+function groupItems(files: { path: string; size: number; modified: string | null }[], basePath: string, source = 'webdav', idPrefix = 'w'): WebdavItem[] {
   const rel = (path: string) => (basePath === '/' ? path : path.slice(basePath.length) || '/');
   const byDir = new Map<string, { videos: typeof files; sides: typeof files }>();
   for (const file of files) {
@@ -243,7 +255,7 @@ function groupItems(files: { path: string; size: number; modified: string | null
       for (const video of group.videos) {
         const name = baseName(video.path);
         items.push({
-          id: `w:${sha256(`file:${video.path}`).slice(0, 24)}`, name, filename: name, source: 'webdav', size: video.size,
+          id: `${idPrefix}:${sha256(`file:${video.path}`).slice(0, 24)}`, name, filename: name, source, size: video.size,
           ...dates([video]), download_finished: true, download_state: 'completed',
           files: [{ id: fileRef(video.path), name, short_name: name, size: video.size }],
         });
@@ -257,7 +269,7 @@ function groupItems(files: { path: string; size: number; modified: string | null
     }
     const all = [...group.videos, ...group.sides].sort((a, b) => a.path.localeCompare(b.path));
     items.push({
-      id: `w:${sha256(`dir:${dir}`).slice(0, 24)}`, name, filename: name, source: 'webdav',
+      id: `${idPrefix}:${sha256(`dir:${dir}`).slice(0, 24)}`, name, filename: name, source,
       size: group.videos.reduce((total, f) => total + f.size, 0),
       ...dates(group.videos), download_finished: true, download_state: 'completed',
       files: all.map((f) => ({ id: fileRef(f.path), name: `${folder}/${baseName(f.path)}`, short_name: baseName(f.path), size: f.size })),
@@ -350,10 +362,7 @@ function treeSignature(tree: DavTree): string {
 // "Did anything change?" for a WebDAV server, without crawling it. Called by the
 // library engine's probe, so a new release is noticed on the next probe (30s for
 // a library someone is watching) instead of after the scan interval.
-async function probeWebdav(config: any, deps: { cache?: { get: Function; set: Function }; now?: () => number } = {}): Promise<{ sig: string } | null> {
-  if (!webdavEnabled()) return null;
-  const conn = davConnection(config);
-  if (!conn) return null;
+async function probeDav(conn: DavConnection, deps: { cache?: { get: Function; set: Function }; now?: () => number } = {}): Promise<{ sig: string } | null> {
   try {
     const tree = await shallowTree(conn, deps.cache || require('../runtime/cache.ts'), (deps.now || Date.now)());
     return { sig: treeSignature(tree) };
@@ -362,10 +371,13 @@ async function probeWebdav(config: any, deps: { cache?: { get: Function; set: Fu
   }
 }
 
-async function listWebdavLibrary(config: any, { fresh = false, deps = {} }: { fresh?: boolean; deps?: { cache?: { get: Function; set: Function }; now?: () => number; maxEntries?: number; maxDepth?: number } } = {}): Promise<WebdavItem[]> {
-  if (!webdavEnabled()) throw davError('disabled');
+async function probeWebdav(config: any, deps: { cache?: { get: Function; set: Function }; now?: () => number } = {}): Promise<{ sig: string } | null> {
   const conn = davConnection(config);
-  if (!conn) throw davError('bad-url');
+  if (!conn) return null;
+  return probeDav(conn, deps);
+}
+
+async function listDavLibrary(conn: DavConnection, { source = 'webdav', idPrefix = 'w', fresh = false, deps = {} }: { source?: string; idPrefix?: string; fresh?: boolean; deps?: { cache?: { get: Function; set: Function }; now?: () => number; maxEntries?: number; maxDepth?: number } } = {}): Promise<WebdavItem[]> {
   const cache = deps.cache || require('../runtime/cache.ts');
   const now = deps.now || Date.now;
   const previous: any = await Promise.resolve(cache.get(conn.cacheKey)).catch(() => null);
@@ -394,7 +406,7 @@ async function listWebdavLibrary(config: any, { fresh = false, deps = {} }: { fr
       const key = `loose:${dirPath}`;
       const unitSig = sha256(files.map((file) => `${file.path}|${file.size}|${file.modified}`).sort().join('\n'));
       const kept = units[key];
-      nextUnits[key] = kept && kept.sig === unitSig ? kept : { sig: unitSig, items: groupItems(files, conn.basePath) };
+      nextUnits[key] = kept && kept.sig === unitSig ? kept : { sig: unitSig, items: groupItems(files, conn.basePath, source, idPrefix) };
     };
     // Which containers to read, and in what order. A server can expose the same
     // releases twice: zurg serves every category (movies, shows) and also a
@@ -436,7 +448,7 @@ async function listWebdavLibrary(config: any, { fresh = false, deps = {} }: { fr
       for (let attempt = 0; attempt < 2; attempt += 1) {
         try {
           const files = await crawl(conn, { start: unit.path, maxDepth: deps.maxDepth ?? SCAN_MAX_DEPTH, budget });
-          nextUnits[unit.key] = { sig: unit.sig, items: groupItems(files, conn.basePath) };
+          nextUnits[unit.key] = { sig: unit.sig, items: groupItems(files, conn.basePath, source, idPrefix) };
           return;
         } catch (err: any) {
           // A refused login or an exhausted entry budget is a failed scan, not
@@ -462,6 +474,12 @@ async function listWebdavLibrary(config: any, { fresh = false, deps = {} }: { fr
   try { return await scan; } finally { inFlight.delete(conn.cacheKey); }
 }
 
+async function listWebdavLibrary(config: any, opts: { fresh?: boolean; deps?: { cache?: { get: Function; set: Function }; now?: () => number; maxEntries?: number; maxDepth?: number } } = {}): Promise<WebdavItem[]> {
+  const conn = davConnection(config);
+  if (!conn) throw davError('bad-url');
+  return listDavLibrary(conn, { ...opts, source: 'webdav', idPrefix: 'w' });
+}
+
 // Items always carry their file list (the scan builds it).
 async function getWebdavFiles(_config: any, item: any): Promise<DavFile[]> {
   return Array.isArray(item && item.files) ? item.files : [];
@@ -472,13 +490,10 @@ async function getWebdavFiles(_config: any, item: any): Promise<DavFile[]> {
 // names no category has) and any video sitting loose in a category folder. A
 // server laid out as categories/releases has nothing at the top level, so
 // counting only the top level used to answer "0 videos in 6 folders".
-async function verifyWebdav(
-  { url, user, password }: { url?: string; user?: string; password?: string },
+async function verifyDav(
+  conn: DavConnection,
   deps: { cache?: { get: Function; set: Function }; now?: () => number } = {},
 ): Promise<{ valid: boolean; error?: DavErrorCode; folders?: number; videos?: number }> {
-  if (!webdavEnabled()) return { valid: false, error: 'disabled' };
-  const conn = davConnection({ webdavUrl: url, webdavUser: user, webdavPassword: password });
-  if (!conn) return { valid: false, error: 'bad-url' };
   try {
     const tree = await shallowTree(conn, deps.cache || require('../runtime/cache.ts'), (deps.now || Date.now)());
     const containers = readableContainers(tree);
@@ -505,6 +520,15 @@ async function verifyWebdav(
   }
 }
 
+async function verifyWebdav(
+  { url, user, password }: { url?: string; user?: string; password?: string },
+  deps: { cache?: { get: Function; set: Function }; now?: () => number } = {},
+): Promise<{ valid: boolean; error?: DavErrorCode; folders?: number; videos?: number }> {
+  const conn = davConnectionFrom(url, user, password, '');
+  if (!conn) return { valid: false, error: 'bad-url' };
+  return verifyDav(conn, deps);
+}
+
 // Streaming: players cannot send the WebDAV password, so LeLibrary fetches
 // the file and passes it on. Only Range/If-Range go up; only playback headers
 // come back (never cookies, auth challenges or redirect targets). Redirects
@@ -526,13 +550,12 @@ const VIDEO_TYPES: Record<string, string> = {
   ts: 'video/mp2t', m2ts: 'video/mp2t', mov: 'video/quicktime', wmv: 'video/x-ms-wmv',
 };
 
-async function proxyWebdavFile(req: any, res: any, config: any, ref: string): Promise<void> {
+async function proxyDavFile(req: any, res: any, conn: DavConnection | null, ref: string): Promise<void> {
   const fail = (status: number, message: string) => {
     if (!res.headersSent) res.status(status).type('text/plain').send(message);
     else res.destroy();
   };
   res.set('Cache-Control', 'private, no-store, no-transform');
-  const conn = webdavEnabled() ? davConnection(config) : null;
   const rel = fileRefToPath(ref);
   if (!conn || !rel || !VIDEO_RE.test(rel)) return fail(404, 'Not found');
   const contentType = VIDEO_TYPES[(rel.split('.').pop() || '').toLowerCase()] || 'application/octet-stream';
@@ -597,6 +620,10 @@ async function proxyWebdavFile(req: any, res: any, config: any, ref: string): Pr
   });
 }
 
+async function proxyWebdavFile(req: any, res: any, config: any, ref: string): Promise<void> {
+  return proxyDavFile(req, res, davConnection(config), ref);
+}
+
 export interface WebdavApi {
   SCAN_MAX_ENTRIES: number; SCAN_MAX_DEPTH: number; SCAN_CONCURRENCY: number; REQUEST_TIMEOUT_MS: number; MAX_LISTING_BYTES: number;
   webdavEnabled: typeof webdavEnabled;
@@ -604,17 +631,22 @@ export interface WebdavApi {
   scanTtlMs: typeof scanTtlMs;
   scanConcurrency: typeof scanConcurrency;
   davConnection: typeof davConnection;
+  davConnectionFrom: typeof davConnectionFrom;
   davRequest: typeof davRequest;
   fileRefToPath: typeof fileRefToPath;
   listWebdavLibrary: typeof listWebdavLibrary;
+  listDavLibrary: typeof listDavLibrary;
   getWebdavFiles: typeof getWebdavFiles;
   verifyWebdav: typeof verifyWebdav;
+  verifyDav: typeof verifyDav;
   proxyWebdavFile: typeof proxyWebdavFile;
+  proxyDavFile: typeof proxyDavFile;
   probeWebdav: typeof probeWebdav;
+  probeDav: typeof probeDav;
   treeSignature: typeof treeSignature;
 }
 
 module.exports = {
   SCAN_MAX_ENTRIES, SCAN_MAX_DEPTH, SCAN_CONCURRENCY, REQUEST_TIMEOUT_MS, MAX_LISTING_BYTES,
-  webdavEnabled, allowPrivate, scanTtlMs, scanConcurrency, davConnection, davRequest, fileRefToPath, listWebdavLibrary, getWebdavFiles, verifyWebdav, proxyWebdavFile, probeWebdav, treeSignature,
+  webdavEnabled, allowPrivate, scanTtlMs, scanConcurrency, davConnection, davConnectionFrom, davRequest, fileRefToPath, listWebdavLibrary, listDavLibrary, getWebdavFiles, verifyWebdav, verifyDav, proxyWebdavFile, proxyDavFile, probeWebdav, probeDav, treeSignature,
 } satisfies WebdavApi;

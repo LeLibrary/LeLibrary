@@ -92,16 +92,19 @@ function connections(options: {
 describe('API keys accordion', () => {
   it('holds the library providers and the metadata and list keys on the same card', () => {
     const html = accordion();
-    expect(html).toContain('<strong>API keys</strong>');
-    const groups = ['Library providers', 'Metadata and lists'];
+    expect(html).toContain('<strong>Services</strong>');
+    const groups = ['Services', 'Metadata and lists'];
     let cursor = -1;
     for (const group of groups) {
       const at = html.indexOf(`<strong>${group}</strong>`);
       expect(at, group).toBeGreaterThan(cursor);
       cursor = at;
     }
-    // Every service sits on the provider card frame, library and metadata alike.
-    for (const field of ['torboxApiKey', 'tmdbApiKey', 'tvdbApiKey', 'omdbKey', 'mdblistKey']) {
+    // Services are tiles; metadata keys keep the card frame.
+    for (const service of ['torbox', 'realdebrid', 'alldebrid', 'premiumize', 'altmount', 'nzbdav', 'stremthru']) {
+      expect(html).toContain(`data-service="${service}"`);
+    }
+    for (const field of ['tmdbApiKey', 'tvdbApiKey', 'omdbKey', 'mdblistKey']) {
       expect(html).toContain(`data-field="${field}"`);
     }
     // Accounts live in their own Integrations section now.
@@ -125,7 +128,7 @@ describe('API keys accordion', () => {
   it('is on both Settle In and Move In, followed by Integrations', () => {
     for (const page of [<PartialSetupPage />, <FullSetupPage />]) {
       const html = render(page);
-      const keys = html.indexOf('<strong>API keys</strong>');
+      const keys = html.indexOf('<strong>Services</strong>');
       const integ = html.indexOf('<strong>Integrations</strong>');
       expect(keys).toBeGreaterThan(-1);
       expect(integ).toBeGreaterThan(keys);

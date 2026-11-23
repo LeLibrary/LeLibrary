@@ -303,6 +303,9 @@ const PROVIDER_PREFIX: Record<string, string> = {
   alldebrid: 'ad',
   premiumize: 'pm',
   webdav: 'dav',
+  altmount: 'am',
+  nzbdav: 'nzbdav',
+  stremthru: 'st',
 };
 
 export function hubPrefix(providerCsv: string): string | null {

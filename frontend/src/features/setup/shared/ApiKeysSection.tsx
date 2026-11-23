@@ -238,6 +238,11 @@ export function apiKeysSummary(options: {
   const { keys, savedServices = [] } = options;
   const has = (field: keyof SetupKeysDraft) => Boolean((keys[field] ?? '').trim()) || savedServices.includes(field);
   const providers = PROVIDER_KEY_FIELDS.filter(({ field }) => (keys[field] ?? '').trim()).map(({ label }) => label.replace(/ API key$/, ''));
+  // The Usenet streaming services are cards of their own (address + login,
+  // no API key), so they are counted here from their address field.
+  for (const [field, label] of [['altmountUrl', 'AltMount'], ['nzbdavUrl', 'NZBDav'], ['stremthruUrl', 'StremThru Newz']] as const) {
+    if (has(field)) providers.push(label);
+  }
   const parts = [
     providers.length ? providers.join(' + ') : 'No library yet',
     has('tmdbApiKey') ? 'TMDB key added' : 'TMDB key needed',
@@ -298,8 +303,8 @@ export function ApiKeysAccordion({ keys, onKeys, edit, revealSaved, children }: 
   const reveal = edit ? { savedServices: edit.savedServices, revealSaved, onRemove: edit.onRemoveKey } : {};
   const summary = apiKeysSummary({ keys, savedServices: edit?.savedServices, mdblistName });
   return (
-    <Accordion title="API keys" icon="🔑" summary={summary}>
-      <h3 className="qs-sub"><strong>Library providers</strong><span>Debrid</span></h3>
+    <Accordion title="Services" icon="🧩" summary={summary}>
+      <h3 className="qs-sub"><strong>Services</strong><span>Debrid and Usenet</span></h3>
       <ProviderKeys values={keys} onChange={onKeys} {...reveal} />
       {children}
       <h3 className="qs-sub"><strong>Metadata and lists</strong><span>TMDB required</span></h3>

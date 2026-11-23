@@ -95,14 +95,13 @@ function assetVersion(): string {
 
 function bootData(req?: any): { features: { releases: boolean; savedSetups: boolean; unavailableStreamAddons: string[]; webdavSource: boolean; turnstileSiteKey: string }; status?: unknown; assets: string } {
   let releases = false;
-  let webdavSource = false;
+  const webdavSource = true;
   let savedSetups = false;
   let unavailableStreamAddons: string[] = [];
   let turnstileSiteKey = '';
   try { releases = require('../platform/hosted.ts').releasesEnabled() === true; } catch { /* self-host */ }
   try { savedSetups = require('../platform/selfhost-access.ts').listEnabled() === true; } catch { /* no secret */ }
   try { unavailableStreamAddons = require('../streams/streamAddons.ts').unavailableStreamAddons(); } catch { /* none */ }
-  try { webdavSource = require('../providers/webdav.ts').webdavEnabled() === true; } catch { /* off */ }
   try {
     const turnstile = require('../platform/turnstile.ts');
     // Only ship the widget where the server enforces it: an unconfigured or
@@ -460,7 +459,7 @@ function createWebRoutes(resolveConfig: any, options: any = {}): Router {
   // hand out debrid keys. Operators who keep their instance private can set
   // SELFHOST_CONFIGS_SECRET in .env and send it as the `x-selfhost-secret`
   // header to get full configs (including keys) back.
-  const KEY_FIELDS = ['torboxApiKey', 'rdApiKey', 'adApiKey', 'pmApiKey', 'tmdbApiKey', 'erdbToken', 'rpdbKey', 'fanartKey', 'omdbKey', 'mdblistKey', 'webdavUrl', 'webdavUser', 'webdavPassword'];
+  const KEY_FIELDS = ['torboxApiKey', 'rdApiKey', 'adApiKey', 'pmApiKey', 'tmdbApiKey', 'erdbToken', 'rpdbKey', 'fanartKey', 'omdbKey', 'mdblistKey', 'webdavUrl', 'webdavUser', 'webdavPassword', 'altmountUrl', 'altmountApiKey', 'altmountUser', 'altmountPassword', 'nzbdavUrl', 'nzbdavApiKey', 'nzbdavUser', 'nzbdavPassword', 'stremthruUrl', 'stremthruAuth'];
   function selfhostAuthorized(req: any) {
     return selfhostAccess.authorized(req);
   }
@@ -1298,7 +1297,6 @@ const STATUS_CHECKS = [
   // user and password are never echoed, logged or cached.
   router.post('/api/verify/webdav', async (req, res) => {
     const webdav = require('../providers/webdav.ts');
-    if (!webdav.webdavEnabled()) return res.status(404).json({ error: 'Not found' });
     const field = (name: string) => (req.body && typeof req.body[name] === 'string' ? req.body[name].trim() : '');
     const url = field('url');
     if (!url || url.length > 2048) return res.json({ valid: false, error: 'bad-url' });
@@ -1306,6 +1304,24 @@ const STATUS_CHECKS = [
       .catch(() => ({ valid: false, error: 'unreachable' }));
     res.json(result);
   });
+
+  // Usenet streaming services (AltMount, NZBDav). No WEBDAV_SOURCE gate: the
+  // service card is offered to every setup; private addresses still need
+  // WEBDAV_ALLOW_PRIVATE, exactly like the WebDAV source.
+  const verifyDavService = (modulePath: string, verifyName: string) =>
+    async (req: any, res: any) => {
+      const service = require(modulePath);
+      const field = (name: string) => (req.body && typeof req.body[name] === 'string' ? req.body[name].trim() : '');
+      const url = field('url');
+      if (!url || url.length > 2048) return res.json({ valid: false, error: 'bad-url' });
+      const password = req.body && typeof req.body.password === 'string' ? req.body.password : '';
+      const result = await service[verifyName]({ url, user: field('user'), password, apiKey: field('apiKey'), auth: field('auth') })
+        .catch(() => ({ valid: false, error: 'unreachable' }));
+      res.json(result);
+    };
+  router.post('/api/verify/altmount', verifyDavService('../providers/altmount.ts', 'verifyAltMount'));
+  router.post('/api/verify/nzbdav', verifyDavService('../providers/nzbdav.ts', 'verifyNzbDav'));
+  router.post('/api/verify/stremthru', verifyDavService('../providers/stremthru.ts', 'verifyStremThru'));
 
   router.post('/api/verify/torbox', async (req, res) => {
     const key = (req.body && typeof req.body.key === 'string' ? req.body.key.trim() : '');

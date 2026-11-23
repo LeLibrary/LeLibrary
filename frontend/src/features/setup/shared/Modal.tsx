@@ -1,4 +1,31 @@
-import { useEffect } from 'react';
+import { useEffect, type ReactNode } from 'react';
+
+// A general sheet for service forms. Esc or the backdrop closes it; the body
+// never unmounts while open, so typing is never interrupted by a re-render.
+export function Modal({ open, title, onClose, children }: {
+  open: boolean;
+  title: string;
+  onClose: () => void;
+  children: ReactNode;
+}) {
+  useEffect(() => {
+    if (!open) return;
+    function onKey(event: KeyboardEvent) {
+      if (event.key === 'Escape') onClose();
+    }
+    document.addEventListener('keydown', onKey);
+    return () => document.removeEventListener('keydown', onKey);
+  }, [open, onClose]);
+  if (!open) return null;
+  return (
+    <div className="app-modal" role="dialog" aria-modal="true" aria-label={title} onClick={onClose}>
+      <div className="app-modal-box service-modal-box" onClick={(event) => event.stopPropagation()}>
+        <h3>{title}</h3>
+        {children}
+      </div>
+    </div>
+  );
+}
 
 // Inline confirm modal (the old showConfirmModal pattern): never a browser
 // confirm(). Escape cancels.

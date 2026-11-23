@@ -1,0 +1,310 @@
+import { useEffect, useState } from 'react';
+import { apiClient } from '@/api/client';
+import { KeyInput } from '@/features/setup/shared/sections';
+import { Modal } from '@/features/setup/shared/Modal';
+import { setupCopy } from '@/features/setup/shared/setup-copy';
+import { checkWebdav, webdavErrorMessage } from '@/features/setup/shared/webdav-card';
+import { checkDavService, davServiceFields, davServiceFieldsFor, davServiceRemoval, type DavServiceKind, type FieldSet } from '@/features/setup/shared/dav-service-card';
+import type { SetupKeysDraft } from '@/features/setup/shared/config-contract';
+
+// The Services section: one tile per service, a modal for its details.
+// Clicking a tile opens the form; a configured service shows "Added" (new
+// value in this draft) or "Saved" (held by the server) and its form opens with
+// what is known, with an explicit eye for secrets. Removing a service clears
+// its stored fields on Save (the page stages it) or immediately on a create
+// page, where nothing is stored yet.
+
+type KeyFieldDef = {
+  field: keyof SetupKeysDraft;
+  label: string;
+  hint: string;
+  verifyEndpoint?: string;
+  docsUrl?: string;
+  placeholder?: string;
+};
+
+type ServiceDef = {
+  id: string;
+  name: string;
+  blurb: string;
+  logo: string;
+  brand: string;
+  key?: KeyFieldDef;
+  dav?: DavServiceKind;
+  webdav?: boolean;
+};
+
+const SERVICES: ServiceDef[] = [
+  { id: 'torbox', name: 'TorBox', blurb: 'Torrents and Usenet', logo: '/provider-logos/torbox.png', brand: '48, 164, 144', key: { field: 'torboxApiKey', label: 'TorBox API key', hint: 'From your TorBox settings page.', verifyEndpoint: '/api/verify/torbox', docsUrl: 'https://torbox.app/settings', placeholder: 'tb-xxxxxxxxxxxxxxxxxxxxxxxx' } },
+  { id: 'realdebrid', name: 'Real-Debrid', blurb: 'Torrents', logo: '/provider-logos/realdebrid.svg', brand: '159, 211, 238', key: { field: 'rdApiKey', label: 'Real-Debrid API key', hint: 'From your Real-Debrid account page.', verifyEndpoint: '/api/verify/realdebrid', docsUrl: 'https://real-debrid.com/apitoken', placeholder: 'xxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxx' } },
+  { id: 'alldebrid', name: 'AllDebrid', blurb: 'Torrents', logo: '/provider-logos/alldebrid.png', brand: '224, 86, 138', key: { field: 'adApiKey', label: 'AllDebrid API key', hint: 'From your AllDebrid account.', verifyEndpoint: '/api/verify/alldebrid', docsUrl: 'https://alldebrid.com/apikeys', placeholder: 'Your AllDebrid API key' } },
+  { id: 'premiumize', name: 'Premiumize', blurb: 'Torrents and Usenet', logo: '/provider-logos/premiumize.svg', brand: '238, 90, 61', key: { field: 'pmApiKey', label: 'Premiumize API key', hint: 'From your Premiumize account page.', verifyEndpoint: '/api/verify/premiumize', docsUrl: 'https://www.premiumize.me/account', placeholder: 'Your Premiumize API key' } },
+  { id: 'altmount', name: 'AltMount', blurb: 'Usenet streaming server', logo: '/provider-logos/altmount.png', brand: '110, 231, 183', dav: 'altmount' },
+  { id: 'nzbdav', name: 'NZBDav', blurb: 'Usenet streaming server', logo: '/provider-logos/nzbdav.svg', brand: '251, 191, 36', dav: 'nzbdav' },
+  { id: 'stremthru', name: 'StremThru Newz', blurb: 'Usenet streaming server', logo: '/provider-logos/stremthru-newz.png', brand: '167, 139, 250', dav: 'stremthru' },
+  { id: 'webdav', name: 'WebDAV', blurb: 'Your own NAS or rclone share', logo: '/provider-logos/webdav.svg', brand: '148, 163, 184', webdav: true },
+];
+
+const WEBDAV_FIELDS = { url: 'webdavUrl', user: 'webdavUser', password: 'webdavPassword' } as const;
+
+function serviceFields(def: ServiceDef): (keyof SetupKeysDraft)[] {
+  if (def.key) return [def.key.field];
+  if (def.dav) return Object.values(davServiceFieldsFor(def.dav));
+  if (def.webdav) return Object.values(WEBDAV_FIELDS);
+  return [];
+}
+
+function serviceStatus(def: ServiceDef, keys: SetupKeysDraft, savedServices: readonly string[]): 'added' | 'saved' | 'off' {
+  if (def.key) {
+    if ((keys[def.key.field] ?? '').trim()) return 'added';
+    return savedServices.includes(def.key.field) ? 'saved' : 'off';
+  }
+  // A WebDAV service is only usable when every field it asks for is present:
+  // address, API key (AltMount/NZBDav) and the WebDAV/StremThru login.
+  const fields = serviceFields(def);
+  if (fields.length && fields.every((field) => String(keys[field] ?? '').trim())) return 'added';
+  if (fields.length && fields.every((field) => savedServices.includes(field))) return 'saved';
+  return 'off';
+}
+
+function DavForm({ def, keys, onChange, savedServices, onRemove, onRemoved, revealSaved }: {
+  def: ServiceDef;
+  keys: SetupKeysDraft;
+  onChange: (next: SetupKeysDraft) => void;
+  savedServices: readonly string[];
+  onRemove?: ((field: keyof SetupKeysDraft) => void) | undefined;
+  onRemoved?: (() => void) | undefined;
+  revealSaved?: ((field: keyof SetupKeysDraft) => Promise<string | null>) | undefined;
+}) {
+  const isWebdav = def.webdav === true;
+  const kind = def.dav;
+  const names: FieldSet = isWebdav ? { ...WEBDAV_FIELDS } : davServiceFieldsFor(kind as DavServiceKind);
+  const [result, setResult] = useState<{ ok: boolean; message: string } | null>(null);
+  const [checking, setChecking] = useState(false);
+  const [confirming, setConfirming] = useState(false);
+  const value = (field: keyof SetupKeysDraft) => String(keys[field] ?? '');
+  const has = (field: keyof SetupKeysDraft) => savedServices.includes(field) && !value(field);
+  const set = (field: keyof SetupKeysDraft, next: string) => {
+    setResult(null);
+    onChange({ ...keys, [field]: next });
+  };
+  const revealProps = (field: keyof SetupKeysDraft) => ({
+    ...(has(field) ? { saved: true } : {}),
+    ...(revealSaved && has(field) ? { onReveal: () => revealSaved(field) } : {}),
+  });
+  const check = async () => {
+    setChecking(true);
+    if (isWebdav) {
+      const reply = await checkWebdav({ webdavUrl: value(names.url), webdavUser: value(WEBDAV_FIELDS.user), webdavPassword: value(WEBDAV_FIELDS.password) }, (path, body) => apiClient.post(path, body));
+      setResult(reply);
+    } else {
+      const values = davServiceFields(kind as DavServiceKind, keys);
+      setResult(await checkDavService(kind as DavServiceKind, values, (path, body) => apiClient.post(path, body)));
+    }
+    setChecking(false);
+  };
+  const remove = () => {
+    if (isWebdav) {
+      const next = { ...keys };
+      for (const field of Object.values(WEBDAV_FIELDS)) delete next[field];
+      for (const field of Object.values(WEBDAV_FIELDS)) if (savedServices.includes(field)) onRemove?.(field);
+      onChange(next);
+    } else {
+      const { next, clear } = davServiceRemoval(kind as DavServiceKind, keys, savedServices);
+      for (const field of clear) onRemove?.(field as keyof SetupKeysDraft);
+      onChange(next);
+    }
+    onRemoved?.();
+  };
+  return (
+    <>
+      <p className="setup-hint service-modal-note">{isWebdav
+        ? setupCopy('Add a NAS, rclone, Nextcloud or Synology WebDAV share. Its videos are matched and shown like your debrid library.', 'Add a NAS, rclone, Nextcloud or Synology WebDAV share. Its videos are matched and shown like your debrid library.')
+        : setupCopy('These files play through this LeLibrary server. Keep the tool on your network if you prefer; no public address is needed.', 'These files play through this LeLibrary server. Keep the tool on your network if you prefer; no public address is needed.')}</p>
+      <label className="setup-field">
+        <span>Server address</span>
+        <input
+          type="url" inputMode="url" autoComplete="off" spellCheck={false}
+          data-field={String(names.url)}
+          placeholder={has(names.url) ? 'Saved (hidden). Type a new address to change it.' : 'http://192.168.1.10:8080/'}
+          value={value(names.url)} onChange={(e) => set(names.url, e.target.value)}
+        />
+      </label>
+      {names.apiKey && (
+        <KeyInput
+          label={setupCopy('SABnzbd API key', 'SABnzbd API key')}
+          hint={setupCopy("From the service's SABnzbd settings.", "From the service's SABnzbd settings.")}
+          value={value(names.apiKey)}
+          onChange={(next) => set(names.apiKey as keyof SetupKeysDraft, next)}
+          {...revealProps(names.apiKey)}
+        />
+      )}
+      {names.auth && (
+        <KeyInput
+          label={setupCopy('Auth token', 'Auth token')}
+          hint={setupCopy('The STREMTHRU_AUTH value (user:password, or its base64 form).', 'The STREMTHRU_AUTH value (user:password, or its base64 form).')}
+          value={value(names.auth)}
+          onChange={(next) => set(names.auth as keyof SetupKeysDraft, next)}
+          {...revealProps(names.auth)}
+        />
+      )}
+      {names.user && (
+        <label className="setup-field">
+          <span>{setupCopy('WebDAV username', 'WebDAV username')}</span>
+          <input
+            type="text" autoComplete="off" spellCheck={false}
+            data-field={String(names.user)}
+            placeholder={has(names.user) ? 'Saved (hidden)' : ''}
+            value={value(names.user)} onChange={(e) => set(names.user as keyof SetupKeysDraft, e.target.value)}
+          />
+        </label>
+      )}
+      {names.password && (
+        <KeyInput
+          label={setupCopy('WebDAV password', 'WebDAV password')}
+          hint="" value={value(names.password)}
+          onChange={(next) => set(names.password as keyof SetupKeysDraft, next)}
+          {...revealProps(names.password)}
+        />
+      )}
+      <div className="webdav-check">
+        <button type="button" className="setup-secondary" onClick={() => void check()} disabled={checking}>
+          {checking ? 'Checking…' : 'Check connection'}
+        </button>
+        {result && <p className={result.ok ? 'setup-note is-ok' : 'setup-note is-error'} role="status">{result.message}</p>}
+      </div>
+      {confirming ? (
+        <div className="service-modal-remove-confirm">
+          <span>Remove this service from the setup?</span>
+          <button type="button" className="setup-secondary is-danger" onClick={remove}>Remove</button>
+          <button type="button" className="setup-secondary" onClick={() => setConfirming(false)}>Keep it</button>
+        </div>
+      ) : (serviceStatus(def, keys, savedServices) !== 'off') && (
+        <button type="button" className="setup-secondary is-danger" onClick={() => setConfirming(true)}>Remove this service</button>
+      )}
+    </>
+  );
+}
+
+export function ServicesSection({ values, onChange, onRemove, savedServices = [], revealSaved }: {
+  values: SetupKeysDraft;
+  onChange: (next: SetupKeysDraft) => void;
+  onRemove?: ((field: keyof SetupKeysDraft) => void) | undefined;
+  savedServices?: readonly string[] | undefined;
+  revealSaved?: ((field: keyof SetupKeysDraft) => Promise<string | null>) | undefined;
+}) {
+  const [openId, setOpenId] = useState<string | null>(null);
+  const [prefill, setPrefill] = useState<Partial<Record<keyof SetupKeysDraft, string>>>({});
+  const [confirming, setConfirming] = useState(false);
+  const def = SERVICES.find((service) => service.id === openId) ?? null;
+  const keyDef = def?.key ?? null;
+  const visible = SERVICES;
+  const saved = (field: keyof SetupKeysDraft) => savedServices.includes(field);
+
+  // Addresses and usernames are not secrets of the same order as a key, and
+  // the modal reads badly with blank fields on an edit page. Fetch them when
+  // the owner explicitly opens the service; keys and passwords stay behind the
+  // eye.
+  useEffect(() => {
+    if (!def || !revealSaved) return;
+    const names = def.dav ? davServiceFieldsFor(def.dav) : def.webdav ? WEBDAV_FIELDS : null;
+    if (!names) return;
+    let cancelled = false;
+    for (const field of [names.url, names.user].filter(Boolean) as (keyof SetupKeysDraft)[]) {
+      if (!saved(field) || String(values[field] ?? '').trim()) continue;
+      void revealSaved(field).then((text) => {
+        if (!cancelled && text) setPrefill((prev) => ({ ...prev, [field]: text }));
+      }).catch(() => {});
+    }
+    return () => { cancelled = true; };
+  }, [def, revealSaved, savedServices]);
+
+  function close() {
+    setOpenId(null);
+    setPrefill({});
+    setConfirming(false);
+  }
+
+  function removeKey(defToRemove: ServiceDef) {
+    const field = defToRemove.key?.field;
+    if (!field) return;
+    const next = { ...values };
+    delete next[field];
+    onChange(next);
+    if (saved(field)) onRemove?.(field);
+    close();
+  }
+
+  const fieldValue = (field: keyof SetupKeysDraft) => String(values[field] ?? '') || prefill[field] || '';
+  const fieldSaved = (field: keyof SetupKeysDraft) => saved(field) && !String(values[field] ?? '').trim();
+
+  return (
+    <>
+      <div className="service-tiles">
+        {visible.map((service) => {
+          const status = serviceStatus(service, values, savedServices);
+          return (
+            <button
+              type="button"
+              key={service.id}
+              className={`service-tile${status === 'added' ? ' is-added' : status === 'saved' ? ' is-saved' : ''}`}
+              data-service={service.id}
+              data-status={status}
+              onClick={() => setOpenId(service.id)}
+              aria-label={`${service.name}${status === 'added' ? ' - added' : status === 'saved' ? ' - saved' : ''}`}
+            >
+              <img src={service.logo} alt="" />
+              <span className="service-tile-text">
+                <strong>{service.name}</strong>
+                <small>{service.blurb}</small>
+              </span>
+              <span className={`service-pill is-${status}`}>
+                {status === 'added' ? 'Added' : status === 'saved' ? 'Saved' : 'Add'}
+              </span>
+            </button>
+          );
+        })}
+      </div>
+
+      <Modal open={def !== null} title={def ? `${def.name}` : ''} onClose={close}>
+        {def && (
+          <div className="service-modal-body">
+            <p className="service-modal-blurb">{def.blurb}</p>
+            {keyDef ? (
+              <>
+                <KeyInput
+                  label={keyDef.label}
+                  hint={keyDef.hint}
+                  {...(keyDef.placeholder ? { placeholder: keyDef.placeholder } : {})}
+                  {...(keyDef.docsUrl ? { docsUrl: keyDef.docsUrl } : {})}
+                  {...(keyDef.verifyEndpoint ? { verifyEndpoint: keyDef.verifyEndpoint } : {})}
+                  value={fieldValue(keyDef.field)}
+                  saved={fieldSaved(keyDef.field)}
+                  {...(revealSaved && fieldSaved(keyDef.field) ? { onReveal: () => revealSaved(keyDef.field) } : {})}
+                  onChange={(next) => onChange({ ...values, [keyDef.field]: next })}
+                />
+                {confirming ? (
+                  <div className="service-modal-remove-confirm">
+                    <span>Remove this service from the setup?</span>
+                    <button type="button" className="setup-secondary is-danger" onClick={() => removeKey(def)}>Remove</button>
+                    <button type="button" className="setup-secondary" onClick={() => setConfirming(false)}>Keep it</button>
+                  </div>
+                ) : serviceStatus(def, values, savedServices) !== 'off' && (
+                  <button type="button" className="setup-secondary is-danger" onClick={() => setConfirming(true)}>Remove this service</button>
+                )}
+              </>
+            ) : (
+              <DavForm
+                def={def} keys={{ ...values, ...prefill }} onChange={onChange}
+                savedServices={savedServices} onRemove={onRemove} onRemoved={close} revealSaved={revealSaved}
+              />
+            )}
+            <div className="app-modal-actions service-modal-actions">
+              <button type="button" className="setup-primary" onClick={close}>Done</button>
+            </div>
+          </div>
+        )}
+      </Modal>
+    </>
+  );
+}

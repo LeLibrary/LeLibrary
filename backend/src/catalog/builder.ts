@@ -1484,6 +1484,14 @@ async function enhanceMeta(meta, enhance = {}) {
 // own play address (routes/shared.ts materializePlayUrls).
 const PLAY_PREFIX = 'lelibrary-play://';
 
+// Library sources whose files stream through this LeLibrary server (the
+// player cannot carry their WebDAV password), so they get no direct provider
+// link and are served by the DAV proxy.
+const DAV_PROXY_SOURCES = new Set(['webdav', 'altmount', 'nzbdav', 'stremthru']);
+function isDavProxySource(source: any) {
+  return DAV_PROXY_SOURCES.has(String(source || ''));
+}
+
 function playRef(source, itemId, fileId, name = '') {
   const base = `${PLAY_PREFIX}${encodeURIComponent(String(source))}/${encodeURIComponent(String(itemId))}/${encodeURIComponent(String(fileId))}`;
   const file = String(name || '').split('/').pop().replace(/[^\w.\- ()[\]]+/g, '').slice(0, 120);
@@ -1767,8 +1775,8 @@ async function buildStreamsInner(config = {}, tmdbApiKey, type, tmdbId, season, 
     // per-item endpoint returns, so reuse it and skip a provider round trip
     // per matched copy. Other providers reshape their files, so they keep the
     // explicit call.
-    // WebDAV items carry their files from the scan too.
-    const embedded = providerId === 'torbox' || providerId === 'webdav' ? embeddedItemFiles(item) : [];
+    // WebDAV / AltMount / NZBDav items carry their files from the scan too.
+    const embedded = providerId === 'torbox' || isDavProxySource(item.source) ? embeddedItemFiles(item) : [];
     const files = embedded.length ? embedded : await getFiles();
     let videoFiles = files.filter(f => isVideoFile(f.name || f.short_name));
     // Always drop Sample/trailer junk ("/Sample/" folder or "-sample.mkv" suffix).
@@ -1863,7 +1871,7 @@ async function buildStreamsInner(config = {}, tmdbApiKey, type, tmdbId, season, 
         if (providerId) attemptedProviders.add(providerId);
         const wholeId = wholeItemFileId(item);
         const lazy = canPlayLater(item) && wholeId != null;
-        const url = lazy ? playRef(item.source, item.id, wholeId, item.name || '') : (item.source === 'webdav' ? null : await getLink(0));
+        const url = lazy ? playRef(item.source, item.id, wholeId, item.name || '') : (isDavProxySource(item.source) ? null : await getLink(0));
         if (url) {
           if (providerId && !lazy) successfulProviders.add(providerId);
           rawStreams.push({ url, fname: item.name || '', size: item.size || 0, source: item.source, bingeKey });
@@ -1921,10 +1929,10 @@ function libraryStreamFmtFp(config = {}) {
 // (usually MKV over the LAN), so web players are told to skip them and the
 // size helps the player and subtitle matching.
 function ownedStreamHints(fname, size, source, bingeKey) {
-  const behaviorHints: Record<string, any> = { notWebReady: source === 'webdav' };
+  const behaviorHints: Record<string, any> = { notWebReady: isDavProxySource(source) };
   const baseName = (fname || '').split('/').pop();
   if (baseName) behaviorHints.filename = baseName;
-  if (source === 'webdav' && Number(size) > 0) behaviorHints.videoSize = Number(size);
+  if (isDavProxySource(source) && Number(size) > 0) behaviorHints.videoSize = Number(size);
   if (bingeKey) behaviorHints.bingeGroup = bingeKey;
   return behaviorHints;
 }
@@ -1932,7 +1940,7 @@ function ownedStreamHints(fname, size, source, bingeKey) {
 // File id for playing a whole item: providers take 0 ("the item itself"),
 // WebDAV needs a real file (its first one), or nothing.
 function wholeItemFileId(item) {
-  if (item && item.source === 'webdav') {
+  if (item && isDavProxySource(item.source)) {
     const first = Array.isArray(item.files) ? item.files[0] : null;
     return first && first.id ? first.id : null;
   }

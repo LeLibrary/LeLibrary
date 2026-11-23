@@ -119,7 +119,11 @@ export function previewSourceMode(input: { saved: boolean; dirty: boolean; hasDr
 const SECRET_FIELDS = new Set([
   'torboxApiKey', 'rdApiKey', 'adApiKey', 'pmApiKey', 'tmdbApiKey', 'tvdbApiKey', 'omdbKey', 'mdblistKey',
   'erdbToken', 'rpdbKey', 'fanartKey', 'postersPlusUrl', 'customAddon1', 'customAddon2', 'customAddon3',
-  'webdavUrl', 'webdavUser', 'webdavPassword', 'keys', 'push', 'watchlist', 'connection', 'pushConn', 'password',
+  'webdavUrl', 'webdavUser', 'webdavPassword',
+  'altmountUrl', 'altmountApiKey', 'altmountUser', 'altmountPassword',
+  'nzbdavUrl', 'nzbdavApiKey', 'nzbdavUser', 'nzbdavPassword',
+  'stremthruUrl', 'stremthruAuth',
+  'keys', 'push', 'watchlist', 'connection', 'pushConn', 'password',
   'installToken', 'editToken', 'customPosterTemplate', 'nuvioBadgeUrl', 'customStreams',
   'externalSources', 'addonUrl', 'manifestUrl', 'transportUrl',
 ]);

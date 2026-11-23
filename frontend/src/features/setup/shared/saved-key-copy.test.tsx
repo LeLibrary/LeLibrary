@@ -23,12 +23,13 @@ describe('a saved key on an edit page', () => {
   });
 });
 
-describe('provider card state for a saved key', () => {
+describe('service tile state for a saved key', () => {
   it('is a green "Saved" for the setup\'s own key', () => {
     const html = renderToStaticMarkup(
       <ProviderKeys values={{}} onChange={() => {}} savedServices={['torboxApiKey']} />,
     );
     expect(html).toContain('>Saved<');
-    expect(html).toContain('is-verified');
+    expect(html).toMatch(/data-service="torbox"[^>]*data-status="saved"/);
+    expect(html).toContain('service-pill is-saved');
   });
 });

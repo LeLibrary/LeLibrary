@@ -26,6 +26,15 @@ test('reveals a stored allowlisted key', () => {
   assert.equal(out.key, 'real-torbox-key');
 });
 
+test('reveals the owner-only connection fields for a DAV service', () => {
+  const keys = { altmountUrl: 'http://altmount:8080', altmountApiKey: 'sab-key', altmountUser: 'owner', altmountPassword: 'secret' };
+  assert.equal(resolveRevealKey(opened({ keys }), 'altmountUrl').key, 'http://altmount:8080');
+  assert.equal(resolveRevealKey(opened({ keys }), 'altmountApiKey').key, 'sab-key');
+  assert.equal(resolveRevealKey(opened({ keys }), 'altmountUser').key, 'owner');
+  // The WebDAV password is not on the list, even though it is stored next to them.
+  assert.equal(resolveRevealKey(opened({ keys }), 'altmountPassword').ok, false);
+});
+
 test('passwordless setups can never reveal, even unlocked', () => {
   const out = resolveRevealKey(opened({ hasPassword: false }), 'torboxApiKey');
   assert.equal(out.ok, false);

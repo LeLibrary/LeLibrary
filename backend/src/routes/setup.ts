@@ -101,6 +101,19 @@ const REVEALABLE_KEY_SERVICES = new Set([
   'rpdbKey',
   'fanartKey',
   'postersPlusUrl',
+  // Connection fields for WebDAV-backed services. They are owner-only and
+  // password-protected like the keys; the modal uses them to open pre-filled.
+  // Their passwords stay sealed and are never revealable.
+  'webdavUrl',
+  'webdavUser',
+  'altmountUrl',
+  'altmountApiKey',
+  'altmountUser',
+  'nzbdavUrl',
+  'nzbdavApiKey',
+  'nzbdavUser',
+  'stremthruUrl',
+  'stremthruAuth',
 ]);
 
 // Pure decision step for key reveal, exported for unit tests. Returns the

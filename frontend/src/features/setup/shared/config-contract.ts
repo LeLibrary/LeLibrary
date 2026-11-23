@@ -265,6 +265,17 @@ export interface SetupKeysDraft {
   webdavUrl?: string;
   webdavUser?: string;
   webdavPassword?: string;
+  // Usenet streaming services (sealed, never revealed): AltMount and NZBDav.
+  altmountUrl?: string;
+  altmountApiKey?: string;
+  altmountUser?: string;
+  altmountPassword?: string;
+  nzbdavUrl?: string;
+  nzbdavApiKey?: string;
+  nzbdavUser?: string;
+  nzbdavPassword?: string;
+  stremthruUrl?: string;
+  stremthruAuth?: string;
 }
 
 export interface KeyField {
@@ -344,6 +355,9 @@ const DEBRID_FIELD_TO_PROVIDER: Array<[keyof SetupKeysDraft, string]> = [
   ['adApiKey', 'alldebrid'],
   ['pmApiKey', 'premiumize'],
   ['webdavUrl', 'webdav'],
+  ['altmountUrl', 'altmount'],
+  ['nzbdavUrl', 'nzbdav'],
+  ['stremthruUrl', 'stremthru'],
 ];
 
 export function providerSelection(draft: SetupKeysDraft): string {

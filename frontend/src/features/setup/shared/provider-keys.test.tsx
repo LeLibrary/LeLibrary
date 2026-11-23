@@ -3,24 +3,27 @@ import { renderToStaticMarkup as renderStatic } from 'react-dom/server';
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
 import { ProviderKeys } from '@/features/setup/shared/sections';
 
-// The key cards read the server's feature flags through React Query.
+// The tiles read the server's feature flags through React Query.
 const renderToStaticMarkup = (node: React.ReactElement) =>
   renderStatic(<QueryClientProvider client={new QueryClient()}>{node}</QueryClientProvider>);
 
-// The provider switch used to be disabled until a key existed, so clicking it
-// did nothing at all. It must always be clickable: with no key it opens the
-// card so the key can be entered, with a key it toggles the provider.
-describe('ProviderKeys switch', () => {
-  it('keeps the per-provider switch clickable when no key is set', () => {
+// Services are tiles now: clicking one opens its modal. A configured service
+// must read as added, and a tile is always clickable.
+describe('ProviderKeys services', () => {
+  it('shows every service as a clickable tile', () => {
     const html = renderToStaticMarkup(<ProviderKeys values={{}} onChange={() => {}} />);
-    expect(html).toContain('aria-label="Use TorBox"');
-    expect(html).not.toMatch(/aria-label="Use TorBox"[^>]*disabled/);
+    for (const service of ['torbox', 'realdebrid', 'alldebrid', 'premiumize', 'altmount', 'nzbdav', 'stremthru']) {
+      expect(html).toContain(`data-service="${service}"`);
+    }
+    expect(html).toContain('data-status="off"');
+    expect(html).not.toMatch(/disabled=""/);
   });
 
-  it('shows the switch on when a key is present', () => {
+  it('reads a service with a key as added', () => {
     const html = renderToStaticMarkup(
       <ProviderKeys values={{ torboxApiKey: 'synthetic' }} onChange={() => {}} />,
     );
-    expect(html).toMatch(/aria-label="Use TorBox"[^>]*checked/);
+    expect(html).toMatch(/data-service="torbox"[^>]*data-status="added"/);
+    expect(html).toContain('>Added<');
   });
 });

@@ -117,6 +117,9 @@ const defaultDeps = {
   // A WebDAV library (zurg, a NAS) is asked for its shallow listing: the
   // release folders one level down, never their contents.
   webdavSig: (config: any) => require('../providers/webdav.ts').probeWebdav(config),
+  altmountSig: (config: any) => require('../providers/altmount.ts').probeAltMount(config),
+  nzbdavSig: (config: any) => require('../providers/nzbdav.ts').probeNzbDav(config),
+  stremthruSig: (config: any) => require('../providers/stremthru.ts').probeStremThru(config),
 };
 
 // One answer for a library: every active provider is asked. Real-Debrid
@@ -135,6 +138,12 @@ async function probeScope(rec: { config: any; probeTokens?: Record<string, strin
       const probe = await deps.webdavSig(rec.config || {});
       const previous = rec.probeTokens && rec.probeTokens.webdav;
       if (probe && probe.sig) tokens.webdav = probe.sig;
+      answers.push(probe && previous ? probe.sig !== previous : null);
+    } else if (id === 'altmount' || id === 'nzbdav' || id === 'stremthru') {
+      // Same shallow-listing probe as WebDAV: one hash of the release folders.
+      const probe = await (id === 'altmount' ? deps.altmountSig : id === 'nzbdav' ? deps.nzbdavSig : deps.stremthruSig)(rec.config || {});
+      const previous = rec.probeTokens && rec.probeTokens[id];
+      if (probe && probe.sig) tokens[id] = probe.sig;
       answers.push(probe && previous ? probe.sig !== previous : null);
     } else if (id === 'realdebrid') {
       const key = rec.config.rdApiKey;

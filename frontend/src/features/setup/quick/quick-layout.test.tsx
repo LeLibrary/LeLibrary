@@ -100,12 +100,15 @@ describe('quick look reference layout', () => {
     expect(html).not.toMatch(/Real-Debrid API key<span class="req"/);
   });
 
-  it('ticks provider boxes and clears the key when unticked', () => {
+  it('shows a tile per service and keeps each key form in its modal', () => {
     const html = render();
-    // All four providers render a tick box, collapsed by default.
-    expect(html.match(/aria-label="Use (TorBox|Real-Debrid|AllDebrid|Premiumize)"/g)?.length ?? 0).toBe(4);
-    // Provider keys are hidden by default (collapsed), no placeholder visible.
+    // Debrid services and the two Usenet servers each get a tile.
+    for (const service of ['torbox', 'realdebrid', 'alldebrid', 'premiumize', 'altmount', 'nzbdav', 'stremthru']) {
+      expect(html).toContain(`data-service="${service}"`);
+    }
+    // Key inputs live in the modal, so nothing is prefilled on the page.
     expect(html).not.toContain('tb-xxxxxxxxxxxxxxxxxxxxxxxx');
+    expect(html).not.toContain('app-modal');
   });
 
   it('round-trips the draft through session storage', async () => {

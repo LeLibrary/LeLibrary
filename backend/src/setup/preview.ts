@@ -408,6 +408,9 @@ const DRAFT_CONNECTIONS = new Set(['simkl', 'anilist']);
 const SECRET_FIELDS = new Set([
   ...DRAFT_KEY_SERVICES, 'customAddon1', 'customAddon2', 'customAddon3',
   'webdavUrl', 'webdavUser', 'webdavPassword',
+  'altmountUrl', 'altmountApiKey', 'altmountUser', 'altmountPassword',
+  'nzbdavUrl', 'nzbdavApiKey', 'nzbdavUser', 'nzbdavPassword',
+  'stremthruUrl', 'stremthruAuth',
   'keys', 'push', 'watchlist', 'connection', 'pushConn', 'password', 'installToken', 'editToken',
   'customPosterTemplate', 'nuvioBadgeUrl', 'customStreams', 'externalSources',
   'addonUrl', 'manifestUrl', 'transportUrl',

@@ -108,7 +108,7 @@ export function buildEditSaveBody(input: EditSaveInput): Record<string, unknown>
   // Update the explicit legacy selection only when debrid keys changed. This
   // preserves old tokens' selection during unrelated edits while keeping new
   // or removed keys in sync with `activeProviders`.
-  const providerFields = ['torboxApiKey', 'rdApiKey', 'adApiKey', 'pmApiKey', 'webdavUrl', 'webdavUser', 'webdavPassword'];
+  const providerFields = ['torboxApiKey', 'rdApiKey', 'adApiKey', 'pmApiKey', 'webdavUrl', 'webdavUser', 'webdavPassword', 'altmountUrl', 'altmountApiKey', 'altmountUser', 'altmountPassword', 'nzbdavUrl', 'nzbdavApiKey', 'nzbdavUser', 'nzbdavPassword', 'stremthruUrl', 'stremthruAuth'];
   if (Object.keys(keySlice).some((field) => providerFields.includes(field)) ||
       (input.clearKeys ?? []).some((field) => providerFields.includes(field))) {
     const services = new Set(input.providerServices ?? []);

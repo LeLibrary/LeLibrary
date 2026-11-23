@@ -112,13 +112,13 @@ test('a redirect to another server never carries the WebDAV password', async () 
   } finally { cdn.close(); await dav.close(); }
 });
 
-test('the WebDAV play route is off unless the self-host switch is on', async () => {
+test('the WebDAV play route works without a flag; only a LAN address needs one', async () => {
   const dav = await createFakeWebdav({ files: { [NAME]: BODY } });
   process.env.WEBDAV_SOURCE = '';
   try {
     await withApp(cfg(dav), async (base) => {
-      assert.equal((await fetch(playUrl(base, NAME))).status, 404);
-      assert.equal(dav.log.length, 0);
+      assert.equal((await fetch(playUrl(base, NAME))).status, 200);
+      assert.ok(dav.log.length > 0);
     });
   } finally { process.env.WEBDAV_SOURCE = 'on'; await dav.close(); }
 });

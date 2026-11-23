@@ -56,7 +56,10 @@ function mountCoreRoutes(app: Express, deps: CoreDeps): void {
       savedSetups: selfhostAccess.listEnabled(),
       unavailableStreamAddons: require('../streams/streamAddons.ts').unavailableStreamAddons(),
       // Self-host only: the operator set WEBDAV_SOURCE=on.
-      webdavSource: require('../providers/webdav.ts').webdavEnabled(),
+      // The WebDAV source is always offered now: it is one service tile like
+      // AltMount/NZBDav, and only WEBDAV_ALLOW_PRIVATE is needed for a LAN
+      // address. The field stays for older clients.
+      webdavSource: true,
       // Public Cloudflare Turnstile site key for the password endpoints
       // (unlock / create). Empty when Turnstile is not configured, switched
       // off, or not enforced for this request (the dev localhost escape).

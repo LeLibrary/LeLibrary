@@ -2,8 +2,7 @@ import { useEffect, useRef, useState, type CSSProperties, type KeyboardEvent, ty
 import { apiClient } from '@/api/client';
 import { ConfirmModal } from '@/features/setup/shared/Modal';
 import { toast } from '@/features/setup/shared/Toast';
-import { WebdavCard } from '@/features/setup/shared/webdav-card';
-import { useFeatures } from '@/features/site/site-hooks';
+import { ServicesSection } from '@/features/setup/shared/services-section';
 import {
   PROVIDER_KEY_FIELDS,
   VERIFY_ENDPOINTS,
@@ -464,14 +463,12 @@ export function ProviderKeys({ values, onChange, onRemove, savedServices, reveal
   onChange: (next: SetupKeysDraft) => void;
   onRemove?: ((field: keyof SetupKeysDraft) => void) | undefined;
 } & RevealProps) {
-  const webdavSource = useFeatures()?.webdavSource === true;
   return (
     <>
-      <KeyCardGrid
-        specs={PROVIDER_CARD_SPECS} values={values} onChange={onChange} onRemove={onRemove}
+      <ServicesSection
+        values={values} onChange={onChange} onRemove={onRemove}
         savedServices={savedServices} revealSaved={revealSaved}
       />
-      <WebdavCard enabled={webdavSource} values={values} onChange={onChange} onRemove={onRemove} savedServices={savedServices} />
       <p className="setup-note">
         Add at least one. Keys are sealed on the server.
       </p>

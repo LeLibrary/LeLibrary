@@ -18,12 +18,14 @@ async function withApp(fn) {
 }
 const post = (base, body) => fetch(`${base}/api/verify/webdav`, { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify(body) });
 
-test('the WebDAV check and flag are off by default', async () => {
+test('the WebDAV check needs no flag; only a LAN address needs WEBDAV_ALLOW_PRIVATE', async () => {
   delete process.env.WEBDAV_SOURCE;
   await withApp(async (base) => {
-    assert.equal((await post(base, { url: 'http://127.0.0.1:1/', user: 'u', password: 'p' })).status, 404);
+    // The address is reachable-checked, not refused for lack of a flag.
+    const result = await (await post(base, { url: 'http://127.0.0.1:1/', user: 'u', password: 'p' })).json();
+    assert.deepEqual(result, { valid: false, error: 'unreachable' });
     const features = await (await fetch(`${base}/api/features`)).json();
-    assert.equal(features.webdavSource, false);
+    assert.equal(features.webdavSource, true);
   });
 });
 
@@ -43,9 +45,6 @@ test('the WebDAV check reports success and a wrong password, never echoing detai
   } finally { delete process.env.WEBDAV_SOURCE; await dav.close(); }
 });
 
-test('pages carry the WebDAV flag in their boot data, so the setup card never pops in', () => {
-  delete process.env.WEBDAV_SOURCE;
-  assert.equal(createWebRoutes.bootData().features.webdavSource, false);
-  process.env.WEBDAV_SOURCE = 'on';
-  try { assert.equal(createWebRoutes.bootData().features.webdavSource, true); } finally { delete process.env.WEBDAV_SOURCE; }
+test('pages carry the WebDAV flag in their boot data, so the setup tile never pops in', () => {
+  assert.equal(createWebRoutes.bootData().features.webdavSource, true);
 });

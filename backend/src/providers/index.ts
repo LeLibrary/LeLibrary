@@ -5,6 +5,9 @@ const { getRealDebridDownloads, getRealDebridFiles, getRealDebridStreamLink } = 
 const alldebrid = require('./alldebrid.ts');
 const premiumize = require('./premiumize.ts');
 const webdav = require('./webdav.ts');
+const altmount = require('./altmount.ts');
+const nzbdav = require('./nzbdav.ts');
+const stremthru = require('./stremthru.ts');
 
 // Single source of truth for provider UI + manifests + cache keys.
 // `cat` = catalog id prefix (torbox-movies, rd-movies, ...).
@@ -20,8 +23,13 @@ const PROVIDER_META: Record<string, ProviderMetaRow> = {
   // Self-host only (WEBDAV_SOURCE=on): the user's own WebDAV server. Its
   // secret is three fields (address, user, password); `key` is the address.
   webdav:     { id: 'webdav',     label: 'WebDAV',      short: 'DAV', logo: '/provider-logos/webdav.svg',   cat: 'dav',    key: 'webdavUrl',     badge: 'dav' },
+  // Usenet streaming services: their own WebDAV mount is the library, and
+  // playback streams through LeLibrary. No public URL or proxy flag needed.
+  altmount:   { id: 'altmount',   label: 'AltMount',    short: 'AM',  logo: '/provider-logos/altmount.png', cat: 'am',     key: 'altmountUrl',   badge: 'am' },
+  nzbdav:     { id: 'nzbdav',     label: 'NZBDav',      short: 'NZB', logo: '/provider-logos/nzbdav.svg',   cat: 'nzbdav', key: 'nzbdavUrl',     badge: 'nzbdav' },
+  stremthru:  { id: 'stremthru',  label: 'StremThru Newz', short: 'ST', logo: '/provider-logos/stremthru-newz.png', cat: 'st', key: 'stremthruUrl', badge: 'st' },
 };
-const PROVIDER_ORDER = ['torbox', 'realdebrid', 'alldebrid', 'premiumize', 'webdav'];
+const PROVIDER_ORDER = ['torbox', 'realdebrid', 'alldebrid', 'premiumize', 'webdav', 'altmount', 'nzbdav', 'stremthru'];
 
 // item.source → provider id (torrents/usenet/webdl all live on TorBox)
 const SOURCE_TO_PROVIDER: Record<string, string | null> = {
@@ -32,12 +40,18 @@ const SOURCE_TO_PROVIDER: Record<string, string | null> = {
   alldebrid: 'alldebrid',
   premiumize: 'premiumize',
   webdav: 'webdav',
+  altmount: 'altmount',
+  nzbdav: 'nzbdav',
+  stremthru: 'stremthru',
 };
 
 // Is this provider usable for a config? WebDAV also needs the self-host
 // switch and a valid address; every other provider just needs its key.
 function hasProviderKey(config: any, id: string) {
-  if (id === 'webdav') return webdav.webdavEnabled() && webdav.davConnection(config) !== null;
+  if (id === 'webdav') return webdav.davConnection(config) !== null;
+  if (id === 'altmount') return altmount.enabled(config);
+  if (id === 'nzbdav') return nzbdav.enabled(config);
+  if (id === 'stremthru') return stremthru.enabled(config);
   return Boolean(config[PROVIDER_META[id].key]);
 }
 
@@ -45,6 +59,9 @@ function hasProviderKey(config: any, id: string) {
 // address + user (not the password), so a new password keeps the library.
 function scopeValue(config: any, id: string) {
   if (id === 'webdav') return webdav.davConnection(config).scopeSeed;
+  if (id === 'altmount') return altmount.connection(config)?.scopeSeed || '';
+  if (id === 'nzbdav') return nzbdav.connection(config)?.scopeSeed || '';
+  if (id === 'stremthru') return stremthru.connection(config)?.scopeSeed || '';
   return config[PROVIDER_META[id].key];
 }
 
@@ -129,6 +146,9 @@ async function downloadsForProvider(config: any, id: any, options: any = {}) {
     case 'alldebrid':  return alldebrid.getAlldebridDownloads(config.adApiKey);
     case 'premiumize': return premiumize.getPremiumizeDownloads(config.pmApiKey);
     case 'webdav':     return webdav.listWebdavLibrary(config, { fresh: Boolean(options.requireFresh) });
+    case 'altmount':   return altmount.listAltMountLibrary(config, { fresh: Boolean(options.requireFresh) });
+    case 'nzbdav':     return nzbdav.listNzbDavLibrary(config, { fresh: Boolean(options.requireFresh) });
+    case 'stremthru':  return stremthru.listStremThruLibrary(config, { fresh: Boolean(options.requireFresh) });
     default:           return [];
   }
 }
@@ -236,6 +256,9 @@ async function getFiles(config: any, item: any) {
     if (id === 'alldebrid')  return alldebrid.getAlldebridFiles(config.adApiKey, item.id);
     if (id === 'premiumize') return premiumize.getPremiumizeFiles(config.pmApiKey, item.id);
     if (id === 'webdav')     return webdav.getWebdavFiles(config, item);
+    if (id === 'altmount')   return altmount.getAltMountFiles(config, item);
+    if (id === 'nzbdav')     return nzbdav.getNzbDavFiles(config, item);
+    if (id === 'stremthru')  return stremthru.getStremThruFiles(config, item);
   } catch (e) { /* ignore */ }
   return [];
 }

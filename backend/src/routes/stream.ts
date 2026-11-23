@@ -286,7 +286,10 @@ async function handleKnabenPlayback(req: any, res: any, deps: StreamDeps) {
 // LeLibrary. Only this setup's own key is used, so ids from another library do
 // nothing; the provider adapters cache links per file (TorBox: tbdl), so seeks
 // and retries do not request a new link. Links and file names are never logged.
-const PLAY_SOURCES = new Set(['torrent', 'usenet', 'webdl', 'realdebrid', 'alldebrid', 'premiumize', 'webdav']);
+const PLAY_SOURCES = new Set(['torrent', 'usenet', 'webdl', 'realdebrid', 'alldebrid', 'premiumize', 'webdav', 'altmount', 'nzbdav', 'stremthru']);
+// Sources whose playback streams through this server (WebDAV password is
+// never sent to the player): their file ids are base64url paths.
+const DAV_PLAY_SOURCES = new Set(['webdav', 'altmount', 'nzbdav', 'stremthru']);
 async function handleOwnedPlay(req: any, res: any, deps: StreamDeps) {
   res.set('Cache-Control', 'private, no-store');
   const source = String(req.params.source || '');
@@ -297,7 +300,7 @@ async function handleOwnedPlay(req: any, res: any, deps: StreamDeps) {
   const SAFE_ID = /^[A-Za-z0-9_.:=~-]{1,200}$/;
   // WebDAV file ids are base64url paths (webdav.fileRefToPath decodes and
   // checks them), so they can be longer than provider ids.
-  const fileOk = source === 'webdav' ? /^[A-Za-z0-9_-]{1,1500}$/.test(fileId) : (SAFE_ID.test(fileId) && !fileId.includes('..'));
+  const fileOk = DAV_PLAY_SOURCES.has(source) ? /^[A-Za-z0-9_-]{1,1500}$/.test(fileId) : (SAFE_ID.test(fileId) && !fileId.includes('..'));
   if (!PLAY_SOURCES.has(source) || !SAFE_ID.test(itemId) || !fileOk || itemId.includes('..')) {
     return res.status(404).type('text/plain').send('Not found');
   }
@@ -309,6 +312,9 @@ async function handleOwnedPlay(req: any, res: any, deps: StreamDeps) {
   // WebDAV has no link to send the player to (it needs the password), so the
   // file streams through LeLibrary instead. Self-host only.
   if (provider === 'webdav') return require('../providers/webdav.ts').proxyWebdavFile(req, res, config, fileId);
+  if (provider === 'altmount') return require('../providers/altmount.ts').proxyAltMountFile(req, res, config, fileId);
+  if (provider === 'nzbdav') return require('../providers/nzbdav.ts').proxyNzbDavFile(req, res, config, fileId);
+  if (provider === 'stremthru') return require('../providers/stremthru.ts').proxyStremThruFile(req, res, config, fileId);
   let url: string | null = null;
   try {
     url = await providers.getStreamLink(config, { source, id: itemId }, /^\d+$/.test(fileId) ? Number(fileId) : fileId);
@@ -327,7 +333,7 @@ function mountStreamRoutes(app: Express, deps: StreamDeps): void {
   // WebDAV playback streams through here, so every seek is a request (and a
   // household shares one IP); debrid playback is one redirect per play.
   const webdavPlayLimit = rateLimit({ windowMs: 60_000, max: 1200, scope: 'webdav' });
-  const playLimit = (req: any, res: any, next: () => void) => (req.params.source === 'webdav' ? webdavPlayLimit : debridPlayLimit)(req, res, next);
+  const playLimit = (req: any, res: any, next: () => void) => (DAV_PLAY_SOURCES.has(String(req.params.source || '')) ? webdavPlayLimit : debridPlayLimit)(req, res, next);
   app.get('/:token/play/:source/:itemId/:fileId', playLimit, (req, res) => handleOwnedPlay(req, res, deps));
   app.get('/:token/play/:source/:itemId/:fileId/:name', playLimit, (req, res) => handleOwnedPlay(req, res, deps));
   app.get('/:token/knaben/play/:provider/:hash.json', (req, res) => handleKnabenPlayback(req, res, deps));

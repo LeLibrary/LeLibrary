@@ -8,26 +8,23 @@ import { DestinationStep } from '@/features/setup/full/DestinationStep';
 const renderToStaticMarkup = (node: React.ReactElement) =>
   renderStatic(<QueryClientProvider client={new QueryClient()}>{node}</QueryClientProvider>);
 
-// A provider card that holds a key must read as ON. It used to render off even
-// with an imported or saved key present, and turning it off deleted that key.
-describe('provider card switch', () => {
-  it('reads as on when the card holds a key', () => {
+// A service tile that holds a key must read as added. It used to render off
+// even with an imported or saved key present.
+describe('service tiles', () => {
+  it('reads as added when the service holds a key', () => {
     const html = renderToStaticMarkup(
       <ProviderKeys values={{ torboxApiKey: 'tb-imported' }} onChange={() => {}} />,
     );
-    expect(html.match(/checked=""/g)?.length ?? 0).toBe(1);
-    expect(html).toContain('Key added');
+    expect(html).toMatch(/data-service="torbox"[^>]*data-status="added"/);
+    expect(html).toContain('>Added<');
   });
 
-  it('reads as off but stays clickable when no card holds a key', () => {
+  it('shows every service and keeps each tile clickable when nothing is added', () => {
     const html = renderToStaticMarkup(<ProviderKeys values={{}} onChange={() => {}} />);
-    expect(html.match(/checked=""/g)?.length ?? 0).toBe(0);
-    // The switch opens the key form instead of being disabled: clicking it used
-    // to do nothing at all.
-    expect(html.match(/disabled=""/g)?.length ?? 0).toBe(0);
-    for (const provider of ['TorBox', 'Real-Debrid', 'AllDebrid', 'Premiumize']) {
-      expect(html).toContain(`aria-label="Use ${provider}"`);
+    for (const provider of ['TorBox', 'Real-Debrid', 'AllDebrid', 'Premiumize', 'AltMount', 'NZBDav', 'StremThru Newz']) {
+      expect(html).toContain(`aria-label="${provider}"`);
     }
+    expect(html).not.toMatch(/disabled=""/);
   });
 });
 
