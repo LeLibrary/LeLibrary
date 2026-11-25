@@ -12,7 +12,7 @@ const BASE = 'http://localhost:7860';
 const KEYS = { provider: 'torbox', torboxApiKey: 'tb-test', tmdbApiKey: 'tmdb-test' };
 
 function setup(tier) {
-  const config = { ...KEYS };
+  const config = { ...KEYS, collectionHomeRows: [] };
   Object.defineProperty(config, '__configScope', { value: { type: 'config', uuid: '3f0c1d1e-1111-4222-8333-444455556666', tier }, enumerable: false });
   return config;
 }
@@ -75,7 +75,7 @@ test('the shared extras array is never mutated across rows', () => {
 // folders read the compact curated catalogues, but every pack source was also
 // a visible lib-* catalogue, so Nuvio put the whole pack on Home as rows.
 function setupWith(tier, extra) {
-  const config = { ...KEYS, ...extra };
+  const config = { ...KEYS, collectionHomeRows: [], ...extra };
   Object.defineProperty(config, '__configScope', { value: { type: 'config', uuid: '3f0c1d1e-1111-4222-8333-444455556666', tier }, enumerable: false });
   return config;
 }

@@ -118,7 +118,18 @@ function getConfiguredManifest(baseUrl: string, config: LooseConfig = {}, { watc
   // (on Nuvio Mobile/Desktop too, see keepOffNuvioMobileHome). Quick Look has
   // no Home picker, so its library rows are its Home rows and stay visible.
   const scopeTier = (config as LooseConfig).__configScope?.type === 'config' ? (config as LooseConfig).__configScope?.tier : null;
-  const homeManaged = config.wizard === true || scopeTier === 'partial' || scopeTier === 'full';
+  // A Home picker only manages Home once it has actually saved a layout. A
+  // setup created on a tier whose Home step was skipped (no homeRows, folder
+  // rows or order) must not be read as "hide every row": that left My Movies
+  // and the Hub off Home entirely. An explicitly saved empty list still means
+  // "nothing on Home".
+  const hasHomeLayout = Array.isArray((config as LooseConfig).homeRows)
+    || Array.isArray((config as LooseConfig).collectionHomeRows)
+    || Array.isArray((config as LooseConfig).homeOrder);
+  // A compiled Home plan with rows also means the setup has a Home layout
+  // (older tier saves kept it in the collections document, not in config).
+  const homeManaged = config.wizard === true
+    || ((scopeTier === 'partial' || scopeTier === 'full') && (hasHomeLayout || homeRows.length > 0));
 
   function catName(def: any, custom: any) { return custom || def; }
   // Per-catalogue names (Edit Catalogues), with the legacy single trendingName /

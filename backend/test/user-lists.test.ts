@@ -523,7 +523,7 @@ test('manifest declares personal rows only for services the setup has', () => {
     { catalogId: 'lelibrary-user-anilist-current-series', type: 'series', title: '', home: true },
   ];
   const homeRows = [homeRow('lelibrary-user-simkl-upnext-series', 'series'), homeRow('lelibrary-user-anilist-current-series', 'series')];
-  const base = { provider: 'torbox', torboxApiKey: 'tb-synthetic', tmdbApiKey: 'tmdb-synthetic', __configScope: scope('full') };
+  const base = { provider: 'torbox', torboxApiKey: 'tb-synthetic', tmdbApiKey: 'tmdb-synthetic', collectionHomeRows: [], __configScope: scope('full') };
   const ids = (config) => getConfiguredManifest('http://localhost:7860', config, { integration: 'nuvio', userListRows, homeRows })
     .catalogs.filter((c) => c.id.startsWith('lelibrary-user-'));
   assert.deepEqual(ids(base), [], 'nothing connected: nothing declared');

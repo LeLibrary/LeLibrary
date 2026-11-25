@@ -20,7 +20,7 @@ const { withHubExtras, compileCollectionPlan } = require('../src/catalog/collect
 const { getConfiguredManifest } = require('../app.ts');
 
 const UUID = '3f0c1d1e-1111-4222-8333-444455556666';
-const CONFIG = { provider: 'torbox', torboxApiKey: 'tb-test', tmdbApiKey: 'tmdb-test', __configScope: { type: 'config', uuid: UUID, tier: 'full' } };
+const CONFIG = { provider: 'torbox', torboxApiKey: 'tb-test', tmdbApiKey: 'tmdb-test', collectionHomeRows: [], __configScope: { type: 'config', uuid: UUID, tier: 'full' } };
 
 function pool(handler) {
   const calls = [];

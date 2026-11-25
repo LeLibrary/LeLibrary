@@ -74,6 +74,33 @@ test('a v5.5 Nuvio setup also keeps the flat franchise row off Home', () => {
   assert.equal(stremioColl.showInHome, undefined, 'Stremio keeps the row it browses');
 });
 
+test('a tiered setup with no saved Home layout keeps My Movies visible', () => {
+  const cfg = {
+    provider: 'altmount', altmountUrl: 'http://altmount:8080', altmountUser: 'u', altmountPassword: 'p', tmdbApiKey: 't',
+    __configScope: { type: 'config', tier: 'full' },
+  };
+  const m = getConfiguredManifest(BASE, cfg, { integration: 'nuvio' });
+  for (const id of ['am-movies', 'am-series']) {
+    const row = rows(m).find((c) => c.id === id);
+    assert.ok(row, `${id} must be declared`);
+    assert.equal(row.showInHome, undefined, `${id} must stay on Home when no layout was saved`);
+  }
+});
+
+test('an explicitly saved empty Home layout still hides the rows', () => {
+  const cfg = {
+    provider: 'altmount', altmountUrl: 'http://altmount:8080', altmountUser: 'u', altmountPassword: 'p', tmdbApiKey: 't',
+    homeRows: [],
+    __configScope: { type: 'config', tier: 'full' },
+  };
+  const m = getConfiguredManifest(BASE, cfg, { integration: 'nuvio' });
+  for (const id of ['am-movies', 'am-series']) {
+    const row = rows(m).find((c) => c.id === id);
+    assert.ok(row, `${id} must be declared`);
+    assert.equal(row.showInHome, false, `${id} stays off Home by choice`);
+  }
+});
+
 test('search rows stay out of Home on every install type', () => {
   for (const cfg of [LEGACY, WIZARD]) {
     for (const integration of ['nuvio', 'stremio']) {

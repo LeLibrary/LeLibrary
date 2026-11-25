@@ -26,7 +26,7 @@ const HUB = {
 };
 
 function setupConfig(tier, extra = {}) {
-  const config = { ...KEYS, nuvioCollectionPacks: PACKS, ...extra };
+  const config = { ...KEYS, nuvioCollectionPacks: PACKS, collectionHomeRows: [], ...extra };
   Object.defineProperty(config, '__configScope', { value: { type: 'config', uuid: '3f0c1d1e-1111-4222-8333-444455556666', tier }, enumerable: false });
   return config;
 }
