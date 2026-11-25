@@ -33,3 +33,21 @@ test('only known library prefixes are remapped', () => {
   const remapped = remapLibrarySources(HUB, [], '');
   assert.deepEqual(remapped, HUB);
 });
+
+test('every Usenet/WebDAV provider follows the same remap', () => {
+  const providers = require('../src/providers/index.ts');
+  for (const id of ['altmount', 'nzbdav', 'webdav', 'stremthru']) {
+    const prefix = providers.PROVIDER_META[id].cat;
+    const remapped = remapLibrarySources(HUB, [prefix], prefix);
+    assert.equal(
+      remapped[0].folders[0].catalogSources[0].catalogId,
+      `${prefix}-movies`,
+      `${id} (${prefix}) must replace the stale TorBox source`,
+    );
+    assert.equal(
+      remapped[0].folders[1].catalogSources[0].catalogId,
+      `${prefix}-movies-4k`,
+      `${id} (${prefix}) must replace the 4K source`,
+    );
+  }
+});
