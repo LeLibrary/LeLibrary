@@ -17,7 +17,13 @@ function sourceCatalogId(source = {}) {
 const LIBRARY_CATALOG_PREFIXES = new Set(['torbox', 'rd', 'ad', 'pm', 'dav', 'am', 'nzbdav', 'st']);
 
 function libraryCatalogPrefix(catalogId) {
-  const match = String(catalogId || '').match(/^([a-z0-9]+)-(.+)$/);
+  const id = String(catalogId || '');
+  // The collections rows keep fixed torbox-* ids whatever the provider is
+  // (torbox-collections, torbox-collection-<key>); they are not library rows
+  // and must never count as an active provider prefix, or a stale torbox-*
+  // folder source looks "already active" and is never remapped.
+  if (/^[a-z0-9]+-collections?$/.test(id) || /^[a-z0-9]+-collection-/.test(id)) return '';
+  const match = id.match(/^([a-z0-9]+)-(.+)$/);
   return match && LIBRARY_CATALOG_PREFIXES.has(match[1]) ? match[1] : '';
 }
 

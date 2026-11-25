@@ -27,6 +27,22 @@ test('an active provider prefix is kept, including multi-provider setups', () =>
   assert.equal(remapped[0].folders[0].catalogSources[0].catalogId, 'torbox-movies');
 });
 
+test('the fixed collections rows never count as a provider prefix', () => {
+  // The manifest always declares torbox-collections (and per-franchise
+  // torbox-collection-* on Stremio) whatever the provider is. If those
+  // counted, a stale torbox-* folder source would look active and never remap.
+  assert.equal(libraryCatalogPrefix('torbox-collections'), '');
+  assert.equal(libraryCatalogPrefix('torbox-collection-abc'), '');
+  assert.equal(libraryCatalogPrefix('am-collections'), '');
+  // End to end the way the push derives it: manifest ids including the fixed
+  // torbox-collections row must yield only the real library prefix.
+  const manifestIds = ['am-movies', 'am-series', 'torbox-collections'];
+  const active = [...new Set(manifestIds.map(libraryCatalogPrefix).filter(Boolean))];
+  assert.deepEqual(active, ['am']);
+  const remapped = remapLibrarySources(HUB, active, active[0]);
+  assert.equal(remapped[0].folders[0].catalogSources[0].catalogId, 'am-movies');
+});
+
 test('only known library prefixes are remapped', () => {
   assert.equal(libraryCatalogPrefix('am-movies'), 'am');
   assert.equal(libraryCatalogPrefix('com.example.list'), '');
