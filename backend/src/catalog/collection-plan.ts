@@ -8,6 +8,50 @@ function sourceCatalogId(source = {}) {
   return String(source.catalogId || source.id || '').trim();
 }
 
+// Library catalogue prefixes that hold the same rows for every provider
+// (torbox-movies, rd-movies, am-movies, ...). A saved document can outlive a
+// provider switch: a Hub built while TorBox was connected keeps pointing at
+// torbox-* after the setup moved to AltMount, and Nuvio then cannot resolve
+// its folders. Remap those ids to an active provider's prefix before the plan
+// is compiled; the special collections rows keep their fixed ids.
+const LIBRARY_CATALOG_PREFIXES = new Set(['torbox', 'rd', 'ad', 'pm', 'dav', 'am', 'nzbdav', 'st']);
+
+function libraryCatalogPrefix(catalogId) {
+  const match = String(catalogId || '').match(/^([a-z0-9]+)-(.+)$/);
+  return match && LIBRARY_CATALOG_PREFIXES.has(match[1]) ? match[1] : '';
+}
+
+function remapLibraryCatalogId(catalogId, activePrefixes, primaryPrefix) {
+  const id = String(catalogId || '');
+  const prefix = libraryCatalogPrefix(id);
+  if (!prefix || !primaryPrefix || activePrefixes.includes(prefix)) return id;
+  const rest = id.slice(prefix.length + 1);
+  // collections / collection-<key> are fixed special rows, not library rows.
+  if (/^collections?(-|$)/.test(rest)) return id;
+  return `${primaryPrefix}-${rest}`;
+}
+
+// Deep copy with any `catalogId` and any `sources` string remapped. The
+// document shapes put library ids in folder.catalogSources[].catalogId and in
+// Home row source.catalogId; both are covered.
+function remapLibrarySources(value, activePrefixes = [], primaryPrefix = '') {
+  const walk = (node) => {
+    if (Array.isArray(node)) return node.map(walk);
+    if (!node || typeof node !== 'object') return node;
+    const out = {};
+    for (const [key, child] of Object.entries(node)) {
+      if ((key === 'catalogId') && typeof child === 'string') out[key] = remapLibraryCatalogId(child, activePrefixes, primaryPrefix);
+      else if (key === 'sources' && Array.isArray(child)) {
+        out[key] = child.map((entry) => (typeof entry === 'string'
+          ? remapLibraryCatalogId(entry, activePrefixes, primaryPrefix)
+          : walk(entry)));
+      } else out[key] = walk(child);
+    }
+    return out;
+  };
+  return walk(value);
+}
+
 // Older pushes, imported documents and community exports carry the internal
 // routing id inside the catalogue id (optionally with the real source id after
 // a comma). Recover the source so reopening and re-pushing upgrades it to the
@@ -679,10 +723,12 @@ export interface CollectionPlanApi {
   isLeLibrarySource: any;
   isAnimeSource: any;
   sourceCatalogId: any;
+  libraryCatalogPrefix: any;
+  remapLibrarySources: any;
   companionGatewayLabel: any;
   withHubExtras: any;
   expandHubGenres: any;
   expandHubTabs: any;
 }
 
-module.exports = { compileCollectionPlan, cloneNativeSource, upgradeCuratedSourceId, isLeLibrarySource, isAnimeSource, sourceCatalogId, companionGatewayLabel, withHubExtras, expandHubGenres, expandHubTabs } satisfies CollectionPlanApi;
+module.exports = { compileCollectionPlan, cloneNativeSource, upgradeCuratedSourceId, isLeLibrarySource, isAnimeSource, sourceCatalogId, libraryCatalogPrefix, remapLibrarySources, companionGatewayLabel, withHubExtras, expandHubGenres, expandHubTabs } satisfies CollectionPlanApi;

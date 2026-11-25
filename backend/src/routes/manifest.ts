@@ -744,9 +744,16 @@ async function buildConfiguredManifest(config: LooseConfig, token: string, reque
   // own config row; the hosted account area kept it beside the token. Either
   // way the SAME plan drives the manifest and the Nuvio push, so a folder can
   // never point at a catalogue this manifest forgot to advertise.
+  // A saved document can outlive a provider switch (a Hub built on TorBox,
+  // then AltMount connected). Point its library rows at an active provider
+  // before the plan, so folders and quality rows keep resolving.
+  const { remapLibrarySources } = require('../catalog/collection-plan.ts') as { remapLibrarySources: any };
+  const activeCats = providers.activeProviders(config).map((id: string) => providers.PROVIDER_META[id].cat);
+  const primaryCat = activeCats[0] || '';
+  const remapSources = (value: unknown) => remapLibrarySources(value, activeCats, primaryCat);
   let collectionDocument: { collections: unknown[]; homeRows: unknown[]; sources: unknown[]; externalSources: unknown[] } = {
-    collections: Array.isArray(config.collections) ? config.collections : [],
-    homeRows: Array.isArray(config.collectionHomeRows) ? config.collectionHomeRows : [],
+    collections: remapSources(Array.isArray(config.collections) ? config.collections : []),
+    homeRows: remapSources(Array.isArray(config.collectionHomeRows) ? config.collectionHomeRows : []),
     sources: importedSourceDefinitionsFor(config),
     externalSources: Array.isArray(config.externalSources) ? config.externalSources : [],
   };

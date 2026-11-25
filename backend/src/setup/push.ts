@@ -1050,6 +1050,16 @@ async function pushToNuvio(
   sources: unknown[],
   options: PushOptions & { uuidKey: string; origin: string; port?: number; installToken: string },
 ): Promise<{ ok: boolean; connection: PushConnection; libraryPending: boolean }> {
+  // A Hub saved before a provider switch still points at the old catalogue
+  // prefix (torbox-* after moving to AltMount). Remap it against the catalogs
+  // the manifest actually installed, or Nuvio cannot resolve its folders and
+  // the whole collection is dropped.
+  const collected = require('../catalog/collection-plan.ts') as { libraryCatalogPrefix: any; remapLibrarySources: any };
+  const manifestCatalogs = Array.isArray((manifest as { catalogs?: unknown[] }).catalogs) ? (manifest as { catalogs: { id?: string }[] }).catalogs : [];
+  const activePrefixes = [...new Set(manifestCatalogs.map((c) => collected.libraryCatalogPrefix(c.id)).filter(Boolean))];
+  const primaryPrefix = activePrefixes[0] || '';
+  collections = collected.remapLibrarySources(collections, activePrefixes, primaryPrefix);
+  homeRows = collected.remapLibrarySources(homeRows, activePrefixes, primaryPrefix);
   // The Hub's Genres folder: one tab per genre this library owns enough of,
   // decided now from the library's own titles (library/genres.ts).
   collections = await withHubGenreTabs(collections, options.installToken, [

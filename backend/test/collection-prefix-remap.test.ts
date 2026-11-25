@@ -1,0 +1,35 @@
+// @ts-nocheck
+const test = require('node:test');
+const assert = require('node:assert/strict');
+const { remapLibrarySources, libraryCatalogPrefix } = require('../src/catalog/collection-plan.ts');
+
+const HUB = [{
+  id: 'collection-lelibrary-hub',
+  title: 'LeLibrary',
+  folders: [
+    { id: 'movies', title: 'Movies', catalogSources: [{ addonId: '', catalogId: 'torbox-movies', type: 'movie', genre: '' }] },
+    { id: '4k', title: '4K', catalogSources: [{ addonId: '', catalogId: 'torbox-movies-4k', type: 'movie', genre: '' }, { addonId: '', catalogId: 'torbox-series-4k', type: 'series', genre: '' }] },
+    { id: 'franchise', title: 'Collections', catalogSources: [{ addonId: '', catalogId: 'torbox-collections', type: 'movie', genre: '' }] },
+    { id: 'external', title: 'Other', catalogSources: [{ addonId: 'com.example.addon', catalogId: 'com.example.list', type: 'movie', genre: '' }] },
+  ],
+}];
+
+test('a Hub saved on TorBox follows the active AltMount provider', () => {
+  const remapped = remapLibrarySources(HUB, ['am'], 'am');
+  const ids = remapped[0].folders.flatMap((f) => f.catalogSources.map((s) => s.catalogId));
+  assert.deepEqual(ids, ['am-movies', 'am-movies-4k', 'am-series-4k', 'torbox-collections', 'com.example.list']);
+  // The input document is never mutated: the editor still holds its own copy.
+  assert.equal(HUB[0].folders[0].catalogSources[0].catalogId, 'torbox-movies');
+});
+
+test('an active provider prefix is kept, including multi-provider setups', () => {
+  const remapped = remapLibrarySources(HUB, ['torbox', 'am'], 'torbox');
+  assert.equal(remapped[0].folders[0].catalogSources[0].catalogId, 'torbox-movies');
+});
+
+test('only known library prefixes are remapped', () => {
+  assert.equal(libraryCatalogPrefix('am-movies'), 'am');
+  assert.equal(libraryCatalogPrefix('com.example.list'), '');
+  const remapped = remapLibrarySources(HUB, [], '');
+  assert.deepEqual(remapped, HUB);
+});
