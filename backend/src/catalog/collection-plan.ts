@@ -657,7 +657,11 @@ function compileCollectionPlan({ collections = [], homeRows = [], sources = [], 
   })).filter((row) => row.source.catalogId && !(integration === 'nuvio' && row.source.catalogId === 'torbox-collections'));
 
   const normalizedCollections = safeCollections.map((original, ci) => {
-    if (hideAnime && isAnimeCollection(original)) return null;
+    // The whole-collection drop is for imported community collections (one
+    // selectable unit: a half-empty shell is worse than none). The Hub is
+    // LeLibrary's own collection: Hide Anime strips its Anime folder below
+    // and keeps Movies, Shows, 4K and the rest.
+    if (hideAnime && original?.id !== 'collection-lelibrary-hub' && isAnimeCollection(original)) return null;
     const collection = withHubExtras(original);
     return ({
     ...collection,

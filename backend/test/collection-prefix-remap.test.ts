@@ -43,6 +43,33 @@ test('the fixed collections rows never count as a provider prefix', () => {
   assert.equal(remapped[0].folders[0].catalogSources[0].catalogId, 'am-movies');
 });
 
+test('Hide Anime strips the Hub Anime folder instead of dropping the Hub', () => {
+  const { compileCollectionPlan } = require('../src/catalog/collection-plan.ts');
+  const withAnime = [{
+    id: 'collection-lelibrary-hub',
+    title: 'LeLibrary',
+    folders: [
+      { id: 'movies', title: 'Movies', catalogSources: [{ addonId: '', catalogId: 'am-movies', type: 'movie', genre: '' }] },
+      { id: 'anime', title: 'Anime', catalogSources: [{ addonId: '', catalogId: 'am-anime', type: 'series', genre: '' }] },
+    ],
+  }];
+  const plan = compileCollectionPlan({ collections: withAnime, integration: 'nuvio', hideAnime: true });
+  assert.equal(plan.collections.length, 1, 'the Hub survives Hide Anime');
+  assert.deepEqual(plan.collections[0].folders.map((f) => f.title), ['Movies']);
+  const shown = compileCollectionPlan({ collections: withAnime, integration: 'nuvio', hideAnime: false });
+  assert.deepEqual(shown.collections[0].folders.map((f) => f.title).sort(), ['Anime', 'Movies']);
+});
+
+test('Hide Anime still drops a fully anime imported collection', () => {
+  const { compileCollectionPlan } = require('../src/catalog/collection-plan.ts');
+  const imported = [{
+    id: 'collection-community-xyz', title: 'Anime Picks', _import: true,
+    folders: [{ id: 'f1', title: 'Anime', catalogSources: [{ addonId: '', catalogId: 'am-anime', type: 'series', genre: '' }] }],
+  }];
+  const plan = compileCollectionPlan({ collections: imported, integration: 'nuvio', hideAnime: true });
+  assert.equal(plan.collections.length, 0, 'an imported anime collection is still dropped whole');
+});
+
 test('only known library prefixes are remapped', () => {
   assert.equal(libraryCatalogPrefix('am-movies'), 'am');
   assert.equal(libraryCatalogPrefix('com.example.list'), '');
