@@ -1034,6 +1034,7 @@
       realdebrid: { id: 'realdebrid', shortName: 'RD', name: 'Real-Debrid' },
       alldebrid: { id: 'alldebrid', shortName: 'AD', name: 'AllDebrid' },
       premiumize: { id: 'premiumize', shortName: 'PM', name: 'Premiumize' },
+      debridlink: { id: 'debridlink', shortName: 'DL', name: 'Debrid-Link' },
       webdav: { id: 'webdav', shortName: 'DAV', name: 'WebDAV' },
       altmount: { id: 'altmount', shortName: 'AM', name: 'AltMount' },
       nzbdav: { id: 'nzbdav', shortName: 'NZB', name: 'NZBDav' },

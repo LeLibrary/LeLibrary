@@ -12,7 +12,7 @@ const renderToStaticMarkup = (node: React.ReactElement) =>
 describe('ProviderKeys services', () => {
   it('shows every service as a clickable tile', () => {
     const html = renderToStaticMarkup(<ProviderKeys values={{}} onChange={() => {}} />);
-    for (const service of ['torbox', 'realdebrid', 'alldebrid', 'premiumize', 'altmount', 'nzbdav', 'stremthru']) {
+    for (const service of ['torbox', 'realdebrid', 'alldebrid', 'premiumize', 'debridlink', 'altmount', 'nzbdav', 'stremthru']) {
       expect(html).toContain(`data-service="${service}"`);
     }
     expect(html).toContain('data-status="off"');

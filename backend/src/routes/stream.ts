@@ -261,7 +261,7 @@ async function handleStream(req: any, res: any, deps: StreamDeps): Promise<void>
 
 async function handleKnabenPlayback(req: any, res: any, deps: StreamDeps) {
   const { provider, hash } = req.params;
-  if (!['torbox', 'realdebrid', 'alldebrid', 'premiumize'].includes(provider) || !/^[a-f0-9]{40}$/i.test(String(hash || ''))) return res.sendStatus(404);
+  if (!['torbox', 'realdebrid', 'alldebrid', 'premiumize', 'debridlink'].includes(provider) || !/^[a-f0-9]{40}$/i.test(String(hash || ''))) return res.sendStatus(404);
   const baseConfig = await deps.resolveConfig(req.params.token);
   if (!baseConfig) return res.sendStatus(404);
   const config = await require('../runtime/configstore.ts').mergeStoredConfig(baseConfig);
@@ -286,7 +286,7 @@ async function handleKnabenPlayback(req: any, res: any, deps: StreamDeps) {
 // LeLibrary. Only this setup's own key is used, so ids from another library do
 // nothing; the provider adapters cache links per file (TorBox: tbdl), so seeks
 // and retries do not request a new link. Links and file names are never logged.
-const PLAY_SOURCES = new Set(['torrent', 'usenet', 'webdl', 'realdebrid', 'alldebrid', 'premiumize', 'webdav', 'altmount', 'nzbdav', 'stremthru']);
+const PLAY_SOURCES = new Set(['torrent', 'usenet', 'webdl', 'realdebrid', 'alldebrid', 'premiumize', 'debridlink', 'webdav', 'altmount', 'nzbdav', 'stremthru']);
 // Sources whose playback streams through this server (WebDAV password is
 // never sent to the player): their file ids are base64url paths.
 const DAV_PLAY_SOURCES = new Set(['webdav', 'altmount', 'nzbdav', 'stremthru']);

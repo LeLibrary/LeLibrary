@@ -54,7 +54,7 @@ export const QUICK_SECTION_IDS = [
 const INITIAL_KEYS: SetupKeysDraft = {};
 
 const PROVIDER_NAMES: Partial<Record<keyof SetupKeysDraft, string>> = {
-  torboxApiKey: 'TorBox', rdApiKey: 'Real-Debrid', adApiKey: 'AllDebrid', pmApiKey: 'Premiumize', webdavUrl: 'WebDAV',
+  torboxApiKey: 'TorBox', rdApiKey: 'Real-Debrid', adApiKey: 'AllDebrid', pmApiKey: 'Premiumize', dlApiKey: 'Debrid-Link', webdavUrl: 'WebDAV',
   altmountUrl: 'AltMount', nzbdavUrl: 'NZBDav', stremthruUrl: 'StremThru Newz',
 };
 

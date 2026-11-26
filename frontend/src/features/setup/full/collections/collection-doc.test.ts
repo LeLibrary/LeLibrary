@@ -62,6 +62,7 @@ describe('collection document', () => {
     expect(hubPrefix('realdebrid')).toBe('rd');
     expect(hubPrefix('alldebrid')).toBe('ad');
     expect(hubPrefix('premiumize')).toBe('pm');
+    expect(hubPrefix('debridlink')).toBe('dl');
     expect(hubPrefix('realdebrid,premiumize')).toBe('rd');
     expect(hubPrefix('')).toBe(null);
   });

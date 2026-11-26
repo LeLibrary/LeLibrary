@@ -120,6 +120,7 @@ const defaultDeps = {
   altmountSig: (config: any) => require('../providers/altmount.ts').probeAltMount(config),
   nzbdavSig: (config: any) => require('../providers/nzbdav.ts').probeNzbDav(config),
   stremthruSig: (config: any) => require('../providers/stremthru.ts').probeStremThru(config),
+  debridLinkSig: (key: string) => require('../providers/debridlink.ts').debridLinkProbe(key),
 };
 
 // One answer for a library: every active provider is asked. Real-Debrid
@@ -145,6 +146,12 @@ async function probeScope(rec: { config: any; probeTokens?: Record<string, strin
       const previous = rec.probeTokens && rec.probeTokens[id];
       if (probe && probe.sig) tokens[id] = probe.sig;
       answers.push(probe && previous ? probe.sig !== previous : null);
+    } else if (id === 'debridlink') {
+      // One short seedbox page: ids/status plus the page count.
+      const sig = await deps.debridLinkSig(rec.config.dlApiKey);
+      const previous = rec.probeTokens && rec.probeTokens.debridlink;
+      if (sig) tokens.debridlink = sig;
+      answers.push(sig == null || previous == null ? null : sig !== previous);
     } else if (id === 'realdebrid') {
       const key = rec.config.rdApiKey;
       const token = await realDebridToken({ get: (path, params) => deps.rdGet(key, path, params) });

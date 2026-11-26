@@ -2,6 +2,35 @@
 
 Notes for the current version. Every earlier version is on [GitHub Releases](https://github.com/LeLibrary/LeLibrary/releases).
 
+## [Unreleased]
+
+### New
+
+- **Debrid-Link** is a new provider. Paste its private API key from debrid-link.com/webapp/apikey and every finished torrent in its seedbox becomes My Movies or My Series, with the same matching, fixes, collections and Home rows as the other providers. Playback uses Debrid-Link's own CDN link, and its provider badge and catalogue prefix (`dl-`) follow the rest of the setup. Torrentio and Comet receive the key for Trending and Popular streams, and a Knaben result can be resolved through Debrid-Link's seedbox after you pick it.
+- **AltMount, NZBDav and StremThru Newz** are new Usenet streaming services, each with its own tile under Services. LeLibrary reads their WebDAV library and streams playback through itself, so the server stays private. The WebDAV share login is enough; the service's own SABnzbd API key is optional and only used for its stream search.
+- Your own **WebDAV** server no longer needs `WEBDAV_SOURCE=on`. Only LAN addresses need `WEBDAV_ALLOW_PRIVATE=on`.
+- The Services section is now one tile per service, each opening a modal with fields named after that service and a support badge (Debrid, Usenet, Debrid + Usenet, Library). Quick Look uses the same one-step-at-a-time accordion cards as Settle In.
+
+### Fixes
+
+- Library rows for AltMount and the other new services now appear in the manifest after saving a setup; a key added in Services is no longer invisible to the catalogue.
+- A Nuvio push writes only the selected profile, acknowledges a profile that is already open (switch profile or restart the app), reads the Home order back once, and writes the settings blob once per push.
+- Saved collection folders follow the active provider: a Hub built while TorBox was connected now points at `am-` / `dl-` / the new provider's rows instead of failing to resolve. The fixed collections rows are never treated as provider prefixes.
+- Hide Anime strips the Hub's Anime folder instead of dropping the whole LeLibrary collection.
+- A tiered setup with no saved Home layout keeps My Movies visible; only an explicitly saved empty layout hides it.
+- A dead debrid key now fails fast locally instead of being asked again for every title, stream and search. A 401 or an explicit invalid-key answer parks it at once; a bare 403 needs two strikes within 24 hours because provider outages also return 403.
+- The Library tab hides a parked provider's rows instead of showing a stale library as if it were live. When every indexed provider is parked, the page says "Cannot show what's in the library" and names the unreachable provider; healthy providers keep showing.
+- Service error text no longer mentions internal protocol names (SABnzbd, WebDAV) in the Usenet service forms, and each field is named after the service.
+- A removed service key no longer asks to be removed again.
+- A mirrored WebDAV server is read once, and one unreadable folder no longer empties the whole library.
+- The Posters section key field now shows its provider link, and the TorBox link uses the operator referral.
+
+### Improvements
+
+- New WebDAV and Usenet files are noticed in about half a minute while the library is in use, by reading the folder list only and re-reading a folder only when it is new or has moved.
+- An optional service API key no longer makes a working library look unconfigured.
+- The status page monitors Debrid-Link alongside the other debrid services.
+
 ## [6.0.6]
 
 ### New

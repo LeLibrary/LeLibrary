@@ -117,7 +117,7 @@ export function previewSourceMode(input: { saved: boolean; dirty: boolean; hasDr
 // Never sent in a draft, at any depth (mirrors the server's draftConfig):
 // keys, logins, links that can carry someone's credentials.
 const SECRET_FIELDS = new Set([
-  'torboxApiKey', 'rdApiKey', 'adApiKey', 'pmApiKey', 'tmdbApiKey', 'tvdbApiKey', 'omdbKey', 'mdblistKey',
+  'torboxApiKey', 'rdApiKey', 'adApiKey', 'pmApiKey', 'dlApiKey', 'tmdbApiKey', 'tvdbApiKey', 'omdbKey', 'mdblistKey',
   'erdbToken', 'rpdbKey', 'fanartKey', 'postersPlusUrl', 'customAddon1', 'customAddon2', 'customAddon3',
   'webdavUrl', 'webdavUser', 'webdavPassword',
   'altmountUrl', 'altmountApiKey', 'altmountUser', 'altmountPassword',
@@ -129,7 +129,7 @@ const SECRET_FIELDS = new Set([
 ]);
 const SECRET_NAME = /api_?key|token|secret|passw|auth|session|cookie|credential|refresh/i;
 const KEY_SERVICE_NAMES = new Set([
-  'torboxApiKey', 'rdApiKey', 'adApiKey', 'pmApiKey', 'tmdbApiKey', 'tvdbApiKey', 'omdbKey', 'mdblistKey',
+  'torboxApiKey', 'rdApiKey', 'adApiKey', 'pmApiKey', 'dlApiKey', 'tmdbApiKey', 'tvdbApiKey', 'omdbKey', 'mdblistKey',
   'erdbToken', 'rpdbKey', 'fanartKey', 'postersPlusUrl',
   // Connected list services (names only): their rows show as samples.
   'simkl', 'anilist',

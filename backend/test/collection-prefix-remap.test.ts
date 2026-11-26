@@ -22,6 +22,13 @@ test('a Hub saved on TorBox follows the active AltMount provider', () => {
   assert.equal(HUB[0].folders[0].catalogSources[0].catalogId, 'torbox-movies');
 });
 
+test('a Hub follows Debrid-Link to dl-* when it is the active provider', () => {
+  assert.equal(libraryCatalogPrefix('dl-movies'), 'dl');
+  const remapped = remapLibrarySources(HUB, ['dl'], 'dl');
+  const ids = remapped[0].folders.flatMap((f) => f.catalogSources.map((s) => s.catalogId));
+  assert.deepEqual(ids, ['dl-movies', 'dl-movies-4k', 'dl-series-4k', 'torbox-collections', 'com.example.list']);
+});
+
 test('an active provider prefix is kept, including multi-provider setups', () => {
   const remapped = remapLibrarySources(HUB, ['torbox', 'am'], 'torbox');
   assert.equal(remapped[0].folders[0].catalogSources[0].catalogId, 'torbox-movies');

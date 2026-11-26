@@ -459,7 +459,7 @@ function createWebRoutes(resolveConfig: any, options: any = {}): Router {
   // hand out debrid keys. Operators who keep their instance private can set
   // SELFHOST_CONFIGS_SECRET in .env and send it as the `x-selfhost-secret`
   // header to get full configs (including keys) back.
-  const KEY_FIELDS = ['torboxApiKey', 'rdApiKey', 'adApiKey', 'pmApiKey', 'tmdbApiKey', 'erdbToken', 'rpdbKey', 'fanartKey', 'omdbKey', 'mdblistKey', 'webdavUrl', 'webdavUser', 'webdavPassword', 'altmountUrl', 'altmountApiKey', 'altmountUser', 'altmountPassword', 'nzbdavUrl', 'nzbdavApiKey', 'nzbdavUser', 'nzbdavPassword', 'stremthruUrl', 'stremthruAuth'];
+  const KEY_FIELDS = ['torboxApiKey', 'rdApiKey', 'adApiKey', 'pmApiKey', 'dlApiKey', 'tmdbApiKey', 'erdbToken', 'rpdbKey', 'fanartKey', 'omdbKey', 'mdblistKey', 'webdavUrl', 'webdavUser', 'webdavPassword', 'altmountUrl', 'altmountApiKey', 'altmountUser', 'altmountPassword', 'nzbdavUrl', 'nzbdavApiKey', 'nzbdavUser', 'nzbdavPassword', 'stremthruUrl', 'stremthruAuth'];
   function selfhostAuthorized(req: any) {
     return selfhostAccess.authorized(req);
   }
@@ -904,6 +904,19 @@ const STATUS_CHECKS = [
         const t0 = Date.now();
         await axios.get('https://premiumize.reamaze.com/status', { timeout: 8000, maxRedirects: 5 });
         return { status: 'operational', detail: 'Status page responding', latency: Date.now() - t0 };
+      },
+    },
+    {
+      id: 'debridlink',
+      name: 'Debrid-Link',
+      url: 'https://debrid-link.com',
+      async check(axios: any) {
+        const t0 = Date.now();
+        // Public endpoint: no user key, no account data.
+        const r = await axios.get('https://debrid-link.com/api/v2/downloader/domains', { timeout: 8000 });
+        const latency = Date.now() - t0;
+        if (r.data?.success === true) return { status: 'operational', detail: 'API responding normally', latency };
+        return { status: 'degraded', detail: 'Unexpected API response', latency };
       },
     },
     // Public stream add-on endpoints are probed without any user's config or
@@ -1391,6 +1404,18 @@ const STATUS_CHECKS = [
       res.json(await verifyPremiumizeKey(key));
     } catch {
       res.json({ valid: false, error: 'Could not reach Premiumize: try again' });
+    }
+  });
+
+  // Debrid-Link: /account/infos answers with the account on a valid key.
+  router.post('/api/verify/debridlink', async (req, res) => {
+    const key = (req.body && typeof req.body.key === 'string' ? req.body.key.trim() : '');
+    if (!key) return res.json({ valid: false, error: 'Missing key' });
+    try {
+      const { verifyDebridLinkKey } = require('../providers/debridlink.ts');
+      res.json(await verifyDebridLinkKey(key));
+    } catch {
+      res.json({ valid: false, error: 'Could not reach Debrid-Link: try again' });
     }
   });
 

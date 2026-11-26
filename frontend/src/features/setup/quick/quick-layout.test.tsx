@@ -103,7 +103,7 @@ describe('quick look reference layout', () => {
   it('shows a tile per service and keeps each key form in its modal', () => {
     const html = render();
     // Debrid services and the two Usenet servers each get a tile.
-    for (const service of ['torbox', 'realdebrid', 'alldebrid', 'premiumize', 'altmount', 'nzbdav', 'stremthru']) {
+    for (const service of ['torbox', 'realdebrid', 'alldebrid', 'premiumize', 'debridlink', 'altmount', 'nzbdav', 'stremthru']) {
       expect(html).toContain(`data-service="${service}"`);
     }
     // Key inputs live in the modal, so nothing is prefilled on the page.

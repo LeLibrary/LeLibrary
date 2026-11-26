@@ -14,6 +14,7 @@ test('infers providers from key presence when the provider field is absent', () 
     activeProviders({ rdApiKey: 'rd-key', adApiKey: 'ad-key' }),
     ['realdebrid', 'alldebrid'],
   );
+  assert.deepEqual(activeProviders({ dlApiKey: 'dl-key' }), ['debridlink']);
   assert.deepEqual(activeProviders({ tmdbApiKey: 'tmdb-key' }), []);
   assert.deepEqual(activeProviders({}), []);
 });
@@ -51,4 +52,12 @@ test('the WebDAV library keeps its id when only the password changes', () => {
   assert.notEqual(getUserKey({ ...base, webdavUrl: 'https://dav.example.test/y' }), id);
   assert.equal(require('../src/providers/index.ts').providerBySource('webdav'), 'webdav');
   assert.equal(require('../src/providers/index.ts').providerByCat('dav'), 'webdav');
+});
+
+test('Debrid-Link is a torrent provider with its own source and catalogue prefix', () => {
+  const providers = require('../src/providers/index.ts');
+  assert.equal(providers.providerBySource('debridlink'), 'debridlink');
+  assert.equal(providers.providerByCat('dl'), 'debridlink');
+  assert.equal(providers.PROVIDER_META.debridlink.key, 'dlApiKey');
+  assert.deepEqual(providers.activeProviders({ provider: 'debridlink,weird', dlApiKey: 'k' }), ['debridlink']);
 });

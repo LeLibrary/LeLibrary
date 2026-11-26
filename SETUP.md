@@ -1,8 +1,8 @@
 # Setting up LeLibrary
 
 LeLibrary turns the downloads in your debrid account into a clean library for
-Stremio and Nuvio. You need one debrid account (TorBox, Real-Debrid, AllDebrid
-or Premiumize) and a free TMDB API key. Nothing else is required to start.
+Stremio and Nuvio. You need one debrid account (TorBox, Real-Debrid, AllDebrid,
+Premiumize or Debrid-Link) and a free TMDB API key. Nothing else is required to start.
 
 There are three ways in:
 
@@ -542,7 +542,34 @@ line back and restart.
 
 ---
 
-## Your own WebDAV server
+## Debrid-Link
+
+Debrid-Link is a debrid service: its seedbox holds your torrents and its
+downloader generates links for supported file hosts. There is no Usenet side,
+so a Debrid-Link library is torrents only.
+
+1. Open your Debrid-Link account and copy the **private API key** from
+   <https://debrid-link.com/webapp/apikey>.
+2. In the setup, open **Services**, click the **Debrid-Link** tile, paste the
+   key and press **Check connection**.
+
+LeLibrary lists every torrent in your seedbox that has finished downloading.
+Each one becomes My Movies or My Series like a TorBox or Real-Debrid library,
+with the same matching, fixes, collections and Home rows. Playback sends the
+player Debrid-Link's own CDN link, so video does not pass through this server.
+
+Notes:
+
+- A torrent that is still downloading, paused or verifying stays out of the
+  library until it finishes.
+- The **Knaben** stream addon can resolve a selected search result through
+  Debrid-Link: it adds the magnet to the seedbox only after you pick it, then
+  waits for the file and plays it.
+- **Torrentio** and **Comet** accept the key too, so Trending and Popular
+  streams can be filtered and played through Debrid-Link.
+- Debrid-Link does not expose a public status page; the status page checks its
+  public API instead.
+
 
 LeLibrary can read a WebDAV server as a library, next to (or instead of) a
 debrid service: a NAS, `rclone serve webdav`, Nextcloud or Synology. Its videos

@@ -26,6 +26,17 @@ test('Jackettio creates one configured manifest per active compatible provider',
   assert.ok(configs.every(config => Array.isArray(config.indexers) && config.indexers.length > 0));
 });
 
+test('Torrentio and Comet receive a Debrid-Link key under their own service id', () => {
+  const config = { dlApiKey: 'synthetic-dl-key' };
+  const torrentio = streamAddons.ADDONS.torrentio.buildConfigUrl(config);
+  assert.match(torrentio, /^https:\/\/torrentio\.strem\.fun\/debridlink=synthetic-dl-key\/manifest\.json$/);
+
+  const comet = streamAddons.ADDONS.comet.buildConfigUrl(config);
+  const token = comet.slice('https://comet.feels.legal/'.length, -'/manifest.json'.length);
+  const parsed = JSON.parse(Buffer.from(token, 'base64').toString('utf8'));
+  assert.deepEqual(parsed.debridServices, [{ service: 'debridlink', apiKey: 'synthetic-dl-key' }]);
+});
+
 test('Jackettio is offered as a curated external stream addon', () => {
   assert.ok(ADDON_LIST.some(addon => addon.id === 'jackettio' && addon.name === 'Jackettio'));
 });

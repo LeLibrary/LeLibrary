@@ -391,7 +391,7 @@ const KEY_PLACEHOLDER = 'lelibrary-preview-placeholder';
 // Key names whose presence changes the rows a setup declares. Only these
 // names are accepted, and only as names.
 const DRAFT_KEY_SERVICES = new Set([
-  'torboxApiKey', 'rdApiKey', 'adApiKey', 'pmApiKey',
+  'torboxApiKey', 'rdApiKey', 'adApiKey', 'pmApiKey', 'dlApiKey',
   'tmdbApiKey', 'tvdbApiKey', 'omdbKey', 'mdblistKey',
   'erdbToken', 'rpdbKey', 'fanartKey', 'postersPlusUrl',
   // Connected list services (keys.watchlist.*): their personal rows are

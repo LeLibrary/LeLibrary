@@ -174,7 +174,7 @@ function likePattern(q: string): string {
 // Provider ids are validated by the caller against the known catalogue
 // prefixes; anything else is dropped, never interpolated.
 function cleanExcludedProviders(value: unknown): string[] {
-  const known = new Set(['torbox', 'realdebrid', 'alldebrid', 'premiumize', 'webdav', 'altmount', 'nzbdav', 'stremthru']);
+  const known = new Set(['torbox', 'realdebrid', 'alldebrid', 'premiumize', 'debridlink', 'webdav', 'altmount', 'nzbdav', 'stremthru']);
   const list = Array.isArray(value) ? value : String(value || '').split(',');
   const out: string[] = [];
   for (const raw of list) {

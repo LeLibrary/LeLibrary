@@ -20,7 +20,7 @@ export const TIERS: TierDefinition[] = [
     name: 'Quick Look',
     tagline: 'Connect your debrid library and get started.',
     covers: [
-      'Connect TorBox, Real-Debrid, AllDebrid or Premiumize',
+      'Connect TorBox, Real-Debrid, AllDebrid, Premiumize or Debrid-Link',
       'Match titles and choose your poster artwork',
       'Set how your library streams look',
       'Keep your favourites, and link the Releases page',

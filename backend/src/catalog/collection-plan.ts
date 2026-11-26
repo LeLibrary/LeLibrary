@@ -14,7 +14,7 @@ function sourceCatalogId(source = {}) {
 // torbox-* after the setup moved to AltMount, and Nuvio then cannot resolve
 // its folders. Remap those ids to an active provider's prefix before the plan
 // is compiled; the special collections rows keep their fixed ids.
-const LIBRARY_CATALOG_PREFIXES = new Set(['torbox', 'rd', 'ad', 'pm', 'dav', 'am', 'nzbdav', 'st']);
+const LIBRARY_CATALOG_PREFIXES = new Set(['torbox', 'rd', 'ad', 'pm', 'dl', 'dav', 'am', 'nzbdav', 'st']);
 
 function libraryCatalogPrefix(catalogId) {
   const id = String(catalogId || '');

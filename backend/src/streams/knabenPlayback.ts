@@ -8,6 +8,7 @@ const PROVIDERS = {
   realdebrid: { field: 'rdApiKey' },
   alldebrid: { field: 'adApiKey' },
   premiumize: { field: 'pmApiKey' },
+  debridlink: { field: 'dlApiKey' },
 };
 const inFlight = new Map();
 const submittedHashes = new Map();
@@ -113,6 +114,38 @@ async function premiumize(apiKey, hash, name, magnetUrl) {
   return file?.link || null;
 }
 
+// Debrid-Link resolves a selected magnet through the seedbox: add it, then
+// poll the torrent until every file is complete and hand back its CDN link.
+// Adding happens only after the user picked a result, never during search.
+async function debridlink(apiKey, hash, name, season, episode, magnetUrl) {
+  const base = 'https://debrid-link.com/api/v2';
+  const headers = { Authorization: `Bearer ${apiKey}` };
+  const form = { url: magnetFor(hash, name, magnetUrl) };
+  const added = await axios.post(`${base}/seedbox/add`, new URLSearchParams(form).toString(), {
+    headers: { ...headers, 'Content-Type': 'application/x-www-form-urlencoded' }, timeout: 25000, validateStatus: s => s < 500,
+  });
+  let id = added.data?.value?.id;
+  if (!id) {
+    // The torrent may already be in the account (adding it again is an
+    // error). Find it by its hash on the newest page instead of failing.
+    const list = await axios.get(`${base}/seedbox/list`, { headers, params: { page: 0, perPage: 100 }, timeout: 15000, validateStatus: s => s < 500 });
+    const match = (Array.isArray(list.data?.value) ? list.data.value : [])
+      .find(item => String(item?.hashString || '').toLowerCase() === String(hash).toLowerCase());
+    id = match?.id;
+  }
+  if (!id) return null;
+  for (let i = 0; i < 8; i++) {
+    const res = await axios.get(`${base}/seedbox/list`, { headers, params: { ids: String(id), perPage: 100 }, timeout: 15000, validateStatus: s => s < 500 });
+    const torrent = (Array.isArray(res.data?.value) ? res.data.value : []).find(item => String(item?.id) === String(id));
+    if (torrent && Number(torrent.downloadPercent) === 100 && Array.isArray(torrent.files)) {
+      const file = choose(torrent.files, name, season, episode);
+      return file?.downloadUrl || null;
+    }
+    await wait(1200);
+  }
+  return null;
+}
+
 async function resolveKnabenPlayback({ config, provider, hash, name, season, episode, magnet }) {
   if (!/^[a-f0-9]{40}$/i.test(String(hash || ''))) return null;
   const keyField = PROVIDERS[provider]?.field;
@@ -148,6 +181,7 @@ async function resolveKnabenPlayback({ config, provider, hash, name, season, epi
     if (provider === 'realdebrid') return realdebrid(apiKey, hash, name, season, episode, magnet);
     if (provider === 'alldebrid') return alldebrid(apiKey, hash, name, season, episode, magnet);
     if (provider === 'premiumize') return premiumize(apiKey, hash, name, magnet);
+    if (provider === 'debridlink') return debridlink(apiKey, hash, name, season, episode, magnet);
     return null;
   })();
   inFlight.set(lockKey, pending);

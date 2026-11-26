@@ -9,7 +9,7 @@
 // setup. Keys are trimmed on the way in: a pasted trailing space is a common
 // cause of a rejected key.
 
-export type ProviderKeyId = 'torbox' | 'realdebrid' | 'alldebrid' | 'premiumize';
+export type ProviderKeyId = 'torbox' | 'realdebrid' | 'alldebrid' | 'premiumize' | 'debridlink';
 export type ProviderKeyState = 'ok' | 'invalid' | 'unknown';
 
 export interface ProviderKeyCheck {
@@ -22,6 +22,7 @@ export interface ProviderKeyDeps {
   realdebrid?: (key: string) => Promise<ProviderKeyState>;
   alldebrid?: (key: string) => Promise<ProviderKeyState>;
   premiumize?: (key: string) => Promise<ProviderKeyState>;
+  debridlink?: (key: string) => Promise<ProviderKeyState>;
 }
 
 interface ProviderField {
@@ -34,9 +35,10 @@ const PROVIDERS: Record<ProviderKeyId, ProviderField> = {
   realdebrid: { field: 'rdApiKey', label: 'Real-Debrid' },
   alldebrid: { field: 'adApiKey', label: 'AllDebrid' },
   premiumize: { field: 'pmApiKey', label: 'Premiumize' },
+  debridlink: { field: 'dlApiKey', label: 'Debrid-Link' },
 };
 
-const ORDER: ProviderKeyId[] = ['torbox', 'realdebrid', 'alldebrid', 'premiumize'];
+const ORDER: ProviderKeyId[] = ['torbox', 'realdebrid', 'alldebrid', 'premiumize', 'debridlink'];
 
 // 401/403 is a rejected key; provider wording such as "invalid apikey" or
 // "bad_token" is too. Anything else (timeout, 5xx, DNS) is unknown.
@@ -81,6 +83,11 @@ async function defaultCheck(provider: ProviderKeyId, key: string): Promise<Provi
   if (provider === 'alldebrid') {
     const { verifyAlldebridKey } = require('./alldebrid.ts') as { verifyAlldebridKey: (k: string) => Promise<{ valid: boolean; error?: string; status?: number }> };
     const out = await verifyAlldebridKey(key);
+    return out.valid ? 'ok' : classify(out.status, out.error);
+  }
+  if (provider === 'debridlink') {
+    const { verifyDebridLinkKey } = require('./debridlink.ts') as { verifyDebridLinkKey: (k: string) => Promise<{ valid: boolean; error?: string; status?: number }> };
+    const out = await verifyDebridLinkKey(key);
     return out.valid ? 'ok' : classify(out.status, out.error);
   }
   const { verifyPremiumizeKey } = require('./premiumize.ts') as { verifyPremiumizeKey: (k: string) => Promise<{ valid: boolean; error?: string; status?: number; needPin?: boolean }> };
@@ -135,6 +142,7 @@ const PROVIDER_KEY_FIELDS: Record<ProviderKeyId, string> = {
   realdebrid: PROVIDERS.realdebrid.field,
   alldebrid: PROVIDERS.alldebrid.field,
   premiumize: PROVIDERS.premiumize.field,
+  debridlink: PROVIDERS.debridlink.field,
 };
 
 const PROVIDER_LABELS: Record<ProviderKeyId, string> = {
@@ -142,6 +150,7 @@ const PROVIDER_LABELS: Record<ProviderKeyId, string> = {
   realdebrid: PROVIDERS.realdebrid.label,
   alldebrid: PROVIDERS.alldebrid.label,
   premiumize: PROVIDERS.premiumize.label,
+  debridlink: PROVIDERS.debridlink.label,
 };
 
 module.exports = {
