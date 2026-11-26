@@ -291,7 +291,7 @@ export interface KeyField {
 // No debrid provider is individually required: a setup needs at least one of
 // them (or Custom Streams), never a specific one.
 export const PROVIDER_KEY_FIELDS: KeyField[] = [
-  { field: 'torboxApiKey', label: 'TorBox API key', hint: 'From your TorBox settings page.', placeholder: 'tb-xxxxxxxxxxxxxxxxxxxxxxxx', docsUrl: 'https://torbox.app/settings' },
+  { field: 'torboxApiKey', label: 'TorBox API key', hint: 'From your TorBox settings page.', placeholder: 'tb-xxxxxxxxxxxxxxxxxxxxxxxx', docsUrl: 'https://torbox.app/subscription?referral=686a47bf-27ca-4587-b465-119de1ab639e' },
   { field: 'rdApiKey', label: 'Real-Debrid API key', hint: 'From your Real-Debrid account page.', placeholder: 'xxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxx', docsUrl: 'https://real-debrid.com/apitoken' },
   { field: 'adApiKey', label: 'AllDebrid API key', hint: 'From your AllDebrid account.', placeholder: 'Your AllDebrid API key', docsUrl: 'https://alldebrid.com/apikeys' },
   { field: 'pmApiKey', label: 'Premiumize API key', hint: 'From your Premiumize account.', placeholder: 'Your Premiumize API key', docsUrl: 'https://www.premiumize.me/account' },

@@ -45,7 +45,7 @@ const CREDIT_GROUPS: { key: string; icon: string; items: Credit[] }[] = [
       { name: 'Fanart.tv', href: 'https://fanart.tv/' },
       { name: 'BetterPosters', href: 'https://btttr.cc/' },
       { name: 'ERDB' },
-      { name: 'Posters+', href: 'https://github.com/UmbraProjects/PostersPlus' },
+      { name: 'Posters+', href: 'https://postersplus.elfhosted.com/' },
     ],
   },
   {
