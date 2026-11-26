@@ -274,6 +274,8 @@ export function PostersSection({ draft, keys, onDraft, onKeys, hidePreview, hide
           <KeyInput
             label={keyField.label}
             hint={keyField.hint}
+            {...(keyField.placeholder ? { placeholder: keyField.placeholder } : {})}
+            {...(keyField.docsUrl ? { docsUrl: keyField.docsUrl } : {})}
             value={keys[keyField.field] ?? ''}
             {...(VERIFY_ENDPOINTS[keyField.field] ? { verifyEndpoint: VERIFY_ENDPOINTS[keyField.field] as string } : {})}
             onChange={(value) => onKeys({ ...keys, [keyField.field]: value })}
