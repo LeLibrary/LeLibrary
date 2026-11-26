@@ -909,7 +909,7 @@ const STATUS_CHECKS = [
     {
       id: 'debridlink',
       name: 'Debrid-Link',
-      url: 'https://debrid-link.com',
+      url: 'https://debrid-link.com/webapp/status',
       async check(axios: any) {
         const t0 = Date.now();
         // Public endpoint: no user key, no account data.

@@ -106,7 +106,7 @@ function TierMini({ id }: { id: TierId }) {
 // Feature by feature, which tier page carries it. Every tier shares one UUID +
 // password model and can switch tier later without losing anything.
 const COMPARE: { label: string; tiers: TierId[] }[] = [
-  { label: 'TorBox, Real-Debrid, AllDebrid and Premiumize', tiers: ['quick', 'partial', 'full'] },
+  { label: 'TorBox, Real-Debrid, AllDebrid, Premiumize and Debrid-Link', tiers: ['quick', 'partial', 'full'] },
   { label: 'TMDB matching, TVDB and OMDb', tiers: ['quick', 'partial', 'full'] },
   { label: 'Poster artwork with a live preview', tiers: ['quick', 'partial', 'full'] },
   { label: 'Stream style and Nuvio badge packs', tiers: ['quick', 'partial', 'full'] },

@@ -42,6 +42,8 @@ Notes for the current version. Every earlier version is on [GitHub Releases](htt
 
 ### Improvements
 
+- Quick Look now offers the same **Use Main Metadata** switch as Settle In and Move In, inside Library options. It writes the same IMDb-id mode, and the chip row shows whether it is on before you open the card.
+- The home page lists Debrid-Link, AltMount, NZBDav, StremThru Newz and WebDAV as supported sources. The status page marks the self-hosted Usenet and WebDAV sources as supported but local, and Debrid-Link's card links to its own status page.
 - New WebDAV and Usenet files are noticed in about half a minute while the library is in use, by reading the folder list only and re-reading a folder only when it is new or has moved.
 - An optional service API key no longer makes a working library look unconfigured.
 - The status page monitors Debrid-Link alongside the other debrid services.

@@ -75,7 +75,11 @@
       "streams": "Stream sources"
     },
     "uptime": "uptime",
-    "summary": "Right now"
+    "summary": "Right now",
+    "supported": "Also supported",
+    "supportedLede": "These sources run on your own server or account, so their health is local and is not monitored from here.",
+    "selfHostedUsenet": "Self-hosted Usenet streaming server",
+    "selfHostedDav": "Your own WebDAV library"
   },
   "releases": {
     "label": "Releases",
@@ -214,7 +218,7 @@
   "home": {
     "title": "Your debrid library,",
     "titleEm": "one addon, press play.",
-    "hero": "LeLibrary turns the files already in your TorBox, Real-Debrid, AllDebrid or Premiumize account into a real library in Stremio and Nuvio. Pick a title and your own copy plays straight away. Catalogues, collections and extra streams live in the same addon, so you do not need a stack of others.",
+    "hero": "LeLibrary turns the files already in your TorBox, Real-Debrid, AllDebrid, Premiumize or Debrid-Link account into a real library in Stremio and Nuvio. It can also read AltMount, NZBDav, StremThru Newz or your own WebDAV server. Pick a title and your own copy plays straight away. Catalogues, collections and extra streams live in the same addon, so you do not need a stack of others.",
     "setup": "Set up LeLibrary →",
     "how": "See how it works",
     "choose": "Choose from",
@@ -235,7 +239,7 @@
     "feature4Text": "Use TorBox, Real-Debrid, AllDebrid or Premiumize, alone or together. Browse collections, discovery rows and your library from the same setup.",
     "goalTitleEm": "Nuvio and Stremio.",
     "documentTitle": "Debrid Library for Nuvio & Stremio | LeLibrary",
-    "metaDescription": "Bring TorBox, Real-Debrid, AllDebrid or Premiumize into Nuvio or Stremio. Browse your saved movies, shows and anime, with playable files from your library first."
+    "metaDescription": "Bring TorBox, Real-Debrid, AllDebrid, Premiumize or Debrid-Link into Nuvio or Stremio, or connect AltMount, NZBDav or your own WebDAV library. Browse your saved movies, shows and anime, with playable files from your library first."
   },
   "guide": {
     "badge": "The LeLibrary Field Guide",
@@ -602,7 +606,7 @@
     "How do I set up LeLibrary?": "How do I set up LeLibrary?",
     "Open the setup page, choose your debrid provider and player, then follow the steps to connect and install. The guided setup creates the addon link for Nuvio or Stremio.": "Open the setup page, choose your debrid provider and player, then follow the steps to connect and install. The guided setup creates the addon link for Nuvio or Stremio.",
     "Does LeLibrary only work with TorBox?": "Does LeLibrary only work with TorBox?",
-    "No. LeLibrary supports TorBox, Real-Debrid, AllDebrid and Premiumize. Choose one provider or combine them in one setup.": "No. LeLibrary supports TorBox, Real-Debrid, AllDebrid, Premiumize and Debrid-Link. Choose one provider or combine them in one setup.",
+    "No. LeLibrary supports TorBox, Real-Debrid, AllDebrid and Premiumize. Choose one provider or combine them in one setup.": "No. LeLibrary supports TorBox, Real-Debrid, AllDebrid, Premiumize and Debrid-Link, plus AltMount, NZBDav and StremThru Newz for Usenet, and your own WebDAV server. Choose one provider or combine them in one setup.",
     "Quick Look": "Quick Look",
     "Your library, formatters and streams, debrid and custom sources, posters, Nuvio badge packs and your MDBList key.": "Your library, formatters and streams, debrid and custom sources, posters, Nuvio badge packs and your MDBList key.",
     "You want to start watching now and do not care about ordering the home screen yet.": "You want to start watching now and do not care about ordering the home screen yet.",
@@ -672,6 +676,10 @@
     "Nuvio library addon": "Nuvio library addon",
     "Stremio library addon": "Stremio library addon",
     "Movies, shows and anime": "Movies, shows and anime",
+    "TorBox, Real-Debrid, AllDebrid, Premiumize and Debrid-Link": "TorBox, Real-Debrid, AllDebrid, Premiumize and Debrid-Link",
+    "AltMount, NZBDav and StremThru Newz for Usenet": "AltMount, NZBDav and StremThru Newz for Usenet",
+    "Your own WebDAV server": "Your own WebDAV server",
+    "Combine debrid and Usenet sources": "Combine debrid and Usenet sources",
     "Artwork and metadata": "Artwork and metadata",
     "Collections for Nuvio": "Collections for Nuvio",
     "Episodes grouped by season": "Episodes grouped by season",
@@ -697,7 +705,7 @@
     "GitHub issue": "GitHub issue",
     "Addon for Nuvio and Stremio": "Addon for Nuvio and Stremio",
     "Browse debrid libraries in Nuvio and Stremio": "Browse debrid libraries in Nuvio and Stremio",
-    "Connect TorBox, Real-Debrid, AllDebrid and Premiumize": "Connect TorBox, Real-Debrid, AllDebrid, Premiumize and Debrid-Link",
+    "Connect TorBox, Real-Debrid, AllDebrid and Premiumize": "Connect TorBox, Real-Debrid, AllDebrid, Premiumize, Debrid-Link, AltMount or NZBDav",
     "Prioritize playable files already in your debrid library": "Prioritize playable files already in your debrid library",
     "Organize movies, shows and anime with metadata": "Organize movies, shows and anime with metadata",
     "Use one supported provider or combine providers": "Use one supported provider or combine providers",
