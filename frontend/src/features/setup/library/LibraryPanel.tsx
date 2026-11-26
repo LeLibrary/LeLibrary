@@ -483,13 +483,13 @@ export function LibraryPanel({ uuid, editToken }: { uuid: string; editToken: str
           <strong>
             {scan.kind === 'rejected'
               ? scan.provider
-                ? setupCopy('{{provider}} rejected the key', '{{provider}} rechazó la clave', { provider: scan.provider })
+                ? setupCopy('Unable to reach {{provider}}', 'No se puede contactar con {{provider}}', { provider: scan.provider })
                 : setupCopy('A debrid key was rejected', 'Se rechazó una clave de debrid')
               : setupCopy('The last library scan failed', 'La última búsqueda en la biblioteca falló')}
           </strong>
           <span>
             {scan.kind === 'rejected'
-              ? setupCopy('Check the key in Edit settings (API keys) and save again. Scans are paused until the provider accepts it.', 'Comprueba la clave en Editar ajustes (Claves API) y guarda de nuevo. Las búsquedas quedan en pausa hasta que el proveedor la acepte.')
+              ? setupCopy('Please sign back in or remove the key. Scans are paused until the provider accepts it.', 'Vuelve a iniciar sesión o quita la clave. Las búsquedas quedan en pausa hasta que el proveedor la acepte.')
               : scan.error
                 ? setupCopy('Last error: {{error}}. It will try again shortly.', 'Último error: {{error}}. Se volverá a intentar en breve.', { error: scan.error })
                 : setupCopy('The debrid provider did not answer. It will try again shortly.', 'El proveedor de debrid no respondió. Se volverá a intentar en breve.')}

@@ -5,6 +5,8 @@ const { getRealDebridDownloads, getRealDebridFiles, getRealDebridStreamLink } = 
 const alldebrid = require('./alldebrid.ts');
 const premiumize = require('./premiumize.ts');
 const webdav = require('./webdav.ts');
+const keyRejection = require('./key-rejection.ts');
+const { isKeyRejection } = require('./key-check.ts');
 const altmount = require('./altmount.ts');
 const nzbdav = require('./nzbdav.ts');
 const stremthru = require('./stremthru.ts');
@@ -147,13 +149,55 @@ function getUserKey(config: any = {}) {
   return crypto.createHash('sha256').update(pairs).digest('hex').slice(0, 12);
 }
 
+// A 401/403 means the key is dead (wrong, banned, revoked): asking the
+// provider again cannot fix it. Fail fast locally so a rejected setup stops
+// hammering the provider on every title, stream and search; the cooldown
+// matches the engine's scope pause, and a changed key resumes at once.
+function rejectionError(id: string): Error {
+  return new Error(`${PROVIDER_META[id].label} authentication failed (rejected)`);
+}
+
+function isAuthFailure(err: any): boolean {
+  const status = Number(err?.response?.status ?? err?.status) || 0;
+  if (status === 401 || status === 403) return true;
+  return isKeyRejection(err?.message);
+}
+
+// Normalize an auth failure so the engine pause and the setup banner trigger
+// on it whatever the adapter's wording was.
+function normalizeAuthError(id: string, err: any): Error {
+  if (isKeyRejection(err?.message)) return err;
+  const wrapped = new Error(`${PROVIDER_META[id].label} authentication failed`);
+  (wrapped as any).cause = err;
+  return wrapped;
+}
+
+async function guardedProviderCall(id: string, key: unknown, fn: () => Promise<any>): Promise<any> {
+  if (key && keyRejection.isRejected(id, key)) throw rejectionError(id);
+  try {
+    const out = await fn();
+    if (key) keyRejection.noteSuccess(id, key);
+    return out;
+  } catch (err: any) {
+    if (key && isAuthFailure(err)) {
+      keyRejection.noteRejection(id, key);
+      throw normalizeAuthError(id, err);
+    }
+    throw err;
+  }
+}
+
+function debridKey(config: any, id: string): string {
+  return String((config && config[PROVIDER_META[id].key]) || '');
+}
+
 // Fetch downloads for a provider id (array of items with `.source` set).
 async function downloadsForProvider(config: any, id: any, options: any = {}) {
   switch (id) {
-    case 'torbox':     return getTorBoxDownloads(config.torboxApiKey, options);
-    case 'realdebrid': return getRealDebridDownloads(config.rdApiKey);
-    case 'alldebrid':  return alldebrid.getAlldebridDownloads(config.adApiKey);
-    case 'premiumize': return premiumize.getPremiumizeDownloads(config.pmApiKey);
+    case 'torbox':     return guardedProviderCall(id, debridKey(config, id), () => getTorBoxDownloads(config.torboxApiKey, options));
+    case 'realdebrid': return guardedProviderCall(id, debridKey(config, id), () => getRealDebridDownloads(config.rdApiKey));
+    case 'alldebrid':  return guardedProviderCall(id, debridKey(config, id), () => alldebrid.getAlldebridDownloads(config.adApiKey));
+    case 'premiumize': return guardedProviderCall(id, debridKey(config, id), () => premiumize.getPremiumizeDownloads(config.pmApiKey));
     case 'webdav':     return webdav.listWebdavLibrary(config, { fresh: Boolean(options.requireFresh) });
     case 'altmount':   return altmount.listAltMountLibrary(config, { fresh: Boolean(options.requireFresh) });
     case 'nzbdav':     return nzbdav.listNzbDavLibrary(config, { fresh: Boolean(options.requireFresh) });
@@ -260,10 +304,10 @@ function downloadsFor(downloads: any, providerId: any) {
 async function getFiles(config: any, item: any) {
   const id = providerBySource(item.source);
   try {
-    if (id === 'torbox')     return getTorBoxFiles(config.torboxApiKey, item.source, item.id);
-    if (id === 'realdebrid') return getRealDebridFiles(config.rdApiKey, item.id);
-    if (id === 'alldebrid')  return alldebrid.getAlldebridFiles(config.adApiKey, item.id);
-    if (id === 'premiumize') return premiumize.getPremiumizeFiles(config.pmApiKey, item.id);
+    if (id === 'torbox')     return await guardedProviderCall(id, debridKey(config, id), () => getTorBoxFiles(config.torboxApiKey, item.source, item.id));
+    if (id === 'realdebrid') return await guardedProviderCall(id, debridKey(config, id), () => getRealDebridFiles(config.rdApiKey, item.id));
+    if (id === 'alldebrid')  return await guardedProviderCall(id, debridKey(config, id), () => alldebrid.getAlldebridFiles(config.adApiKey, item.id));
+    if (id === 'premiumize') return await guardedProviderCall(id, debridKey(config, id), () => premiumize.getPremiumizeFiles(config.pmApiKey, item.id));
     if (id === 'webdav')     return webdav.getWebdavFiles(config, item);
     if (id === 'altmount')   return altmount.getAltMountFiles(config, item);
     if (id === 'nzbdav')     return nzbdav.getNzbDavFiles(config, item);
@@ -275,10 +319,10 @@ async function getFiles(config: any, item: any) {
 async function getStreamLink(config: any, item: any, fileId: any) {
   const id = providerBySource(item.source);
   try {
-    if (id === 'torbox')     return getTorBoxStreamLink(config.torboxApiKey, item.source, item.id, fileId);
-    if (id === 'realdebrid') return getRealDebridStreamLink(config.rdApiKey, item.id, fileId);
-    if (id === 'alldebrid')  return alldebrid.getAlldebridStreamLink(config.adApiKey, item.id, fileId);
-    if (id === 'premiumize') return premiumize.getPremiumizeStreamLink(config.pmApiKey, item.id, fileId);
+    if (id === 'torbox')     return await guardedProviderCall(id, debridKey(config, id), () => getTorBoxStreamLink(config.torboxApiKey, item.source, item.id, fileId));
+    if (id === 'realdebrid') return await guardedProviderCall(id, debridKey(config, id), () => getRealDebridStreamLink(config.rdApiKey, item.id, fileId));
+    if (id === 'alldebrid')  return await guardedProviderCall(id, debridKey(config, id), () => alldebrid.getAlldebridStreamLink(config.adApiKey, item.id, fileId));
+    if (id === 'premiumize') return await guardedProviderCall(id, debridKey(config, id), () => premiumize.getPremiumizeStreamLink(config.pmApiKey, item.id, fileId));
     // WebDAV has no provider link: playback streams through LeLibrary
     // (routes/stream.ts handleOwnedPlay -> webdav.proxyWebdavFile).
   } catch (e) { /* ignore */ }
@@ -291,7 +335,7 @@ async function getStreamLink(config: any, item: any, fileId: any) {
 async function getPlaybackRateLimits(config: any = {}, providerIds: string[] = []) {
   const attempted = new Set(providerIds);
   const notices: any[] = [];
-  if (attempted.has('torbox') && config.torboxApiKey) {
+  if (attempted.has('torbox') && config.torboxApiKey && !keyRejection.isRejected('torbox', config.torboxApiKey)) {
     const status = await getTorBoxPlaybackStatus(config.torboxApiKey);
     if (status?.rateLimited) notices.push({ ...(status as Record<string, unknown>), label: (PROVIDER_META as Record<string, ProviderMetaRow>).torbox.label });
   }
