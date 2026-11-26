@@ -2,9 +2,13 @@ import { describe, expect, it } from 'vitest';
 import { renderToStaticMarkup } from 'react-dom/server';
 import { MemoryRouter } from 'react-router-dom';
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
-import { QuickSetupPage, QUICK_SECTION_IDS } from '@/features/setup/quick/QuickSetupPage';
+import { QuickSetupPage, QUICK_SECTION_IDS, quickCreateConfig } from '@/features/setup/quick/QuickSetupPage';
 import { BADGE_PACKS } from '@/features/setup/shared/BadgePackPicker';
 import { EMPTY_POSTERS, PosterPreview } from '@/features/setup/shared/PostersSection';
+import { EMPTY_FORMATTING } from '@/features/setup/shared/FormattingSection';
+import { EMPTY_QUICK_EXTRAS } from '@/features/setup/full/MetadataExtras';
+import { EMPTY_LIBRARY_ROWS } from '@/features/setup/shared/library-rows';
+import { DEFAULT_BADGE_PACK } from '@/features/setup/shared/BadgePackPicker';
 
 function render() {
   return renderToStaticMarkup(
@@ -176,5 +180,27 @@ describe('quick look reference layout', () => {
       'lelibrary-premium', 'nard-full', 'nard-slim', 'better-colored',
       'better-mono', 'elite', 'minimal-white', 'minimal-mixed', 'custom',
     ]);
+  });
+});
+
+
+describe('Quick Look Use Main Metadata', () => {
+  const base = {
+    keys: {},
+    formatting: EMPTY_FORMATTING,
+    posters: EMPTY_POSTERS,
+    badgePack: { pack: DEFAULT_BADGE_PACK, url: '' },
+    extras: EMPTY_QUICK_EXTRAS,
+    libraryRows: EMPTY_LIBRARY_ROWS,
+  };
+
+  it('keeps the isolated torbox ids when the switch is off', () => {
+    const config = quickCreateConfig(base);
+    expect(config.libraryIdMode).toBeUndefined();
+  });
+
+  it('writes the main-metadata id mode when the switch is on', () => {
+    const config = quickCreateConfig({ ...base, extras: { ...EMPTY_QUICK_EXTRAS, mainMetadata: true } });
+    expect(config.libraryIdMode).toBe('tt');
   });
 });

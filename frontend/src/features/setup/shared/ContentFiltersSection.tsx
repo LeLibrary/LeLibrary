@@ -9,6 +9,30 @@ import type { MetadataExtrasDraft } from '@/features/setup/full/MetadataExtras';
 // The Anime checkbox and "Hide anime" are one switch (the server treats them
 // that way), so Anime is bound to hideAnime and never stored in
 // excludeCategories.
+// One switch shared by Settle In / Move In and Quick Look: the library rows
+// carry IMDb ids instead of LeLibrary's isolated torbox: ids, so the player can
+// bring its own metadata, external streams and Trakt scrobbling.
+export function MainMetadataSwitch({ value, onChange }: {
+  value: boolean;
+  onChange: (next: boolean) => void;
+}) {
+  return (
+    <>
+      <label className="switch-row">
+        <span>
+          <strong>Use Main Metadata</strong>
+          <small>Use IMDb IDs for My Movies, My Shows and LeLibrary Collections. This enables richer client metadata, external streams and Trakt scrobbling through Nuvio or Stremio (connect Trakt in the player).</small>
+        </span>
+        <input type="checkbox" checked={value} onChange={(event) => onChange(event.target.checked)} />
+        <i aria-hidden="true" />
+      </label>
+      <p className="cf-disclosure">
+        If enabled, your Library folders will bring through the streams you have enabled. Leave this off if you just want to see ONLY YOUR FILES inside the LeLibrary Rows and the LeLibrary Hub.
+      </p>
+    </>
+  );
+}
+
 export function ContentFiltersSection({ draft, onChange }: {
   draft: MetadataExtrasDraft;
   onChange: (next: MetadataExtrasDraft) => void;
@@ -22,17 +46,7 @@ export function ContentFiltersSection({ draft, onChange }: {
 
   return (
     <>
-      <label className="switch-row">
-        <span>
-          <strong>Use Main Metadata</strong>
-          <small>Use IMDb IDs for My Movies, My Shows and LeLibrary Collections. This enables richer client metadata, external streams and Trakt scrobbling through Nuvio or Stremio (connect Trakt in the player).</small>
-        </span>
-        <input type="checkbox" checked={draft.mainMetadata} onChange={(event) => onChange({ ...draft, mainMetadata: event.target.checked })} />
-        <i aria-hidden="true" />
-      </label>
-      <p className="cf-disclosure">
-        If enabled, your Library folders will bring through the streams you have enabled. Leave this off if you just want to see ONLY YOUR FILES inside the LeLibrary Rows and the LeLibrary Hub.
-      </p>
+      <MainMetadataSwitch value={draft.mainMetadata} onChange={(mainMetadata) => onChange({ ...draft, mainMetadata })} />
       <label className="switch-row">
         <span><strong>Hide anime</strong><small>Remove only anime sources from the Anime catalogue, library rows and mixed collections. Other sources in those collections stay available.</small></span>
         <input type="checkbox" checked={draft.hideAnime} onChange={(event) => onChange({ ...draft, hideAnime: event.target.checked })} />

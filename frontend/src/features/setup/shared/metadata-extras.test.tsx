@@ -8,6 +8,7 @@ import {
   quickExtrasChips,
 } from '@/features/setup/full/MetadataExtras';
 import { pruneConfig } from '@/features/setup/shared/config-contract';
+import { MainMetadataSwitch } from '@/features/setup/shared/ContentFiltersSection';
 
 describe('stream notices dropdown', () => {
   it('renders one checkbox per notice type with a live count', () => {
@@ -74,6 +75,18 @@ describe('TorBox sources field', () => {
     const html = renderToStaticMarkup(<TorboxSourcesField value={['usenet']} onChange={() => {}} />);
     expect(html.match(/checked=""/g)?.length ?? 0).toBe(1);
     expect(html.match(/disabled=""/g)?.length ?? 0).toBe(1);
+  });
+
+  it('offers Use Main Metadata in Quick Look with a visible chip', () => {
+    const html = renderToStaticMarkup(<MainMetadataSwitch value={false} onChange={() => {}} />);
+    expect(html).toContain('Use Main Metadata');
+    expect(html).toContain('ONLY YOUR FILES');
+    const off = quickExtrasChips(EMPTY_QUICK_EXTRAS).find((chip) => chip.key === 'main-meta');
+    expect(off?.text).toBe('Main metadata off');
+    expect(off?.changed).toBe(false);
+    const on = quickExtrasChips({ ...EMPTY_QUICK_EXTRAS, mainMetadata: true }).find((chip) => chip.key === 'main-meta');
+    expect(on?.text).toBe('Main metadata on');
+    expect(on?.changed).toBe(true);
   });
 
   it('shows a Quick Look chip only when the library is limited', () => {

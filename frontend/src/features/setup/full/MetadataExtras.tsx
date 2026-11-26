@@ -1,5 +1,6 @@
 import { TORBOX_SOURCE_IDS, cleanTorboxSources } from '@/features/setup/shared/config-contract';
 import { DEFAULT_SEARCH_OPTIONS, type SearchOptionsDraft } from '@/features/setup/shared/search-options';
+import { MainMetadataSwitch } from '@/features/setup/shared/ContentFiltersSection';
 import { DEFAULT_WATCH_HISTORY, cleanWatchHistory, type WatchHistoryDraft } from '@/features/setup/shared/watch-history';
 
 // Content filters plus language, order, search scope and stream notices. The
@@ -147,9 +148,12 @@ export function NoticeDropdown({ notices, noticeTypes, onNotices, onToggleType }
   );
 }
 
-// The knobs Quick Setup keeps under Advanced: metadata language, notices,
-// search scope and anime. Quick Setup uses the isolated library IDs by default.
+// The knobs Quick Setup keeps under Advanced: main metadata, language,
+// notices, search scope and anime. Quick Setup uses the isolated library IDs
+// by default and offers the same Use Main Metadata switch as the other tiers.
 export interface QuickExtras {
+  // Use IMDb ids for the library rows instead of LeLibrary's torbox: ids.
+  mainMetadata: boolean;
   lang: string;
   notices: boolean;
   noticeTypes: string[];
@@ -159,6 +163,7 @@ export interface QuickExtras {
 }
 
 export const EMPTY_QUICK_EXTRAS: QuickExtras = {
+  mainMetadata: false,
   lang: 'en-US',
   notices: true,
   noticeTypes: [...DEFAULT_NOTICE_TYPES],
@@ -172,6 +177,7 @@ const SEARCH_SHORT: Record<string, string> = { combined: 'Search everything', li
 export function quickExtrasChips(draft: QuickExtras): { key: string; text: string; icon?: string; changed?: boolean; off?: boolean; verbatim?: boolean }[] {
   const lang = LANGS.find((option) => option.id === draft.lang)?.name ?? draft.lang;
   return [
+    { key: 'main-meta', icon: '🆔', text: draft.mainMetadata ? 'Main metadata on' : 'Main metadata off', changed: draft.mainMetadata },
     { key: 'lang', icon: '🌐', text: lang, changed: draft.lang !== EMPTY_QUICK_EXTRAS.lang, verbatim: true },
     { key: 'search', icon: '🔎', text: SEARCH_SHORT[draft.searchScope] ?? 'Search everything', changed: draft.searchScope !== EMPTY_QUICK_EXTRAS.searchScope },
     { key: 'notices', icon: '💬', text: draft.notices ? 'Stream notices on' : 'Stream notices off', changed: !draft.notices },
@@ -199,6 +205,7 @@ export function QuickExtrasFields({ draft, onChange }: {
 
   return (
     <>
+      <MainMetadataSwitch value={draft.mainMetadata} onChange={(mainMetadata) => onChange({ ...draft, mainMetadata })} />
       <label className="setup-field">
         <span>Language</span>
         <select value={draft.lang} onChange={(event) => onChange({ ...draft, lang: event.target.value })}>

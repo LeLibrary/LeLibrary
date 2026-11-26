@@ -103,6 +103,7 @@ export function stageBackup(backup: SetupBackup): string {
       posters: snapshot.posters,
       badgePack: snapshot.badgePack,
       extras: {
+        mainMetadata: snapshot.meta.mainMetadata,
         lang: snapshot.meta.lang,
         notices: snapshot.meta.notices,
         noticeTypes: [...snapshot.meta.noticeTypes],
