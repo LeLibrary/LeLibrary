@@ -1010,7 +1010,7 @@ details.source-group[open] .source-group-items { max-height: 340px; overflow-y: 
 
 /* Inline modal (confirm pattern: no browser dialogs) */
 .app-modal { position: fixed; inset: 0; z-index: 100; display: grid; place-items: center; padding: 22px; background: rgba(3, 4, 6, 0.72); backdrop-filter: blur(6px); }
-.app-modal-box { width: 100%; max-width: 420px; border: 1px solid var(--border); border-radius: 14px; background: var(--surface); box-shadow: 0 32px 80px rgba(0, 0, 0, 0.55); padding: 24px; }
+.app-modal-box { box-sizing: border-box; width: 100%; max-width: 420px; border: 1px solid var(--border); border-radius: 14px; background: var(--surface); box-shadow: 0 32px 80px rgba(0, 0, 0, 0.55); padding: 24px; }
 .app-modal-box h3 { margin: 0 0 8px; font-size: 1.02rem; }
 .app-modal-box p { margin: 0 0 18px; color: var(--muted); font-size: 0.84rem; line-height: 1.6; }
 .app-modal-actions { display: flex; gap: 10px; justify-content: flex-end; }
@@ -1025,9 +1025,9 @@ details.source-group[open] .source-group-items { max-height: 340px; overflow-y: 
   background: rgba(255, 255, 255, 0.02); color: var(--text); font: inherit; text-align: left;
   cursor: pointer; transition: border-color 0.15s, transform 0.15s;
 }
-.service-tile:hover { border-color: rgba(245, 158, 11, 0.45); transform: translateY(-1px); }
+.service-tile:hover { border-color: var(--service-brand-line); background: var(--service-brand-soft); transform: translateY(-1px); }
 .service-tile.is-added { border-color: rgba(52, 211, 153, 0.45); }
-.service-tile img { width: 34px; height: 34px; object-fit: contain; flex: 0 0 auto; }
+.service-tile img { width: 34px; height: 34px; object-fit: contain; flex: 0 0 auto; padding: 4px; box-sizing: border-box; border: 1px solid var(--service-brand-line); border-radius: 9px; background: var(--service-brand-soft); }
 .service-tile-text { display: flex; flex-direction: column; min-width: 0; flex: 1; }
 .service-tile-text strong { display: flex; align-items: center; flex-wrap: wrap; gap: 6px; font-size: 0.86rem; }
 .service-kind { padding: 1px 6px; border-radius: 999px; border: 1px solid var(--border); color: var(--muted); font-size: 0.6rem; font-weight: 700; letter-spacing: 0.02em; white-space: nowrap; }
@@ -1038,10 +1038,42 @@ details.source-group[open] .source-group-items { max-height: 340px; overflow-y: 
 .service-tile-text small { color: var(--muted); font-size: 0.7rem; }
 .service-pill { flex: 0 0 auto; padding: 3px 8px; border: 1px dashed var(--border); border-radius: 999px; color: var(--muted); font-size: 0.66rem; font-weight: 700; }
 .service-pill.is-added, .service-pill.is-saved { border-style: solid; border-color: rgba(52, 211, 153, 0.5); background: rgba(52, 211, 153, 0.1); color: #34d399; }
-.service-modal-box { max-width: 520px; max-height: calc(100vh - 44px); overflow: auto; }
-.service-modal-body { display: grid; gap: 14px; }
-.service-modal-blurb { margin: 0; }
+.service-modal-box {
+  --service-brand: var(--amber);
+  --service-brand-ink: var(--amber);
+  --service-brand-soft: rgba(245, 158, 11, 0.14);
+  --service-brand-line: rgba(245, 158, 11, 0.5);
+  position: relative; max-width: 560px; max-height: calc(100vh - 44px); overflow: auto;
+  border-color: var(--service-brand-line);
+  background: radial-gradient(120% 90% at 12% 0%, var(--service-brand-soft), transparent 58%), var(--surface);
+}
+.service-modal-head {
+  display: flex; align-items: flex-start; gap: 14px;
+  padding: 2px 0 16px; margin-bottom: 16px; border-bottom: 1px solid var(--border);
+}
+.service-modal-logo {
+  width: 48px; height: 48px; flex: none; display: grid; place-items: center;
+  border: 1px solid var(--service-brand-line); border-radius: 13px; background: var(--service-brand-soft);
+}
+.service-modal-logo img { width: 32px; height: 32px; object-fit: contain; }
+.service-modal-titles { display: flex; flex-direction: column; gap: 3px; min-width: 0; }
+.service-modal-titles h3 { margin: 0; font-size: 1.12rem; letter-spacing: -0.01em; }
+.service-modal-titles p { margin: 0; color: var(--muted); font-size: 0.8rem; line-height: 1.5; }
+.service-modal-body { position: relative; display: grid; gap: 14px; }
 .service-modal-body .setup-field { margin: 0; }
+.service-modal-box .setup-field .setup-field-label a { color: var(--service-brand-ink); }
+.service-modal-box .setup-field input:focus { border-color: var(--service-brand-ink); box-shadow: 0 0 0 3px var(--service-brand-soft); }
+.service-modal-referral {
+  display: flex; flex-wrap: wrap; align-items: center; gap: 6px;
+  padding: 10px 12px; border: 1px solid var(--service-brand-line); border-radius: 10px;
+  background: var(--service-brand-soft); color: var(--muted); font-size: 0.78rem;
+}
+.service-modal-referral a { color: var(--service-brand-ink); font-weight: 700; text-decoration: none; }
+.service-modal-referral a:hover { text-decoration: underline; }
+.service-modal-box .setup-primary {
+  border-color: var(--service-brand-ink); background: var(--service-brand-ink); color: #08110f;
+}
+.service-modal-box .setup-primary:hover { filter: brightness(1.06); }
 .service-modal-actions { justify-content: flex-end; }
 .service-modal-remove-confirm { display: flex; flex-wrap: wrap; align-items: center; gap: 8px; font-size: 0.8rem; }
 .service-modal-remove-confirm .setup-secondary { padding: 7px 11px; }

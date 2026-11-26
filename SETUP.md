@@ -548,8 +548,9 @@ Debrid-Link is a debrid service: its seedbox holds your torrents and its
 downloader generates links for supported file hosts. There is no Usenet side,
 so a Debrid-Link library is torrents only.
 
-1. Open your Debrid-Link account and copy the **private API key** from
-   <https://debrid-link.com/webapp/apikey>.
+1. If you do not have an account, create one at
+   <https://debrid-link.com/id/bQvFn>. Then open
+   <https://debrid-link.com/webapp/apikey> and copy the **private API key**.
 2. In the setup, open **Services**, click the **Debrid-Link** tile, paste the
    key and press **Check connection**.
 

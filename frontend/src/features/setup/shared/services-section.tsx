@@ -1,4 +1,4 @@
-import { useEffect, useState } from 'react';
+import { useEffect, useState, type CSSProperties } from 'react';
 import { apiClient } from '@/api/client';
 import { KeyInput } from '@/features/setup/shared/sections';
 import { Modal } from '@/features/setup/shared/Modal';
@@ -34,14 +34,17 @@ type ServiceDef = {
   key?: KeyFieldDef;
   dav?: DavServiceKind;
   webdav?: boolean;
+  // Signup link. Kept apart from the key page: "Get key" goes to the field a
+  // person needs, "Create an account" is the referral.
+  referral?: string;
 };
 
 const SERVICES: ServiceDef[] = [
-  { id: 'torbox', name: 'TorBox', blurb: 'Torrents and Usenet', kind: 'both', logo: '/provider-logos/torbox.png', brand: '48, 164, 144', key: { field: 'torboxApiKey', label: 'TorBox API key', hint: 'From your TorBox settings page.', verifyEndpoint: '/api/verify/torbox', docsUrl: 'https://torbox.app/subscription?referral=686a47bf-27ca-4587-b465-119de1ab639e', placeholder: 'tb-xxxxxxxxxxxxxxxxxxxxxxxx' } },
+  { id: 'torbox', name: 'TorBox', blurb: 'Torrents and Usenet', kind: 'both', logo: '/provider-logos/torbox.png', brand: '48, 164, 144', key: { field: 'torboxApiKey', label: 'TorBox API key', hint: 'From your TorBox settings page.', verifyEndpoint: '/api/verify/torbox', docsUrl: 'https://torbox.app/settings', placeholder: 'tb-xxxxxxxxxxxxxxxxxxxxxxxx' }, referral: 'https://torbox.app/subscription?referral=686a47bf-27ca-4587-b465-119de1ab639e' },
   { id: 'realdebrid', name: 'Real-Debrid', blurb: 'Torrents', kind: 'debrid', logo: '/provider-logos/realdebrid.svg', brand: '159, 211, 238', key: { field: 'rdApiKey', label: 'Real-Debrid API key', hint: 'From your Real-Debrid account page.', verifyEndpoint: '/api/verify/realdebrid', docsUrl: 'https://real-debrid.com/apitoken', placeholder: 'xxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxx' } },
   { id: 'alldebrid', name: 'AllDebrid', blurb: 'Torrents', kind: 'debrid', logo: '/provider-logos/alldebrid.png', brand: '224, 86, 138', key: { field: 'adApiKey', label: 'AllDebrid API key', hint: 'From your AllDebrid account.', verifyEndpoint: '/api/verify/alldebrid', docsUrl: 'https://alldebrid.com/apikeys', placeholder: 'Your AllDebrid API key' } },
   { id: 'premiumize', name: 'Premiumize', blurb: 'Torrents and Usenet', kind: 'both', logo: '/provider-logos/premiumize.svg', brand: '238, 90, 61', key: { field: 'pmApiKey', label: 'Premiumize API key', hint: 'From your Premiumize account page.', verifyEndpoint: '/api/verify/premiumize', docsUrl: 'https://www.premiumize.me/account', placeholder: 'Your Premiumize API key' } },
-  { id: 'debridlink', name: 'Debrid-Link', blurb: 'Torrents', kind: 'debrid', logo: '/provider-logos/debridlink.svg', brand: '0, 80, 109', key: { field: 'dlApiKey', label: 'Debrid-Link API key', hint: 'From your Debrid-Link account page.', verifyEndpoint: '/api/verify/debridlink', docsUrl: 'https://debrid-link.com/webapp/apikey', placeholder: 'Your Debrid-Link API key' } },
+  { id: 'debridlink', name: 'Debrid-Link', blurb: 'Torrents', kind: 'debrid', logo: '/provider-logos/debridlink.svg', brand: '0, 80, 109', key: { field: 'dlApiKey', label: 'Debrid-Link API key', hint: 'From your Debrid-Link account: open debrid-link.com/webapp/apikey and copy your private API key.', verifyEndpoint: '/api/verify/debridlink', docsUrl: 'https://debrid-link.com/webapp/apikey', placeholder: 'Your Debrid-Link API key' }, referral: 'https://debrid-link.com/id/bQvFn' },
   { id: 'altmount', name: 'AltMount', blurb: 'Usenet streaming server', kind: 'usenet', logo: '/provider-logos/altmount.png', brand: '110, 231, 183', dav: 'altmount' },
   { id: 'nzbdav', name: 'NZBDav', blurb: 'Usenet streaming server', kind: 'usenet', logo: '/provider-logos/nzbdav.svg', brand: '251, 191, 36', dav: 'nzbdav' },
   { id: 'stremthru', name: 'StremThru Newz', blurb: 'Usenet streaming server', kind: 'usenet', logo: '/provider-logos/stremthru-newz.png', brand: '167, 139, 250', dav: 'stremthru' },
@@ -54,6 +57,24 @@ const KIND_LABEL: Record<ServiceKind, string> = {
   both: 'Debrid + Usenet',
   library: 'Library',
 };
+
+// Brand tint for a service: the tile, the modal header and the key focus ring
+// use the same sampled colour as its logo.
+function brandStyle(brand: string): CSSProperties {
+  const rgb = brand.split(',').map((part) => Number(part.trim()));
+  const [red = 0, green = 0, blue = 0] = rgb;
+  const lum = (0.2126 * red + 0.7152 * green + 0.0722 * blue) / 255;
+  // The sheet is dark: a deep logo blue (Debrid-Link) disappears as text, so
+  // lift dark brands toward white for accents while the soft tint stays low.
+  const ink = lum < 0.42 ? rgb.map((channel) => Math.round(channel + (255 - channel) * 0.55)) : rgb;
+  const inkRgb = ink.join(', ');
+  return {
+    '--service-brand': `rgb(${brand})`,
+    '--service-brand-ink': `rgb(${inkRgb})`,
+    '--service-brand-soft': `rgba(${inkRgb}, 0.14)`,
+    '--service-brand-line': `rgba(${inkRgb}, 0.5)`,
+  } as CSSProperties;
+}
 
 const WEBDAV_FIELDS = { url: 'webdavUrl', user: 'webdavUser', password: 'webdavPassword' } as const;
 
@@ -265,6 +286,7 @@ export function ServicesSection({ values, onChange, onRemove, savedServices = []
               className={`service-tile${status === 'added' ? ' is-added' : status === 'saved' ? ' is-saved' : ''}`}
               data-service={service.id}
               data-status={status}
+              style={brandStyle(service.brand)}
               onClick={() => setOpenId(service.id)}
               aria-label={`${service.name}${status === 'added' ? ' - added' : status === 'saved' ? ' - saved' : ''}`}
             >
@@ -284,10 +306,14 @@ export function ServicesSection({ values, onChange, onRemove, savedServices = []
         })}
       </div>
 
-      <Modal open={def !== null} title={def ? `${def.name}` : ''} onClose={close}>
+      <Modal
+        open={def !== null}
+        title={def ? def.name : ''}
+        {...(def ? { subtitle: def.blurb, icon: def.logo, style: brandStyle(def.brand) } : {})}
+        onClose={close}
+      >
         {def && (
           <div className="service-modal-body">
-            <p className="service-modal-blurb">{def.blurb}</p>
             {keyDef ? (
               <>
                 <KeyInput
@@ -316,6 +342,14 @@ export function ServicesSection({ values, onChange, onRemove, savedServices = []
                 def={def} keys={{ ...values, ...prefill }} onChange={onChange}
                 savedServices={savedServices} onRemove={onRemove} onRemoved={close} revealSaved={revealSaved}
               />
+            )}
+            {def.referral && (
+              <div className="service-modal-referral">
+                <span>{setupCopy('New to {{service}}?', 'New to {{service}}?', { service: def.name })}</span>
+                <a href={def.referral} target="_blank" rel="noopener">
+                  {setupCopy('Create an account', 'Create an account')} <span aria-hidden="true">→</span>
+                </a>
+              </div>
             )}
             <div className="app-modal-actions service-modal-actions">
               <button type="button" className="setup-primary" onClick={close}>Done</button>
