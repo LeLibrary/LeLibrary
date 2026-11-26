@@ -1224,6 +1224,7 @@
     "Your fix": "Tu corrección",
     "Your library could not be loaded.": "No se pudo cargar tu biblioteca.",
     "Unable to reach {{provider}}": "No se puede contactar con {{provider}}",
+    "Cannot show what's in the library": "No se puede mostrar el contenido de la biblioteca",
     "A debrid key was rejected": "Se rechazó una clave de debrid",
     "The last library scan failed": "La última búsqueda en la biblioteca falló",
     "Please sign back in or remove the key. Scans are paused until the provider accepts it.": "Vuelve a iniciar sesión o quita la clave. Las búsquedas quedan en pausa hasta que el proveedor la acepte.",

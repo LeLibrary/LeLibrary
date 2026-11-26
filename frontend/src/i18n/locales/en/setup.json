@@ -1224,6 +1224,7 @@
     "Your fix": "Your fix",
     "Your library could not be loaded.": "Your library could not be loaded.",
     "Unable to reach {{provider}}": "Unable to reach {{provider}}",
+    "Cannot show what's in the library": "Cannot show what's in the library",
     "A debrid key was rejected": "A debrid key was rejected",
     "The last library scan failed": "The last library scan failed",
     "Please sign back in or remove the key. Scans are paused until the provider accepts it.": "Please sign back in or remove the key. Scans are paused until the provider accepts it.",

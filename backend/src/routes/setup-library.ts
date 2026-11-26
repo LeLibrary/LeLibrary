@@ -92,14 +92,19 @@ function mountSetupLibraryRoutes(app: Express, { basePath = '/api/setup', editSe
     const ctx = await context(req, res);
     if (!ctx) return;
     const summary = await review.summary(ctx.scopeId);
-    res.json({ ...summary, hasPassword: ctx.hasPassword, canFix: Boolean(ctx.tmdbApiKey) });
+    // Providers whose key is currently parked: the Library tab hides their
+    // rows instead of showing a stale library as if it were live.
+    const unreachableProviders = require('../providers/index.ts').rejectedProviders(ctx.config);
+    res.json({ ...summary, hasPassword: ctx.hasPassword, canFix: Boolean(ctx.tmdbApiKey), unreachableProviders });
   });
 
   // Library at a glance: size, 4K/HDR share, added this week (cached 10 min).
+  // `exclude` hides parked providers' rows so a dead key's stale library is
+  // never shown as live.
   router.get('/:uuid/library/stats', rateLimited(60_000, 30), async (req: Request, res: Response) => {
     const ctx = await context(req, res);
     if (!ctx) return;
-    res.json(await review.stats(ctx.scopeId));
+    res.json(await review.stats(ctx.scopeId, { excludeProviders: review.cleanExcludedProviders(req.query['exclude']) }));
   });
 
   router.get('/:uuid/library/items', rateLimited(60_000, 120), async (req: Request, res: Response) => {
@@ -107,7 +112,7 @@ function mountSetupLibraryRoutes(app: Express, { basePath = '/api/setup', editSe
     if (!ctx) return;
     const view = VIEWS.includes(req.query['view'] as ReviewView) ? (req.query['view'] as ReviewView) : 'attention';
     const offset = Math.max(0, Number(req.query['offset']) || 0);
-    res.json(await review.items(ctx.scopeId, { view, q: String(req.query['q'] || ''), offset, limit: 50 }));
+    res.json(await review.items(ctx.scopeId, { view, q: String(req.query['q'] || ''), offset, limit: 50, excludeProviders: review.cleanExcludedProviders(req.query['exclude']) }));
   });
 
   // TMDB search for the fix dialog, with the setup's own TMDB key. A TMDB id

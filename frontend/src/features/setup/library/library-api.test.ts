@@ -1,5 +1,28 @@
-import { describe, expect, it } from 'vitest';
-import { episodeLabel, formatSize, searchSeed } from '@/features/setup/library/library-api';
+import { describe, expect, it, vi } from 'vitest';
+import { episodeLabel, fetchLibraryItems, fetchLibraryStats, formatSize, searchSeed } from '@/features/setup/library/library-api';
+import { apiClient } from '@/api/client';
+
+vi.mock('@/api/client', () => ({ apiClient: { get: vi.fn(async () => ({})) } }));
+
+describe('parked providers are excluded from library reads', () => {
+  it('passes the exclusion to items and stats', async () => {
+    const get = vi.mocked(apiClient.get);
+    get.mockClear();
+    await fetchLibraryItems('uuid-1', 'token', { view: 'matched', exclude: ['torbox'] });
+    expect(get).toHaveBeenCalledWith(expect.stringContaining('exclude=torbox'), expect.anything());
+    await fetchLibraryStats('uuid-1', 'token', { exclude: ['torbox', 'realdebrid'] });
+    expect(get).toHaveBeenCalledWith(expect.stringContaining('exclude=torbox%2Crealdebrid'), expect.anything());
+  });
+
+  it('leaves the URLs untouched when nothing is parked', async () => {
+    const get = vi.mocked(apiClient.get);
+    get.mockClear();
+    await fetchLibraryItems('uuid-1', 'token', { view: 'matched' });
+    expect(get).toHaveBeenCalledWith(expect.not.stringContaining('exclude'), expect.anything());
+    await fetchLibraryStats('uuid-1', 'token');
+    expect(get).toHaveBeenCalledWith(expect.not.stringContaining('?'), expect.anything());
+  });
+});
 
 describe('library page helpers', () => {
   it('starts the fix search from the parsed title, never from a bare hash', () => {

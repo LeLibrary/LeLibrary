@@ -86,6 +86,19 @@ test('a normalized auth error classifies as a key rejection for the engine pause
   assert.equal(isKeyRejection('Real-Debrid authentication failed'), true);
 });
 
+test('rejectedProviders lists only parked debrid providers with a key', () => {
+  const providers = require('../src/providers/index.ts');
+  const key = `tb-list-${Date.now()}`;
+  const config = { provider: 'torbox,realdebrid', torboxApiKey: key, rdApiKey: 'rd-live-ok' };
+  assert.deepEqual(providers.rejectedProviders(config), [], 'nothing parked yet');
+  rejection.noteRejection('torbox', key, true);
+  assert.deepEqual(providers.rejectedProviders(config), ['torbox']);
+  // No key configured means nothing to park, even with a rejection recorded.
+  assert.deepEqual(providers.rejectedProviders({ provider: 'torbox' }), []);
+  rejection.noteSuccess('torbox', key);
+  assert.deepEqual(providers.rejectedProviders(config), []);
+});
+
 test('a lone bare 403 desensitizes: no pause, no banner, but the strike counts', async () => {
   const { isKeyRejection } = require('../src/providers/key-check.ts');
   const key = `tb-blip-${Date.now()}`;

@@ -171,7 +171,26 @@ function likePattern(q: string): string {
   return `%${q.replace(/[\\%_]/g, (c) => `\\${c}`)}%`;
 }
 
-async function items(scopeId: string, { view = 'attention', q = '', limit = 50, offset = 0 }: { view?: ReviewView; q?: string; limit?: number; offset?: number } = {}) {
+// Provider ids are validated by the caller against the known catalogue
+// prefixes; anything else is dropped, never interpolated.
+function cleanExcludedProviders(value: unknown): string[] {
+  const known = new Set(['torbox', 'realdebrid', 'alldebrid', 'premiumize', 'webdav', 'altmount', 'nzbdav', 'stremthru']);
+  const list = Array.isArray(value) ? value : String(value || '').split(',');
+  const out: string[] = [];
+  for (const raw of list) {
+    const entry = String(raw || '').trim().toLowerCase();
+    if (entry && known.has(entry) && out.indexOf(entry) < 0) out.push(entry);
+  }
+  return out;
+}
+
+function exclusionClause(excluded: string[], params: unknown[], column: string): string {
+  if (!excluded.length) return '';
+  params.push(excluded);
+  return ` AND NOT (${column} = ANY($${params.length}))`;
+}
+
+async function items(scopeId: string, { view = 'attention', q = '', limit = 50, offset = 0, excludeProviders = [] as string[] }: { view?: ReviewView; q?: string; limit?: number; offset?: number; excludeProviders?: string[] } = {}) {
   const pool = await store.ensure();
   const filter = VIEW_FILTER[view] || VIEW_FILTER.attention;
   const params: unknown[] = [scopeId];
@@ -181,7 +200,8 @@ async function items(scopeId: string, { view = 'attention', q = '', limit = 50, 
     params.push(likePattern(query));
     search = ` AND (i.name ILIKE $${params.length} OR i.match_meta->>'name' ILIKE $${params.length})`;
   }
-  const where = `i.scope_id = $1 AND i.removed_at IS NULL AND ${filter}${search}`;
+  const excluded = cleanExcludedProviders(excludeProviders);
+  const where = `i.scope_id = $1 AND i.removed_at IS NULL AND ${filter}${search}${exclusionClause(excluded, params, 'i.provider')}`;
   const order = view === 'matched' ? 'i.first_seen_at DESC, i.id DESC' : 'lower(i.name) ASC, i.id ASC';
   const pageLimit = Math.max(1, Math.min(100, Math.trunc(limit) || 50));
   const pageOffset = Math.max(0, Math.min(100000, Math.trunc(offset) || 0));
@@ -264,12 +284,19 @@ export interface LibraryStats {
   recent: { type: 'movie' | 'series'; title: string; year: string | null; poster: string | null }[];
 }
 
-async function stats(scopeId: string): Promise<LibraryStats> {
+async function stats(scopeId: string, { excludeProviders = [] as string[] }: { excludeProviders?: string[] } = {}): Promise<LibraryStats> {
   const cache = require('../runtime/cache.ts');
-  const key = cache.makeKey('libstats:v1', scopeId);
+  const excluded = cleanExcludedProviders(excludeProviders).sort();
+  const key = cache.makeKey('libstats:v1', scopeId, excluded.join(',') || 'all');
   const hit = await cache.get(key).catch(() => null);
   if (hit && typeof hit === 'object' && typeof (hit as LibraryStats).titles === 'number') return hit as LibraryStats;
   const pool = await store.ensure();
+  const titlesParams: unknown[] = [scopeId, UHD_RE, HDR_RE];
+  const sizesParams: unknown[] = [scopeId];
+  const recentParams: unknown[] = [scopeId];
+  const titlesWhere = `scope_id = $1 AND removed_at IS NULL AND match_status = 'matched' AND tmdb_id IS NOT NULL${exclusionClause(excluded, titlesParams, 'provider')}`;
+  const sizesWhere = `scope_id = $1 AND removed_at IS NULL AND source_id NOT LIKE '%#film:%'${exclusionClause(excluded, sizesParams, 'provider')}`;
+  const recentWhere = `scope_id = $1 AND removed_at IS NULL AND match_status = 'matched' AND tmdb_id IS NOT NULL${exclusionClause(excluded, recentParams, 'provider')}`;
   const [{ rows: counts }, { rows: sizes }, { rows: recent }] = await Promise.all([
     pool.query(
       `WITH titles AS (
@@ -278,7 +305,7 @@ async function stats(scopeId: string): Promise<LibraryStats> {
                 bool_or(upper(name || ' ' || ${FILE_NAMES}) ~ $3) AS hdr,
                 min(coalesce(source_created_at, first_seen_at)) AS added
            FROM lib_items
-          WHERE scope_id = $1 AND removed_at IS NULL AND match_status = 'matched' AND tmdb_id IS NOT NULL
+          WHERE ${titlesWhere}
           GROUP BY media_type, tmdb_id)
        SELECT count(*)::int AS titles,
               count(*) FILTER (WHERE media_type = 'movie')::int AS films,
@@ -287,13 +314,13 @@ async function stats(scopeId: string): Promise<LibraryStats> {
               count(*) FILTER (WHERE hdr)::int AS hdr,
               count(*) FILTER (WHERE added > now() - interval '7 days')::int AS week
          FROM titles`,
-      [scopeId, UHD_RE, HDR_RE]
+      titlesParams
     ),
     // Box-set film rows (#film:) point into a file already counted.
     pool.query(
       `SELECT coalesce(sum(size), 0)::text AS bytes FROM lib_items
-        WHERE scope_id = $1 AND removed_at IS NULL AND source_id NOT LIKE '%#film:%'`,
-      [scopeId]
+        WHERE ${sizesWhere}`,
+      sizesParams
     ),
     pool.query(
       `SELECT media_type, title, year, poster FROM (
@@ -301,11 +328,11 @@ async function stats(scopeId: string): Promise<LibraryStats> {
                 match_meta->>'name' AS title, match_meta->>'releaseInfo' AS year, match_meta->>'poster' AS poster,
                 coalesce(source_created_at, first_seen_at) AS added
            FROM lib_items
-          WHERE scope_id = $1 AND removed_at IS NULL AND match_status = 'matched' AND tmdb_id IS NOT NULL
+          WHERE ${recentWhere}
             AND coalesce(source_created_at, first_seen_at) > now() - interval '7 days'
           ORDER BY media_type, tmdb_id, coalesce(source_created_at, first_seen_at) DESC) t
         ORDER BY added DESC LIMIT 12`,
-      [scopeId]
+      recentParams
     ),
   ]);
   const row = counts[0] || {};
@@ -469,6 +496,7 @@ export interface ReviewApi {
   summary: typeof summary;
   stats: typeof stats;
   items: typeof items;
+  cleanExcludedProviders: typeof cleanExcludedProviders;
   labels: typeof labels;
   ownedState: typeof ownedState;
   heldSeasonsFromRows: typeof heldSeasonsFromRows;
@@ -478,4 +506,4 @@ export interface ReviewApi {
   reasonCode: typeof reasonCode;
 }
 
-module.exports = { summary, stats, items, labels, ownedState, heldSeasonsFromRows, seasonTotal, itemForFix, requeue, reasonCode } satisfies ReviewApi;
+module.exports = { summary, stats, items, cleanExcludedProviders, labels, ownedState, heldSeasonsFromRows, seasonTotal, itemForFix, requeue, reasonCode } satisfies ReviewApi;

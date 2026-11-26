@@ -350,20 +350,37 @@ export function LibraryPanel({ uuid, editToken }: { uuid: string; editToken: str
     }
   }, [uuid, editToken]);
 
+  // Providers whose key is currently parked after repeated auth failures.
+  // Their indexed rows are stale: hidden everywhere below, never shown live.
+  const deadProviders = summary?.unreachableProviders ?? [];
+  const deadKey = [...deadProviders].sort().join(',');
+  const deadSet = new Set(deadProviders);
+  const indexedProviders = summary?.providers.map((p) => p.provider) ?? [];
+  // Nothing visible left (or nothing indexed at all): the list, toolbar and
+  // stats strip give way to the cannot-show notice.
+  const fullyHidden = deadProviders.length > 0 && indexedProviders.every((p) => deadSet.has(p));
+  // Tab and strip counts minus the hidden rows (the breakdown the summary
+  // already carries; films/shows/ignored stay aggregate).
+  const hiddenFiles = (summary?.providers ?? []).filter((p) => deadSet.has(p.provider)).reduce((n, p) => n + p.files, 0);
+  const hiddenMatched = (summary?.providers ?? []).filter((p) => deadSet.has(p.provider)).reduce((n, p) => n + p.matched, 0);
+  const hiddenAttention = (summary?.providers ?? []).filter((p) => deadSet.has(p.provider)).reduce((n, p) => n + p.attention, 0);
+
   // At-a-glance numbers: their own request, so the page never waits on them.
   useEffect(() => {
-    if (!editToken) return;
+    if (!editToken || fullyHidden) return;
     let cancelled = false;
-    fetchLibraryStats(uuid, editToken).then((next) => { if (!cancelled) setStats(next); }).catch(() => { /* the strip just stays hidden */ });
+    const params = deadProviders.length ? { exclude: deadProviders } : undefined;
+    fetchLibraryStats(uuid, editToken, params).then((next) => { if (!cancelled) setStats(next); }).catch(() => { /* the strip just stays hidden */ });
     return () => { cancelled = true; };
-  }, [uuid, editToken]);
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [uuid, editToken, deadKey, fullyHidden]);
 
   const loadItems = useCallback(async (append = false) => {
-    if (!editToken) return;
+    if (!editToken || fullyHidden) return;
     const ticket = ++request.current;
     setLoading(true);
     try {
-      const out = await fetchLibraryItems(uuid, editToken, { view, q: query.trim(), offset: append ? items.length : 0 });
+      const out = await fetchLibraryItems(uuid, editToken, { view, q: query.trim(), offset: append ? items.length : 0, ...(deadProviders.length ? { exclude: deadProviders } : {}) });
       if (ticket !== request.current) return;
       setTotal(out.total);
       setItems((prev) => (append ? [...prev, ...out.items] : out.items));
@@ -372,7 +389,7 @@ export function LibraryPanel({ uuid, editToken }: { uuid: string; editToken: str
     } finally {
       if (ticket === request.current) setLoading(false);
     }
-  }, [uuid, editToken, view, query, items.length]);
+  }, [uuid, editToken, view, query, items.length, deadKey, fullyHidden]);
 
   useEffect(() => {
     void loadSummary().then((next) => {
@@ -387,7 +404,7 @@ export function LibraryPanel({ uuid, editToken }: { uuid: string; editToken: str
     // loadItems changes with items.length too; keying on it would reload the
     // first page after every "load more". uuid is fixed for the panel's life.
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [view, query, editToken]);
+  }, [view, query, editToken, deadKey, fullyHidden]);
 
   async function refreshAll() {
     await Promise.all([loadSummary(), loadItems(false)]);
@@ -403,6 +420,11 @@ export function LibraryPanel({ uuid, editToken }: { uuid: string; editToken: str
       toast(apiErrorCopy(err, setupCopy('That did not work. Try again.', 'That did not work. Try again.')), 'error');
     }
   }
+
+  // A newly parked key must never leave previously loaded rows on screen.
+  useEffect(() => {
+    if (fullyHidden) { setItems([]); setTotal(0); setStats(null); }
+  }, [fullyHidden]);
 
   async function retry() {
     if (!editToken || retrying) return;
@@ -433,11 +455,20 @@ export function LibraryPanel({ uuid, editToken }: { uuid: string; editToken: str
   const synced = relativeTime(summary?.lastSyncAt ?? null);
   const scan = scanNotice(summary);
   const lastSuccess = relativeTime(summary?.lastSuccessAt ?? null);
+  // Tab and strip counts minus the hidden rows, so the numbers match the
+  // list below. Films/shows/ignored stay aggregate (no per-provider split).
+  const visibleFiles = (summary?.files ?? 0) - hiddenFiles;
+  const visibleMatched = (summary?.matched ?? 0) - hiddenMatched;
+  const visibleAttention = (summary?.attention ?? 0) - hiddenAttention;
   const tabs: { id: LibraryView; label: string; count: number | undefined }[] = [
-    { id: 'attention', label: 'Needs attention', count: summary?.attention },
-    { id: 'matched', label: 'Matched', count: summary?.matched },
+    { id: 'attention', label: 'Needs attention', count: summary ? visibleAttention : undefined },
+    { id: 'matched', label: 'Matched', count: summary ? visibleMatched : undefined },
     { id: 'ignored', label: 'Ignored', count: summary?.ignored },
   ];
+  const deadNames = deadProviders.map((p) => PROVIDER_NAMES[p] ?? p).join(' + ');
+  // The scan's rejected banner says the same thing as the cannot-show
+  // notice; show only the notice when the whole list is hidden.
+  const showScan = scan && !(scan.kind === 'rejected' && fullyHidden) ? scan : null;
 
   return (
     <section className="lib-page" aria-label="Your library">
@@ -451,19 +482,19 @@ export function LibraryPanel({ uuid, editToken }: { uuid: string; editToken: str
         <p className="lib-note">Anyone with this setup's install link can open this page. Set a password in the setup settings to keep your file names private.</p>
       )}
 
-      {summary ? (
+      {summary && !fullyHidden ? (
         <div className="lib-stats">
-          <Stat value={summary.files} label="Files" />
+          <Stat value={visibleFiles} label="Files" />
           <Stat value={summary.films} label="Films" />
           <Stat value={summary.shows} label="Shows" />
-          <Stat value={summary.attention} label="Need attention" tone={summary.attention ? 'warn' : undefined} />
+          <Stat value={visibleAttention} label="Need attention" tone={visibleAttention ? 'warn' : undefined} />
           {summary.ignored > 0 && <Stat value={summary.ignored} label="Ignored" tone="muted" />}
         </div>
-      ) : (
+      ) : !summary ? (
         <div className="lib-stats is-loading" aria-hidden="true">{[0, 1, 2, 3].map((n) => <div key={n} className="lib-stat" />)}</div>
-      )}
+      ) : null}
 
-      {summary && summary.matched > 0 && <LibraryGlance stats={stats} language={language()} />}
+      {summary && !fullyHidden && visibleMatched > 0 && <LibraryGlance stats={stats} language={language()} />}
 
       {summary && (
         <div className="lib-sync">
@@ -478,20 +509,31 @@ export function LibraryPanel({ uuid, editToken }: { uuid: string; editToken: str
         </div>
       )}
 
-      {scan && (
-        <div className={`lib-scan is-${scan.tone}`} role="alert">
+      {deadProviders.length > 0 && (
+        <div className="lib-scan is-error" role="alert">
+          <strong>{setupCopy("Cannot show what's in the library", 'No se puede mostrar el contenido de la biblioteca')}</strong>
+          <span>
+            {setupCopy('Unable to reach {{provider}}', 'No se puede contactar con {{provider}}', { provider: deadNames })}
+            {' '}
+            {setupCopy('Please sign back in or remove the key.', 'Vuelve a iniciar sesión o quita la clave.')}
+          </span>
+        </div>
+      )}
+
+      {showScan && (
+        <div className={`lib-scan is-${showScan.tone}`} role="alert">
           <strong>
-            {scan.kind === 'rejected'
-              ? scan.provider
-                ? setupCopy('Unable to reach {{provider}}', 'No se puede contactar con {{provider}}', { provider: scan.provider })
+            {showScan.kind === 'rejected'
+              ? showScan.provider
+                ? setupCopy('Unable to reach {{provider}}', 'No se puede contactar con {{provider}}', { provider: showScan.provider })
                 : setupCopy('A debrid key was rejected', 'Se rechazó una clave de debrid')
               : setupCopy('The last library scan failed', 'La última búsqueda en la biblioteca falló')}
           </strong>
           <span>
-            {scan.kind === 'rejected'
+            {showScan.kind === 'rejected'
               ? setupCopy('Please sign back in or remove the key. Scans are paused until the provider accepts it.', 'Vuelve a iniciar sesión o quita la clave. Las búsquedas quedan en pausa hasta que el proveedor la acepte.')
-              : scan.error
-                ? setupCopy('Last error: {{error}}. It will try again shortly.', 'Último error: {{error}}. Se volverá a intentar en breve.', { error: scan.error })
+              : showScan.error
+                ? setupCopy('Last error: {{error}}. It will try again shortly.', 'Último error: {{error}}. Se volverá a intentar en breve.', { error: showScan.error })
                 : setupCopy('The debrid provider did not answer. It will try again shortly.', 'El proveedor de debrid no respondió. Se volverá a intentar en breve.')}
           </span>
           {lastSuccess ? <span>{setupCopy('Last successful scan: {{when}}.', 'Última búsqueda correcta: {{when}}.', { when: lastSuccess })}</span> : null}
@@ -506,6 +548,7 @@ export function LibraryPanel({ uuid, editToken }: { uuid: string; editToken: str
         <p className="lib-note">Add a TMDB key to this setup to fix matches.</p>
       )}
 
+      {!fullyHidden && (
       <div className="lib-toolbar">
         <div className="lib-tabs" role="tablist" aria-label="Library view">
           {tabs.map((tab) => (
@@ -522,7 +565,9 @@ export function LibraryPanel({ uuid, editToken }: { uuid: string; editToken: str
           placeholder="Search by file or title" aria-label="Search by file or title"
         />
       </div>
+      )}
 
+      {!fullyHidden && (
       <div className="lib-list" aria-busy={loading}>
         {!loading && items.length === 0 && (
           <p className="lib-empty">
@@ -565,6 +610,7 @@ export function LibraryPanel({ uuid, editToken }: { uuid: string; editToken: str
           </button>
         )}
       </div>
+      )}
 
       {fixing && (
         <FixDialog

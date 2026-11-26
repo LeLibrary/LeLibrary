@@ -21,6 +21,9 @@ export interface LibrarySummary {
   lastError?: string | null;
   lastSuccessAt?: string | null;
   consecutiveErrors?: number;
+  // Providers whose key is currently parked after repeated auth failures.
+  // Their rows are stale and hidden, never shown as a live library.
+  unreachableProviders?: string[];
   hasPassword: boolean;
   canFix: boolean;
   tmdbKeyProblem?: 'missing' | 'rejected' | null;
@@ -85,14 +88,18 @@ export interface LibraryStats {
   recent: { type: 'movie' | 'series'; title: string; year: string | null; poster: string | null }[];
 }
 
-export function fetchLibraryStats(uuid: string, editToken: string): Promise<LibraryStats> {
-  return apiClient.get<LibraryStats>(`${base(uuid)}/stats`, auth(editToken));
+export function fetchLibraryStats(uuid: string, editToken: string, params?: { exclude?: string[] }): Promise<LibraryStats> {
+  const query = new URLSearchParams();
+  if (params?.exclude?.length) query.set('exclude', params.exclude.join(','));
+  const suffix = query.toString();
+  return apiClient.get<LibraryStats>(`${base(uuid)}/stats${suffix ? `?${suffix}` : ''}`, auth(editToken));
 }
 
-export function fetchLibraryItems(uuid: string, editToken: string, params: { view: LibraryView; q?: string; offset?: number }): Promise<{ total: number; items: LibraryItem[] }> {
+export function fetchLibraryItems(uuid: string, editToken: string, params: { view: LibraryView; q?: string; offset?: number; exclude?: string[] }): Promise<{ total: number; items: LibraryItem[] }> {
   const query = new URLSearchParams({ view: params.view });
   if (params.q) query.set('q', params.q);
   if (params.offset) query.set('offset', String(params.offset));
+  if (params.exclude?.length) query.set('exclude', params.exclude.join(','));
   return apiClient.get<{ total: number; items: LibraryItem[] }>(`${base(uuid)}/items?${query}`, auth(editToken));
 }
 

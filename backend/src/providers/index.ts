@@ -214,6 +214,16 @@ function debridKey(config: any, id: string): string {
   return String((config && config[PROVIDER_META[id].key]) || '');
 }
 
+// Provider ids whose key is currently parked: reading the library through
+// them would only repeat a known rejection, so the setup hides their rows.
+const REJECTABLE_IDS = ['torbox', 'realdebrid', 'alldebrid', 'premiumize'];
+function rejectedProviders(config: any = {}): string[] {
+  return REJECTABLE_IDS.filter((id) => {
+    const key = debridKey(config, id);
+    return Boolean(key) && keyRejection.isRejected(id, key);
+  });
+}
+
 // Fetch downloads for a provider id (array of items with `.source` set).
 async function downloadsForProvider(config: any, id: any, options: any = {}) {
   switch (id) {
@@ -382,6 +392,7 @@ export interface IndexApi {
   downloadsFor: any;
   getFiles: any;
   getStreamLink: any;
+  rejectedProviders: any;
   getPlaybackRateLimits: any;
 }
 
@@ -402,6 +413,7 @@ const providersApi = {
   getFiles,
   getStreamLink,
   getPlaybackRateLimits,
+  rejectedProviders,
 };
 
 module.exports = providersApi satisfies IndexApi;
