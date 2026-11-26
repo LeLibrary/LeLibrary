@@ -1,10 +1,17 @@
 'use strict';
-// Fail-fast for dead provider keys. A 401/403 means the key is wrong, banned
-// or revoked: asking the provider again cannot fix it, so every repeated call
-// is pure hammering. Once a key is rejected, all dispatch paths (downloads,
-// files, stream links, playback status) throw a local, classifiable error
-// without touching the network, until the cooldown passes or a call succeeds.
-// A changed key is a different fingerprint, so fixing the key resumes at once.
+// Fail-fast for dead provider keys. A rejected key cannot be fixed by asking
+// again, so every repeated call is pure hammering. Once a key is confirmed
+// dead, all dispatch paths (downloads, files, stream links, playback status)
+// throw a local, classifiable error without touching the network, until the
+// cooldown passes or a call succeeds. A changed key is a different
+// fingerprint, so fixing the key resumes at once.
+//
+// A single bare 403 never parks on its own: providers also 403 during their
+// own outages (Cloudflare, gateway), which looks identical to a banned key
+// once the adapter has discarded the response body. Parking needs either a
+// definitive signal (401, or body text naming the key as invalid) or two
+// strikes inside the window. A lone transient 403 therefore costs exactly one
+// failed request, never a day-long pause.
 //
 // Only fingerprints (SHA-256 of provider + key) are stored: the raw key never
 // appears here and must never be logged by callers either. The library engine
@@ -21,6 +28,9 @@ interface RejectionEntry {
   firstAt: number;
   lastAt: number;
   strikes: number;
+  // Set by a definitive signal (401, explicit invalid-key body). A confirmed
+  // entry parks immediately; otherwise two strikes are required.
+  confirmed: boolean;
 }
 
 const seen = new Map<string, RejectionEntry>();
@@ -42,9 +52,11 @@ function fresh(entry: RejectionEntry | null, now: number): entry is RejectionEnt
   return Boolean(entry) && now - (entry as RejectionEntry).lastAt < REJECT_TTL_MS;
 }
 
-// True when this exact key was recently rejected: callers must fail fast.
+// True when this exact key is confirmed dead: callers must fail fast.
 function isRejected(provider: unknown, key: unknown, now: number = Date.now()): boolean {
-  return fresh(entryFor(provider, key), now);
+  const entry = entryFor(provider, key);
+  if (!fresh(entry, now) || !entry) return false;
+  return entry.confirmed || entry.strikes >= 2;
 }
 
 // How many times this key has been rejected inside the window (0 = never).
@@ -56,17 +68,23 @@ function strikes(provider: unknown, key: unknown, now: number = Date.now()): num
   return entry && fresh(entry, now) ? entry.strikes : 0;
 }
 
-function noteRejection(provider: unknown, key: unknown, now: number = Date.now()): { strikes: number } | null {
+// definitive = true parks immediately (401, or a body naming the key as
+// invalid). Otherwise the strike only counts: a second strike inside the
+// window parks. Returns whether the key is now parked.
+function noteRejection(provider: unknown, key: unknown, definitive: boolean = false, now: number = Date.now()): { strikes: number; parked: boolean } | null {
   const fp = fingerprint(provider, key);
   if (!fp) return null;
   const previous = seen.get(fp);
+  const live = previous && fresh(previous, now) ? previous : null;
   const entry: RejectionEntry = {
-    firstAt: previous && fresh(previous, now) ? previous.firstAt : now,
+    firstAt: live ? live.firstAt : now,
     lastAt: now,
-    strikes: previous && fresh(previous, now) ? previous.strikes + 1 : 1,
+    strikes: live ? live.strikes + 1 : 1,
+    confirmed: Boolean(live && live.confirmed) || definitive,
   };
   boundedSet(seen, fp, entry, MAX_ENTRIES, (value: RejectionEntry) => now - value.lastAt >= REJECT_TTL_MS);
-  return { strikes: entry.strikes };
+  const parked = entry.confirmed || entry.strikes >= 2;
+  return { strikes: entry.strikes, parked };
 }
 
 function noteSuccess(provider: unknown, key: unknown): void {

@@ -157,10 +157,25 @@ function rejectionError(id: string): Error {
   return new Error(`${PROVIDER_META[id].label} authentication failed (rejected)`);
 }
 
-function isAuthFailure(err: any): boolean {
-  const status = Number(err?.response?.status ?? err?.status) || 0;
-  if (status === 401 || status === 403) return true;
-  return isKeyRejection(err?.message);
+// What an error says about the key: 'definitive' parks immediately (a 401,
+// or a body naming the key as invalid), 'counted' records a strike that only
+// parks on repetition (a bare 403 also happens during provider outages, and
+// adapters discard the body that would tell them apart). Anything else is a
+// plain failure: rethrown untouched, no strike.
+function authSignal(err: any): 'definitive' | 'counted' | null {
+  const message = String(err?.message || '');
+  const status = Number(err?.response?.status ?? err?.status) || parseStatusFromMessage(message);
+  if (status === 401) return 'definitive';
+  if (/bad_token|apikey is invalid|invalid [^.]*key|API key invalid/i.test(message)) return 'definitive';
+  if (status === 403 || isKeyRejection(message)) return 'counted';
+  return null;
+}
+
+// TorBox folds the HTTP status into its message ("... failed (403)"); the
+// adapters do not attach it. Recover it so a 401 still parks at once.
+function parseStatusFromMessage(message: string): number {
+  const match = /\((401|403)\)\s*$/.exec(message);
+  return match ? Number(match[1]) : 0;
 }
 
 // Normalize an auth failure so the engine pause and the setup banner trigger
@@ -172,6 +187,15 @@ function normalizeAuthError(id: string, err: any): Error {
   return wrapped;
 }
 
+// A counted-but-unparked strike must not look like a rejection: the message
+// stays free of auth wording so the engine does not pause the scope and the
+// setup does not alarm on what may be a provider blip.
+function desensitizeError(id: string, err: any): Error {
+  const wrapped = new Error(`${PROVIDER_META[id].label} request failed`);
+  (wrapped as any).cause = err;
+  return wrapped;
+}
+
 async function guardedProviderCall(id: string, key: unknown, fn: () => Promise<any>): Promise<any> {
   if (key && keyRejection.isRejected(id, key)) throw rejectionError(id);
   try {
@@ -179,11 +203,10 @@ async function guardedProviderCall(id: string, key: unknown, fn: () => Promise<a
     if (key) keyRejection.noteSuccess(id, key);
     return out;
   } catch (err: any) {
-    if (key && isAuthFailure(err)) {
-      keyRejection.noteRejection(id, key);
-      throw normalizeAuthError(id, err);
-    }
-    throw err;
+    const signal = key ? authSignal(err) : null;
+    if (!signal) throw err;
+    const { parked } = keyRejection.noteRejection(id, key, signal === 'definitive') || { parked: false };
+    throw parked ? normalizeAuthError(id, err) : desensitizeError(id, err);
   }
 }
 
