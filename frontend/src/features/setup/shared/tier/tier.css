@@ -759,6 +759,11 @@
 .custom-addon-row { display: flex; gap: 8px; }
 .custom-addon-row input { box-sizing: border-box; flex: 1; min-width: 0; padding: 10px 12px; border: 1px solid rgba(255, 255, 255, 0.14); border-radius: 10px; background: #09090b; color: var(--text); font: 0.82rem var(--mono, monospace); }
 .custom-addon-row input:focus { outline: none; border-color: rgba(245, 158, 11, 0.55); }
+/* Indexer box form: type picker and key field keep fixed widths so the
+   address field (flex: 1) keeps the room on a 390px phone. */
+.custom-addon-row select { box-sizing: border-box; flex: 0 0 auto; max-width: 9.5rem; padding: 10px 8px; border: 1px solid rgba(255, 255, 255, 0.14); border-radius: 10px; background: #09090b; color: var(--text); font: 0.82rem var(--sans, inherit); }
+.custom-addon-row select:focus { outline: none; border-color: rgba(245, 158, 11, 0.55); }
+.custom-addon-row input[type="password"] { flex: 0 1 11rem; }
 
 /* ── Edit page: side rail (Edit / Library / Settings) and view fades ── */
 .edit-rail {

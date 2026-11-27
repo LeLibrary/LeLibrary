@@ -6,6 +6,12 @@ Notes for the current version. Every earlier version is on [GitHub Releases](htt
 
 ### New
 
+- **More stream sources, built in.** The setup page now has a stream marketplace that runs inside LeLibrary, so there is nothing to build in AIOStreams first: The Pirate Bay, YTS and Nyaa search alongside KNABEN, and every result still resolves through your own debrid account after you pick it. Playback stays a direct redirect to your provider, and nothing streams through LeLibrary.
+- **Your own indexer boxes.** If you run Jackett, Prowlarr or any Torznab or Newznab endpoint, paste its address and API key under Streams and it joins the same source list in your order. Both stay sealed and are never shown again. Boxes on your home network work when you self-host with `CUSTOM_ADDONS_ALLOW_PRIVATE=on`.
+- Streams and Formatting are now separate jobs: Streams holds the sources and your custom links, while the library playback filters (resolutions, qualities, files) live under Formatting with the badge packs and display style.
+- **Search time limit.** The Streams box now offers Fast 3s, Balanced and Thorough 10s. Your owned copy always shows first; extra sources get the chosen time to answer before the list shows what arrived. Balanced is the current behaviour. Nothing streams through LeLibrary either way: playback stays a direct redirect to your provider.
+- **Preferred groups and per-resolution caps.** List the release groups you trust most (for example FLUX, ETHEL, Kitsune) and their results lead each source list, with your owned copy still first overall. Optionally cap how many external results to keep per quality (for example 2 in 4K and 4 in 1080p); empty means unlimited, and owned copies are never capped.
+
 - **Debrid-Link** is a new provider. Paste its private API key from debrid-link.com/webapp/apikey and every finished torrent in its seedbox becomes My Movies or My Series, with the same matching, fixes, collections and Home rows as the other providers. Playback uses Debrid-Link's own CDN link, and its provider badge and catalogue prefix (`dl-`) follow the rest of the setup. Torrentio and Comet receive the key for Trending and Popular streams, and a Knaben result can be resolved through Debrid-Link's seedbox after you pick it.
 - **Offcloud** is a new provider. Paste the API key from your Offcloud account and its cloud history becomes My Movies or My Series: finished torrents, magnets, Usenet downloads and hoster links, with playback through Offcloud's own delivery links. Torrentio and Comet receive the key for Trending and Popular streams, and a picked Knaben result resolves through Offcloud's instant cache or the account cloud. Offcloud has no public status page, so the status page checks its API instead.
 - **AltMount, NZBDav and StremThru Newz** are new Usenet streaming services, each with its own tile under Services. LeLibrary reads their WebDAV library and streams playback through itself, so the server stays private. The WebDAV share login is enough; the service's own SABnzbd API key is optional and only used for its stream search.
@@ -17,6 +23,8 @@ Notes for the current version. Every earlier version is on [GitHub Releases](htt
 - Hubs saved before it was added get the new folder on their next push, placed after Shows. Turn Hide anime on and the folder is left out with the rest of your anime.
 
 ### Fixes
+
+- The KNABEN tile no longer renders as a blank white square in the setup streams list.
 
 - Titles behind a release tag and an emoji prefix no longer keep the emoji (`[COMET] ... Undertone...` now searches `Undertone`), `S01.E02` episode markers are read as season 1 episode 2, and a trailing `Season 01` label is dropped from a series title. Failed rows are re-checked automatically after this parser change.
 - A low-vote same-year namesake (often a festival short) no longer wins over the feature with ten times the votes a year later. Existing matched libraries are re-checked once against the new rule.

@@ -248,6 +248,67 @@ function applyStreamFilters(streams, filters = {}) {
   });
 }
 
+// Release group of a stream for preferred-group ranking (issue #26).
+// Scene `-GROUP` suffixes and bracketed/parenthesised anime prefixes,
+// normalised to uppercase. Pure.
+function parseStreamGroup(stream) {
+  const base = String(streamFilename(stream) || '').replace(/\.(mkv|mp4|avi|mov|ts|wmv|m4v|webm)$/i, '');
+  const suffix = base.match(/-([A-Za-z0-9]{2,12})$/);
+  if (suffix) return suffix[1].toUpperCase();
+  const prefix = base.match(/^\[([A-Za-z0-9][A-Za-z0-9 ._-]{1,23})\]/) || base.match(/^\(([A-Za-z0-9][A-Za-z0-9 ._-]{1,23})\)/);
+  if (prefix) return prefix[1].toUpperCase();
+  return '';
+}
+
+// User's ordered group list, cleaned. Pure.
+function cleanPreferredGroups(value) {
+  if (!Array.isArray(value)) return [];
+  const out = [];
+  for (const entry of value) {
+    const g = String(entry || '').trim().toUpperCase();
+    if (g && g.length <= 24 && !out.includes(g)) out.push(g);
+    if (out.length >= 20) break;
+  }
+  return out;
+}
+
+// Per-resolution result caps (issue #25 follow-up): keep the first N externals
+// per bucket in the already-sorted order, so preferred groups fill their
+// buckets first. Owned copies and the user's own custom links are never
+// capped. Absent/empty = unlimited (today's behaviour). Pure.
+function normalizeResCaps(value) {
+  if (!value || typeof value !== 'object' || Array.isArray(value)) return null;
+  const out = {};
+  for (const [rawKey, rawVal] of Object.entries(value)) {
+    const key = String(rawKey || '').toLowerCase();
+    if (!['4k', '1080p', '720p', 'other'].includes(key)) continue;
+    const n = Math.floor(Number(rawVal));
+    if (Number.isFinite(n) && n > 0) out[key] = n;
+  }
+  return Object.keys(out).length ? out : null;
+}
+
+function resolutionBucket(stream) {
+  const q = streamQuality(streamFilename(stream));
+  if (q === '4K') return '4k';
+  if (q === '1080p' || q === '720p') return q;
+  return 'other';
+}
+
+function applyResolutionCaps(streams, caps) {
+  const norm = normalizeResCaps(caps);
+  if (!norm) return streams;
+  const counts = {};
+  return streams.filter(s => {
+    if (s && s._owned) return true;
+    const b = resolutionBucket(s);
+    const cap = norm[b];
+    if (cap == null) return true;
+    counts[b] = (counts[b] || 0) + 1;
+    return counts[b] <= cap;
+  });
+}
+
 // Dedup by url / infohash / name, plus same-size (identical file from another
 // addon): preferring the earlier stream, so the owned copy wins.
 function dedupeStreamsV2(streams) {
@@ -269,11 +330,18 @@ function dedupeStreamsV2(streams) {
   return out;
 }
 
-function applyStreamSort(streams, sort = 'cached-quality') {
+function applyStreamSort(streams, sort = 'cached-quality', groups) {
   const key = sort || 'cached-quality';
   const q = s => QUALITY_ORDER[streamQuality(streamFilename(s)).toLowerCase()] || 0;
   const sz = s => streamSize(s);
   const cached = s => (streamIsCached(s) === true ? 1 : 0);
+  const ranked = Array.isArray(groups) && groups.length > 0;
+  const gr = s => {
+    if (!ranked) return 0;
+    const g = parseStreamGroup(s);
+    const i = groups.indexOf(g);
+    return i === -1 ? groups.length : i;
+  };
   return streams.slice().sort((a, b) => {
     // Provider priority is a grouping rule, not a race between upstream
     // response times or file sizes. Keep the selected providers together in
@@ -281,6 +349,15 @@ function applyStreamSort(streams, sort = 'cached-quality') {
     const providerDiff = compareExternalProviderPriority(a, b);
     const bothExternal = !a._owned && !b._owned && providerDiff !== 0;
     if (bothExternal) return providerDiff;
+    if (ranked) {
+      // Preferred release groups (issue #26): owned copies stay ahead of
+      // everything (the Library-first invariant), then listed groups in the
+      // user's order, then everything else under the current sort.
+      const od = (b._owned ? 1 : 0) - (a._owned ? 1 : 0);
+      if (od !== 0) return od;
+      const gd = gr(a) - gr(b);
+      if (gd !== 0) return gd;
+    }
     if (key === 'quality') { const d = q(b) - q(a); return d !== 0 ? d : sz(b) - sz(a); }
     if (key === 'size') return sz(b) - sz(a);
     if (key === 'cached-size') { const d = cached(b) - cached(a); return d !== 0 ? d : sz(b) - sz(a); }
@@ -304,10 +381,15 @@ function discoveryStreamKeyParts(config = {}) {
   if (config?.filterMaxSize) filters.maxSizeGB = config.filterMaxSize;
   if (config?.filterCachedOnly) filters.cachedOnly = true;
   const sortKey = (config && config.streamSort) || 'owned-size';
+  const preferredGroups = cleanPreferredGroups(config?.preferredGroups);
+  const resCaps = normalizeResCaps(config?.maxPerResolution);
+  // Sort- and cap-affecting extras join the fingerprint only when set, so
+  // default setups keep their existing cached streams (no global miss).
+  const extraFp = [preferredGroups.length ? JSON.stringify(preferredGroups) : '', resCaps ? JSON.stringify(resCaps) : ''].join('|');
   // Stream notices toggle joins the fingerprint so flipping it invalidates
   // cached streams instead of serving stale notice rows.
-  const fmtFp = ':' + hashShort(['notice-v4', 'play-v1', config.streamPreset || '', config.streamNameTemplate || '', config.streamDescTemplate || '', config.streamNotices || '', JSON.stringify(config.streamNoticeTypes || ''), JSON.stringify(filters), sortKey, String(MAX_DISCOVERY_STREAMS)].join('|'));
-  return { filters, sortKey, fmtFp };
+  const fmtFp = ':' + hashShort(['notice-v4', 'play-v1', config.streamPreset || '', config.streamNameTemplate || '', config.streamDescTemplate || '', config.streamNotices || '', JSON.stringify(config.streamNoticeTypes || ''), JSON.stringify(filters), sortKey, String(MAX_DISCOVERY_STREAMS), extraFp].join('|'));
+  return { filters, sortKey, fmtFp, preferredGroups, resCaps };
 }
 
 async function buildDiscoveryStreams({ config, tmdbApiKey, type, id, lang, customStreams, userKey, externalAddons, requestPolicy, runtime = {} }) {
@@ -338,7 +420,7 @@ async function buildDiscoveryStreams({ config, tmdbApiKey, type, id, lang, custo
     ? config
     : { ...config, streamNotices: 'off' };
 
-  const { filters, sortKey, fmtFp } = discoveryStreamKeyParts(config);
+  const { filters, sortKey, fmtFp, preferredGroups, resCaps } = discoveryStreamKeyParts(config);
 
   // Owned bridge: the user's library copy is ALWAYS listed for a tt: id, even
   // when no external stream addons are configured. (v4.6.0 accidentally gated
@@ -368,7 +450,10 @@ async function buildDiscoveryStreams({ config, tmdbApiKey, type, id, lang, custo
   // independent after IMDb→TMDB resolution, so serialising them only adds cold
   // request latency.
   let knabenMetadata: any = Promise.resolve(null);
-  if (externalAddons.includes('knaben') && tmdbId) {
+  const needsTitle = externalAddons.includes('knaben')
+    || externalAddons.some((id: any) => ['piratebay', 'yts', 'nyaa'].includes(String(id)))
+    || externalAddons.some((id: any) => /^indexer-[12]$/.test(String(id)));
+  if (needsTitle && tmdbId) {
     // Start metadata lookup in parallel with all other external addons. A
     // slow TMDB response for KNABEN must not delay Torrentio, Comet, etc.
     knabenMetadata = time('tmdb:knaben-title', () => getMetadata(tmdbApiKey, tmdbId, type === 'movie' ? 'movie' : 'tv', lang))
@@ -385,7 +470,7 @@ async function buildDiscoveryStreams({ config, tmdbApiKey, type, id, lang, custo
   // No external addons configured: owned copies stay first, followed by exact
   // personal mappings and then backward-compatible global rows.
   if (externalAddons.length === 0) {
-    const owned = sortKey ? applyStreamSort(ownedStreams, sortKey) : ownedStreams;
+    const owned = sortKey ? applyStreamSort(ownedStreams, sortKey, preferredGroups) : ownedStreams;
     const streams = [...owned, ...customMatch.exact, ...customMatch.global];
     const noticed = await addNotices(streams, { config: noticeConfig, tmdbApiKey, tmdbId, type });
     return { streams: noticed, ownedCount: owned.length, externalCount: 0, customCount: customMatch.streams.length };
@@ -407,7 +492,11 @@ async function buildDiscoveryStreams({ config, tmdbApiKey, type, id, lang, custo
   }));
 
   let streams = dedupeStreamsV2([...ownedTagged, ...externalFmt]);
-  if (sortKey) streams = applyStreamSort(streams, sortKey);
+  if (sortKey) streams = applyStreamSort(streams, sortKey, preferredGroups);
+  // Per-resolution caps (a setup choice; absent = unlimited). Owned copies
+  // and the user's own custom links are never capped; the MAX trim below
+  // keeps the same guarantee.
+  if (resCaps) streams = applyResolutionCaps(streams, resCaps);
   // Trim the external tail to keep the payload small. Owned copies survive.
   if (streams.length > MAX_DISCOVERY_STREAMS) {
     const before = streams.length;
@@ -437,6 +526,10 @@ export interface DiscoveryApi {
   buildDiscoveryStreams: any;
   discoveryStreamKeyParts: any;
   applyStreamSort: any;
+  parseStreamGroup: any;
+  cleanPreferredGroups: any;
+  normalizeResCaps: any;
+  applyResolutionCaps: any;
 }
 
-module.exports = { buildDiscoveryCatalog, buildDiscoveryMeta, buildDiscoveryStreams, discoveryStreamKeyParts, applyStreamSort } satisfies DiscoveryApi;
+module.exports = { buildDiscoveryCatalog, buildDiscoveryMeta, buildDiscoveryStreams, discoveryStreamKeyParts, applyStreamSort, parseStreamGroup, cleanPreferredGroups, normalizeResCaps, applyResolutionCaps } satisfies DiscoveryApi;

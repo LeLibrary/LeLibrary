@@ -23,7 +23,7 @@ import {
 import '@/features/setup/shared/tier/tier.css';
 import { badgeForSnapshot, snapshotToFullDraft, useEditSnapshot, type EditMode } from '@/features/setup/shared/edit-mode';
 import { EMPTY_METADATA_EXTRAS, MetadataExtras, type MetadataExtrasDraft } from '@/features/setup/full/MetadataExtras';
-import { EMPTY_FILTER_SETS, FilterSets, filterSummaryParts, type FilterSetsDraft } from '@/features/setup/full/FilterSets';
+import { EMPTY_FILTER_SETS, FilterSets, type FilterSetsDraft } from '@/features/setup/full/FilterSets';
 import { StreamAddonsSection } from '@/features/setup/full/StreamAddonsSection';
 import { CustomStreamsSection } from '@/features/setup/full/CustomStreamsSection';
 import { cleanWatchlistDraft, type WatchlistDraftMap } from '@/features/setup/resolver/api';
@@ -31,6 +31,10 @@ import { BADGE_PACKS, DEFAULT_BADGE_PACK } from '@/features/setup/shared/BadgePa
 import { toast } from '@/features/setup/shared/Toast';
 import { HomeRowsSection } from '@/features/setup/full/HomeRowsSection';
 import { useCustomAddonActions, type CustomAddonRef } from '@/features/setup/shared/custom-addons';
+import { useIndexerBoxActions, type IndexerBoxRef } from '@/features/setup/shared/indexer-boxes';
+import { IndexerBoxesSection } from '@/features/setup/full/IndexerBoxesSection';
+import { PreferredGroupsSection } from '@/features/setup/full/PreferredGroupsSection';
+import { TimeoutPresetSection } from '@/features/setup/full/TimeoutPresetSection';
 import { ContentFiltersSection } from '@/features/setup/shared/ContentFiltersSection';
 import { FavouritesSection } from '@/features/setup/shared/FavouritesSection';
 import { contentFilterSummaryParts } from '@/features/setup/shared/content-filters';
@@ -195,6 +199,14 @@ export function FullSetupPage({ edit, previewOpen }: { edit?: EditMode; previewO
     custom: customAddons, setCustom: setCustomAddons, setKeys, addons, setAddons,
     onRemoveKey: edit?.onRemoveKey,
   });
+  const [externalTimeoutMs, setExternalTimeoutMs] = useState<number | undefined>(restored?.externalTimeoutMs);
+  const [preferredGroups, setPreferredGroups] = useState<string[]>(restored?.preferredGroups ?? []);
+  const [maxPerResolution, setMaxPerResolution] = useState<Record<string, number>>(restored?.maxPerResolution ?? {});
+  const [customIndexers, setCustomIndexers] = useState<IndexerBoxRef[]>(restored?.customIndexers ?? []);
+  const indexerBoxActions = useIndexerBoxActions({
+    custom: customIndexers, setCustom: setCustomIndexers, setKeys, addons, setAddons,
+    onRemoveKey: edit?.onRemoveKey,
+  });
   const [watchlist, setWatchlist] = useState<WatchlistDraftMap>(restored?.watchlist ?? {});
   // "Your lists" (v6) for the Home rows and folder pickers: the services this
   // setup has (draft connects, typed MDBList key, saved connections) and
@@ -232,9 +244,9 @@ export function FullSetupPage({ edit, previewOpen }: { edit?: EditMode; previewO
     saveFullDraft({
       platform, rdCatalog, name, keys, formatting, posters, homeRows,
       badgePack, customBadgeUrl, collections, packs, meta, filterSets,
-      addons, customStreams, nuvioPlayback, nuvioHideUnreleased, libraryRows, customAddons, watchlist, pushConn,
+      addons, customStreams, nuvioPlayback, nuvioHideUnreleased, libraryRows, customAddons, customIndexers, externalTimeoutMs, preferredGroups, maxPerResolution, watchlist, pushConn,
     });
-  }, [edit, platform, rdCatalog, name, keys, formatting, posters, homeRows, badgePack, customBadgeUrl, collections, packs, meta, filterSets, addons, customStreams, nuvioPlayback, nuvioHideUnreleased, libraryRows, customAddons, watchlist, pushConn]);
+  }, [edit, platform, rdCatalog, name, keys, formatting, posters, homeRows, badgePack, customBadgeUrl, collections, packs, meta, filterSets, addons, customStreams, nuvioPlayback, nuvioHideUnreleased, libraryRows, customAddons, customIndexers, externalTimeoutMs, preferredGroups, maxPerResolution, watchlist, pushConn]);
 
   useRestoreToast(!edit && restored !== null && fullDraftHasContent(restored));
 
@@ -242,7 +254,7 @@ export function FullSetupPage({ edit, previewOpen }: { edit?: EditMode; previewO
   useEditSnapshot(edit, seed ? {
     ...seed, name, keys, platform, rdCatalog, connection: pushConn, posters, formatting,
     badgePack: badgeForSnapshot(seed, badgePack, customBadgeUrl, (id) => BADGE_PACKS.find((entry) => entry.id === id)?.url ?? ''),
-    meta, filterSets, homeRows, homeOrder, collections, packs, addons, customStreams, nuvioPlayback, nuvioHideUnreleased, libraryRows, customAddons,
+    meta, filterSets, homeRows, homeOrder, collections, packs, addons, customStreams, nuvioPlayback, nuvioHideUnreleased, libraryRows, customAddons, customIndexers, externalTimeoutMs, preferredGroups, maxPerResolution,
   } : (null as never));
 
   // Revealing a saved key fills this page's own field (the eye on an empty
@@ -274,6 +286,10 @@ export function FullSetupPage({ edit, previewOpen }: { edit?: EditMode; previewO
     setNuvioHideUnreleased(DEFAULT_NUVIO_HIDE_UNRELEASED);
     setLibraryRows(EMPTY_LIBRARY_ROWS);
     setCustomAddons([]);
+    setCustomIndexers([]);
+    setExternalTimeoutMs(undefined);
+    setPreferredGroups([]);
+    setMaxPerResolution({});
     setWatchlist({});
     setPushConn(null);
     setConfirmReset(false);
@@ -328,6 +344,10 @@ export function FullSetupPage({ edit, previewOpen }: { edit?: EditMode; previewO
         ...(filterSets.cachedOnly ? { filterCachedOnly: true } : {}),
         streamAddons: addons,
         customAddons,
+        customIndexers,
+        ...(externalTimeoutMs ? { externalTimeoutMs } : {}),
+        ...(preferredGroups.length > 0 ? { preferredGroups } : {}),
+        ...(Object.keys(maxPerResolution).length > 0 ? { maxPerResolution } : {}),
         customStreams,
       })),
       keys: Object.keys(watchlistKeys).length > 0
@@ -493,14 +513,17 @@ export function FullSetupPage({ edit, previewOpen }: { edit?: EditMode; previewO
               <FavouritesSection uuid={edit?.uuid ?? null} editToken={edit?.editToken ?? null} locked={edit?.locked === true} />
             </Accordion>
             <Accordion title="Streams" icon="🎚️"
-              summary={[...filterSummaryParts(filterSets).slice(0, 2), addons.length + customAddons.length > 0 ? 'Extra sources on' : 'Library only']}>
-              <h3 className="qs-sub"><strong>Library playback filters</strong><span>Resolutions, qualities and files</span></h3>
-              <FilterSets draft={filterSets} onChange={setFilterSets} />
-              <h3 className="qs-sub"><strong>Optional stream add-ons</strong><span>Sources beyond your library</span></h3>
+              summary={addons.length + customAddons.length + customIndexers.length > 0 ? ['Extra sources on'] : ['Library only']}>
+              <h3 className="qs-sub"><strong>Stream sources</strong><span>Search beyond your library</span></h3>
+              <TimeoutPresetSection value={externalTimeoutMs} onChange={setExternalTimeoutMs} />
+              <PreferredGroupsSection groups={preferredGroups} onGroups={setPreferredGroups} caps={maxPerResolution} onCaps={setMaxPerResolution} />
               <StreamAddonsSection
                 selected={addons} onChange={setAddons}
                 custom={customAddons} onAddCustom={customAddonActions.add} onRemoveCustom={customAddonActions.remove}
+                boxes={customIndexers} onRemoveBox={indexerBoxActions.remove}
               />
+              <h3 className="qs-sub"><strong>Your indexer boxes</strong><span>Jackett, Prowlarr, Torznab, Newznab</span></h3>
+              <IndexerBoxesSection count={customIndexers.length} onAdd={indexerBoxActions.add} />
               <h3 className="qs-sub"><strong>Optional custom links</strong><span>A direct link for one title</span></h3>
               <CustomStreamsSection rows={customStreams} onChange={setCustomStreams} tmdbKey={keys.tmdbApiKey ?? ''} />
             </Accordion>
@@ -515,6 +538,8 @@ export function FullSetupPage({ edit, previewOpen }: { edit?: EditMode; previewO
               <PostersSection draft={posters} keys={keys} onDraft={setPosters} onKeys={setKeys} savedServices={edit?.savedServices} />
             </Accordion>
             <Accordion title="Formatting" icon="🎨" summary={[presetLabel, BADGE_PACKS.find((entry) => entry.id === badgePack)?.name ?? badgePack]}>
+              <h3 className="qs-sub"><strong>Library playback filters</strong><span>Resolutions, qualities and files</span></h3>
+              <FilterSets draft={filterSets} onChange={setFilterSets} />
               <h3 className="qs-sub"><strong>Badge packs</strong><span>Nuvio</span></h3>
               <BadgePackStrip
                 pack={badgePack} customUrl={customBadgeUrl}

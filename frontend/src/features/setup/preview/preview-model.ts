@@ -119,6 +119,7 @@ export function previewSourceMode(input: { saved: boolean; dirty: boolean; hasDr
 const SECRET_FIELDS = new Set([
   'torboxApiKey', 'rdApiKey', 'adApiKey', 'pmApiKey', 'dlApiKey', 'ocApiKey', 'tmdbApiKey', 'tvdbApiKey', 'omdbKey', 'mdblistKey',
   'erdbToken', 'rpdbKey', 'fanartKey', 'postersPlusUrl', 'customAddon1', 'customAddon2', 'customAddon3',
+  'indexer1url', 'indexer1key', 'indexer2url', 'indexer2key',
   'webdavUrl', 'webdavUser', 'webdavPassword',
   'altmountUrl', 'altmountApiKey', 'altmountUser', 'altmountPassword',
   'nzbdavUrl', 'nzbdavApiKey', 'nzbdavUser', 'nzbdavPassword',

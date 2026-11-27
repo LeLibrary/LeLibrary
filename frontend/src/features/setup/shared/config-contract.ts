@@ -210,6 +210,14 @@ export interface SetupConfigDraft {
   filterMaxSize?: number;
   filterCachedOnly?: boolean;
   streamAddons?: string[];
+  // Per-setup external scrape timeout in ms. Absent = operator default.
+  // Only ever shortens the server budget, never exceeds it.
+  externalTimeoutMs?: number | undefined;
+  // Preferred release groups, in order (issue #26). Empty/absent = off.
+  preferredGroups?: string[] | undefined;
+  // Max external results per resolution bucket (issue #25 follow-up).
+  // Absent/empty = unlimited. Owned copies are never capped.
+  maxPerResolution?: Record<string, number> | undefined;
   customStreams?: CustomStreamRow[];
   // Settle In home model (7-step Content Builder): the library browser
   // selection plus the eight legacy toggle rows. All backend-live except
@@ -238,6 +246,9 @@ export interface SetupConfigDraft {
   customPosterTemplate?: string;
   // Display names for the user's own stream addons (links live in keys).
   customAddons?: { id: string; name: string }[];
+  // Self-host indexer boxes: display name + box type live here, the URL and
+  // API key are sealed in keys (indexer1url/key, indexer2url/key).
+  customIndexers?: { id: string; name: string; type: string }[];
 }
 
 // Key field names match the legacy token fields so the resolver can reuse
@@ -263,6 +274,11 @@ export interface SetupKeysDraft {
   customAddon1?: string;
   customAddon2?: string;
   customAddon3?: string;
+  // Self-host indexer boxes (sealed, never revealed): box address + API key.
+  indexer1url?: string;
+  indexer1key?: string;
+  indexer2url?: string;
+  indexer2key?: string;
   // Self-host only: the user's own WebDAV server (sealed, never revealed).
   webdavUrl?: string;
   webdavUser?: string;
@@ -467,6 +483,7 @@ export function pruneConfig(draft: SetupConfigDraft): Record<string, unknown> {
   }
   if (draft.homeRows && draft.homeRows.length > 0) out.homeRows = [...draft.homeRows];
   if (draft.customAddons && draft.customAddons.length > 0) out.customAddons = draft.customAddons.map((row) => ({ ...row }));
+  if (draft.customIndexers && draft.customIndexers.length > 0) out.customIndexers = draft.customIndexers.map((row) => ({ ...row }));
   if (draft.posterProvider) out.posterProvider = draft.posterProvider;
   if (draft.customPosterTemplate && draft.customPosterTemplate.trim()) {
     out.customPosterTemplate = draft.customPosterTemplate.trim();
@@ -536,6 +553,21 @@ export function pruneConfig(draft: SetupConfigDraft): Record<string, unknown> {
   }
   if (draft.filterCachedOnly === true) out.filterCachedOnly = true;
   if (draft.streamAddons && draft.streamAddons.length > 0) out.streamAddons = [...draft.streamAddons];
+  if (typeof draft.externalTimeoutMs === 'number' && Number.isFinite(draft.externalTimeoutMs) && draft.externalTimeoutMs > 0) {
+    out.externalTimeoutMs = Math.round(draft.externalTimeoutMs);
+  }
+  if (draft.preferredGroups && draft.preferredGroups.length > 0) {
+    out.preferredGroups = draft.preferredGroups.map((g) => String(g)).filter((g) => g.trim()).slice(0, 20);
+  }
+  if (draft.maxPerResolution && typeof draft.maxPerResolution === 'object') {
+    const caps: Record<string, number> = {};
+    for (const [k, v] of Object.entries(draft.maxPerResolution)) {
+      const key = String(k).toLowerCase();
+      const n = Math.floor(Number(v));
+      if (['4k', '1080p', '720p', 'other'].includes(key) && Number.isFinite(n) && n > 0) caps[key] = n;
+    }
+    if (Object.keys(caps).length > 0) out.maxPerResolution = caps;
+  }
   if (draft.customStreams && draft.customStreams.length > 0) {
     out.customStreams = draft.customStreams.map((row) => ({ ...row }));
   }

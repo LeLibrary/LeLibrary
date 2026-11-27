@@ -46,6 +46,9 @@ const SUPPORTED_SERVICES = {
   mediafusion:  ['realdebrid', 'torbox', 'alldebrid', 'premiumize'],
   jackettio:    ['realdebrid', 'torbox', 'alldebrid', 'premiumize'],
   knaben:       ['realdebrid', 'torbox', 'alldebrid', 'premiumize', 'debridlink', 'offcloud'],
+  piratebay:    ['realdebrid', 'torbox', 'alldebrid', 'premiumize', 'debridlink', 'offcloud'],
+  yts:          ['realdebrid', 'torbox', 'alldebrid', 'premiumize', 'debridlink', 'offcloud'],
+  nyaa:         ['realdebrid', 'torbox', 'alldebrid', 'premiumize', 'debridlink', 'offcloud'],
 };
 
 function activePairs(config: any, addonId: any) {
@@ -269,12 +272,15 @@ const ADDONS = {
 };
 
 const ADDON_LIST = [
-  { id: 'torrentio',    name: 'Torrentio',    logo: ADDONS.torrentio.logo,    desc: 'Torrent + debrid streams from a wide provider network.' },
-  { id: 'comet',        name: 'Comet',        logo: ADDONS.comet.logo,        desc: "Stremio's fast torrent/debrid stream addon." },
-  { id: 'meteor',       name: 'Meteor',       logo: ADDONS.meteor.logo,       desc: 'Torrent and debrid streams, plus Usenet with TorBox Pro.' },
-  { id: 'mediafusion',  name: 'MediaFusion',  logo: ADDONS.mediafusion.logo,  desc: 'Universal streams for movies, series and anime.' },
-  { id: 'jackettio',    name: 'Jackettio',    logo: ADDONS.jackettio.logo,    desc: 'Extra tracker results, configured with your existing debrid account.' },
-  { id: 'knaben',       name: 'KNABEN',       logo: '/addon-logos/knaben.png', desc: 'Public torrent index search, resolved through your debrid account.' },
+  { id: 'knaben',       name: 'KNABEN',       logo: '/addon-logos/knaben.png', desc: 'Public torrent index search, resolved through your debrid account.', kind: 'builtin' },
+  { id: 'piratebay',    name: 'The Pirate Bay', logo: '/addon-logos/tpb.svg', desc: 'Large public torrent index, resolved through your debrid account.', kind: 'native' },
+  { id: 'yts',          name: 'YTS',          logo: '/addon-logos/yts.svg', desc: 'Movie releases in many qualities, resolved through your debrid account.', kind: 'native' },
+  { id: 'nyaa',         name: 'Nyaa',         logo: '/addon-logos/nyaa.svg', desc: 'Anime-focused public index, resolved through your debrid account.', kind: 'native' },
+  { id: 'torrentio',    name: 'Torrentio',    logo: ADDONS.torrentio.logo,    desc: 'Torrent + debrid streams from a wide provider network.', kind: 'community' },
+  { id: 'comet',        name: 'Comet',        logo: ADDONS.comet.logo,        desc: "Stremio's fast torrent/debrid stream addon.", kind: 'community' },
+  { id: 'meteor',       name: 'Meteor',       logo: ADDONS.meteor.logo,       desc: 'Torrent and debrid streams, plus Usenet with TorBox Pro.', kind: 'community' },
+  { id: 'mediafusion',  name: 'MediaFusion',  logo: ADDONS.mediafusion.logo,  desc: 'Universal streams for movies, series and anime.', kind: 'community' },
+  { id: 'jackettio',    name: 'Jackettio',    logo: ADDONS.jackettio.logo,    desc: 'Extra tracker results, configured with your existing debrid account.', kind: 'community' },
 ];
 
 // No hard caps: the resolution filter and total cap in discovery.js handle
@@ -427,11 +433,42 @@ function unavailableStreamAddons(): string[] {
     .split(',').map((id) => id.trim().toLowerCase()).filter((id) => /^[a-z0-9-]{1,40}$/.test(id));
 }
 
+// Native hash-based indexers (no manifest, no account): their hits resolve
+// through the user's debrid account exactly like Knaben rows.
+const NATIVE_INDEXER_IDS = ['piratebay', 'yts', 'nyaa'];
+
+// "Your own" indexer boxes (Jackett/Prowlarr/Torznab/Newznab). The box URL
+// and API key are secrets: they live sealed as indexer1url/key + indexer2url/
+// key and only reach here through the merged config. The plain config holds
+// just { id, name, type } so a box can be ordered and labelled.
+const INDEXER_BOX_IDS = ['indexer-1', 'indexer-2'];
+const MAX_INDEXER_BOXES = INDEXER_BOX_IDS.length;
+
+function indexerBoxSlot(id: any): number | null {
+  const match = /^indexer-([12])$/.exec(String(id || ''));
+  return match ? Number(match[1]) : null;
+}
+
+function indexerBoxRef(config: any, id: any): any {
+  const list = Array.isArray(config?.customIndexers) ? config.customIndexers : [];
+  return list.find((row: any) => row && row.id === id) || null;
+}
+
+// Per-setup external timeout (the Streams box preset). A setup can only
+// shorten the operator budget, never exceed it: the value is clamped to
+// [2000, EXTERNAL_TIME_BUDGET_MS]. Anything else falls back to the caller's
+// budget (the client integration policy, else the operator default). Pure.
+function resolveExternalBudget(setupMs: any, fallbackMs: any): any {
+  const wanted = Number(setupMs);
+  if (Number.isFinite(wanted) && wanted > 0) return Math.max(2000, Math.min(EXTERNAL_TIME_BUDGET_MS, wanted));
+  return fallbackMs;
+}
+
 async function fetchExternalStreams(addonIds: any, config: any, type: any, ttId: string | undefined, timeBudgetMs = EXTERNAL_TIME_BUDGET_MS, runtime: any = {}) {
   const AIOSTREAMS_ID = 'aiostreams';
   if (!ttId) return [];
   const unavailable = new Set(unavailableStreamAddons());
-  const ids = Array.isArray(addonIds) ? addonIds.filter((id: any) => !unavailable.has(String(id)) && ((ADDONS as Record<string, any>)[id] || id === AIOSTREAMS_ID || id === 'knaben' || customAddonSlot(id) !== null)) : [];
+  const ids = Array.isArray(addonIds) ? addonIds.filter((id: any) => !unavailable.has(String(id)) && ((ADDONS as Record<string, any>)[id] || id === AIOSTREAMS_ID || id === 'knaben' || (NATIVE_INDEXER_IDS as string[]).includes(String(id)) || customAddonSlot(id) !== null || indexerBoxSlot(id) !== null)) : [];
   if (ids.length === 0) return [];
   const normType = type === 'anime' ? 'series' : type;
   const budgetMs = Number.isFinite(timeBudgetMs)
@@ -496,6 +533,25 @@ async function fetchExternalStreams(addonIds: any, config: any, type: any, ttId:
         const streams = await timed(span, () => fetchKnabenStreams(config, normType, meta?.title, meta?.year, runtime.season, runtime.episode, runtime.token, runtime.origin));
         return streams.map((stream: any) => ({ ...stream, _externalPriority: priority }));
       }
+      if ((NATIVE_INDEXER_IDS as string[]).includes(id)) {
+        const meta = await runtime.knabenMetadata;
+        if (id === 'nyaa' && (config as any)?.hideAnime) return [];
+        const providers = require('../providers/index.ts').activeProviders(config);
+        const media = { title: meta?.title, year: meta?.year, type: normType, season: runtime.season, episode: runtime.episode, imdbId: ttId };
+        const streams = await timed(span, () => require('./indexers/index.ts').fetchIndexerStreams(id, media, providers, runtime.token, runtime.origin, remaining));
+        return streams.map((stream: any) => ({ ...stream, _externalPriority: priority }));
+      }
+      const boxSlot = indexerBoxSlot(id);
+      if (boxSlot !== null) {
+        const ref = indexerBoxRef(config, id);
+        if (!ref) return [];
+        const meta = await runtime.knabenMetadata;
+        const providers = require('../providers/index.ts').activeProviders(config);
+        const media = { title: meta?.title, year: meta?.year, type: normType, season: runtime.season, episode: runtime.episode, imdbId: ttId };
+        const secrets = { url: config?.[`indexer${boxSlot}url`], apiKey: config?.[`indexer${boxSlot}key`] };
+        const streams = await timed(span, () => require('./indexers/index.ts').fetchBoxStreams(ref, secrets, media, providers, runtime.token, runtime.origin, remaining));
+        return streams.map((stream: any) => ({ ...stream, _externalPriority: priority }));
+      }
       const streams = await timed(span, () => fetchAddonStreams(id, config, normType, ttId, remaining));
       return streams.map((stream: any) => ({ ...stream, _externalPriority: priority }));
     } catch (err: any) {
@@ -508,9 +564,15 @@ async function fetchExternalStreams(addonIds: any, config: any, type: any, ttId:
 }
 
 export interface StreamAddonsApi {
+  EXTERNAL_TIME_BUDGET_MS: any;
+  resolveExternalBudget: any;
   CUSTOM_ADDON_IDS: any;
   MAX_CUSTOM_ADDONS: any;
   customAddonSlot: any;
+  INDEXER_BOX_IDS: any;
+  MAX_INDEXER_BOXES: any;
+  indexerBoxSlot: any;
+  NATIVE_INDEXER_IDS: any;
   ADDON_LIST: any;
   ADDONS: any;
   buildJackettioConfigUrls: any;
@@ -521,9 +583,15 @@ export interface StreamAddonsApi {
 }
 
 module.exports = {
+  EXTERNAL_TIME_BUDGET_MS,
+  resolveExternalBudget,
   unavailableStreamAddons,
   CUSTOM_ADDON_IDS,
   MAX_CUSTOM_ADDONS,
+  INDEXER_BOX_IDS,
+  MAX_INDEXER_BOXES,
+  indexerBoxSlot,
+  NATIVE_INDEXER_IDS,
   customAddonSlot,
   ADDON_LIST,
   ADDONS,

@@ -1,6 +1,7 @@
 import type { FormattingDraft } from '@/features/setup/shared/FormattingSection';
 import type { LibraryRowsDraft } from '@/features/setup/shared/library-rows';
 import type { CustomAddonRef } from '@/features/setup/shared/custom-addons';
+import type { IndexerBoxRef } from '@/features/setup/shared/indexer-boxes';
 import type { PostersDraft } from '@/features/setup/shared/PostersSection';
 import type { MetadataExtrasDraft } from '@/features/setup/full/MetadataExtras';
 import type { FilterSetsDraft } from '@/features/setup/full/FilterSets';
@@ -25,6 +26,7 @@ import {
   isPushConn,
   storedDraftHasSecrets,
   withoutOrphanAddons,
+  withoutOrphanIndexerBoxes,
   withoutSecrets,
 } from '@/features/setup/shared/draft-secrets';
 
@@ -65,6 +67,14 @@ export interface PartialDraft {
   libraryRows?: LibraryRowsDraft;
   // Names of the user's own stream addons (links travel with the keys).
   customAddons?: CustomAddonRef[];
+  // Self-host indexer boxes (address + key travel with the keys).
+  customIndexers?: IndexerBoxRef[];
+  // Per-setup external scrape timeout in ms (absent = operator default).
+  externalTimeoutMs?: number | undefined;
+  // Preferred release groups, in order (absent = off).
+  preferredGroups?: string[];
+  // Max external results per resolution bucket (absent = unlimited).
+  maxPerResolution?: Record<string, number>;
   // The player chosen on the publish desk, and the login that push uses.
   platform?: 'nuvio' | 'stremio';
   pushConn?: PlatformConnection | null;
@@ -126,12 +136,14 @@ export function loadPartialDraft(): PartialDraft | null {
     const secrets = heldDraftSecrets(DRAFT_KEY);
     const keys = secrets?.keys ?? {};
     const own = withoutOrphanAddons(stored.customAddons, stored.addons, keys);
+    const boxes = withoutOrphanIndexerBoxes(stored.customIndexers, own.addons, keys);
     return {
       ...stored,
       keys,
       watchlist: secrets?.watchlist ?? {},
-      addons: own.addons,
+      addons: boxes.addons,
       customAddons: own.customAddons,
+      customIndexers: boxes.customIndexers,
       customStreams: Array.isArray(stored.customStreams) ? stored.customStreams : [],
       nuvioPlayback: cleanNuvioPlayback(stored.nuvioPlayback ?? null),
       nuvioHideUnreleased: cleanNuvioHideUnreleased(stored.nuvioHideUnreleased),

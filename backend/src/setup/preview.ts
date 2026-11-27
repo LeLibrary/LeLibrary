@@ -407,6 +407,7 @@ const DRAFT_CONNECTIONS = new Set(['simkl', 'anilist']);
 // poster/badge links and custom stream links the preview has no use for.
 const SECRET_FIELDS = new Set([
   ...DRAFT_KEY_SERVICES, 'customAddon1', 'customAddon2', 'customAddon3',
+  'indexer1url', 'indexer1key', 'indexer2url', 'indexer2key',
   'webdavUrl', 'webdavUser', 'webdavPassword',
   'altmountUrl', 'altmountApiKey', 'altmountUser', 'altmountPassword',
   'nzbdavUrl', 'nzbdavApiKey', 'nzbdavUser', 'nzbdavPassword',

@@ -1036,6 +1036,45 @@ const STATUS_CHECKS = [
           : { status: 'degraded', detail: 'Unexpected search API response', latency };
       },
     },
+    {
+      id: 'piratebay',
+      name: 'The Pirate Bay',
+      url: 'https://apibay.org',
+      async check(axios: any) {
+        const t0 = Date.now();
+        const r = await axios.get('https://apibay.org/q.php', { params: { q: 'lelibrary-healthcheck', cat: '0' }, timeout: 8000 });
+        const latency = Date.now() - t0;
+        return Array.isArray(r.data)
+          ? { status: 'operational', detail: 'Search API responding', latency }
+          : { status: 'degraded', detail: 'Unexpected search API response', latency };
+      },
+    },
+    {
+      id: 'yts',
+      name: 'YTS',
+      url: 'https://yts.am',
+      async check(axios: any) {
+        const t0 = Date.now();
+        const r = await axios.get('https://yts.am/api/v2/list_movies.json', { params: { query_term: 'lelibrary-healthcheck', limit: 1 }, timeout: 8000 });
+        const latency = Date.now() - t0;
+        return r.data?.status === 'ok'
+          ? { status: 'operational', detail: 'Search API responding', latency }
+          : { status: 'degraded', detail: 'Unexpected search API response', latency };
+      },
+    },
+    {
+      id: 'nyaa',
+      name: 'Nyaa',
+      url: 'https://nyaa.si',
+      async check(axios: any) {
+        const t0 = Date.now();
+        const r = await axios.get('https://nyaa.si/', { timeout: 8000, headers: { Accept: 'text/html' } });
+        const latency = Date.now() - t0;
+        return typeof r.data === 'string' && r.data.includes('Nyaa')
+          ? { status: 'operational', detail: 'Front page responding', latency }
+          : { status: 'degraded', detail: 'Unexpected response', latency };
+      },
+    },
   ];
   // Local LeLibrary health is measured from inside the running process. These
   // checks expose only component state and timings, never user or library data.
@@ -1322,6 +1361,33 @@ const STATUS_CHECKS = [
     res.json({ valid: false, error: ERRORS[result.error] || ERRORS.unreachable });
   });
 
+  // Your own indexer box (Jackett/Prowlarr/Torznab/Newznab): confirm the
+  // endpoint answers Torznab caps with this API key. Returns only reachability;
+  // the URL and key are never echoed, logged or cached.
+  router.post('/api/verify/indexer', async (req, res) => {
+    const body = (req.body && typeof req.body === 'object' ? req.body : {}) as Record<string, unknown>;
+    const type = typeof body['type'] === 'string' ? body['type'].trim() : '';
+    const url = typeof body['url'] === 'string' ? body['url'].trim() : '';
+    const apiKey = typeof body['apiKey'] === 'string' ? body['apiKey'] : '';
+    if (!url || url.length > 2048) return res.json({ valid: false, error: 'Paste the indexer box address.' });
+    if (!apiKey) return res.json({ valid: false, error: 'Paste the indexer box API key.' });
+    try {
+      const result = await require('../streams/indexers/torznab.ts').verifyIndexer({ type, url, apiKey });
+      if (result.ok) return res.json({ valid: true, name: `${type || 'indexer'} box` });
+      const ERRORS: Record<string, string> = {
+        unknown_type: 'Pick Jackett, Prowlarr, Torznab or Newznab first.',
+        missing_key: 'Paste the indexer box API key.',
+        invalid_url: 'That is not an http(s) box address.',
+        blocked_host: 'That address is private or local, which this server cannot reach.',
+        unreachable: 'Could not reach that box. Check the address and try again.',
+        not_an_indexer: 'That address did not answer like an indexer (no Torznab caps).',
+        bad_response: 'That address answered, but not like an indexer.',
+      };
+      return res.json({ valid: false, error: ERRORS[result.error] || ERRORS.unreachable });
+    } catch {
+      return res.json({ valid: false, error: 'Could not reach that box. Check the address and try again.' });
+    }
+  });
   // Self-host only (WEBDAV_SOURCE=on): check a WebDAV server answers with
   // these login details. Returns counts and an error code only; the address,
   // user and password are never echoed, logged or cached.
@@ -1603,7 +1669,7 @@ const STATUS_CHECKS = [
     if (req.path === '/app' || req.path.startsWith('/app/')) return next();
     // The addon's base manifest (no token) is registered after this router.
     if (req.path === '/manifest.json') return next();
-    if (/^\/[^\/]+\/(?:i\/[a-z0-9-]+\/)?(preview|manifest|catalog|meta|stream|play|knaben|collections|nuvio-collections|custom-streams|erdb|library|jellyfin)\b/.test(req.path)) return next();
+    if (/^\/[^\/]+\/(?:i\/[a-z0-9-]+\/)?(preview|manifest|catalog|meta|stream|play|knaben|indexer|collections|nuvio-collections|custom-streams|erdb|library|jellyfin)\b/.test(req.path)) return next();
     serveErrorPage(res, req, 404, 'Page Not Found', ERROR_DESCRIPTIONS[404]);
   });
 

@@ -1,26 +1,38 @@
 import { useFeatures } from '@/features/site/site-hooks';
 import { useState } from 'react';
+import { setupCopy } from '@/features/setup/shared/setup-copy';
 // External stream provider priority. Owned streams always run first; enabled
 // providers follow in the saved order. The ids are stored in saved configs
 // and resolved by the backend: never rename them.
-const STREAM_ADDONS: { id: string; name: string; logo: string; desc: string }[] = [
-  { id: 'torrentio', name: 'Torrentio', logo: 'https://cdn.brandfetch.io/idmo5AU-sJ/w/204/h/185/theme/dark/logo.png?c=1dxbfHSJFAPEGdCLU4o5B', desc: 'Broad torrent and debrid coverage.' },
-  { id: 'comet', name: 'Comet', logo: '/addon-logos/comet.png', desc: 'Fast curated debrid results.' },
-  { id: 'meteor', name: 'Meteor', logo: '/addon-logos/meteor.png', desc: 'Torrent and debrid streams, plus Usenet with TorBox Pro.' },
-  { id: 'mediafusion', name: 'MediaFusion', logo: '/addon-logos/mediafusion.png', desc: 'Movies, series and anime coverage.' },
-  { id: 'jackettio', name: 'Jackettio', logo: '/addon-logos/jackettio.png', desc: 'Extra tracker results through debrid.' },
-  { id: 'knaben', name: 'KNABEN', logo: '/addon-logos/knaben.png', desc: 'Searches public torrent indexes and resolves playback through your debrid account.' },
+const STREAM_ADDONS: { id: string; name: string; logo: string; desc: string; kind: 'builtin' | 'native' | 'community' }[] = [
+  { id: 'knaben', name: 'KNABEN', logo: '/addon-logos/knaben.png', desc: 'Searches public torrent indexes and resolves playback through your debrid account.', kind: 'builtin' },
+  { id: 'piratebay', name: 'The Pirate Bay', logo: '/addon-logos/tpb.svg', desc: 'Large public torrent index, resolved through your debrid account.', kind: 'native' },
+  { id: 'yts', name: 'YTS', logo: '/addon-logos/yts.svg', desc: 'Movie releases in many qualities, resolved through your debrid account.', kind: 'native' },
+  { id: 'nyaa', name: 'Nyaa', logo: '/addon-logos/nyaa.svg', desc: 'Anime-focused public index, resolved through your debrid account.', kind: 'native' },
+  { id: 'torrentio', name: 'Torrentio', logo: 'https://cdn.brandfetch.io/idmo5AU-sJ/w/204/h/185/theme/dark/logo.png?c=1dxbfHSJFAPEGdCLU4o5B', desc: 'Broad torrent and debrid coverage.', kind: 'community' },
+  { id: 'comet', name: 'Comet', logo: '/addon-logos/comet.png', desc: 'Fast curated debrid results.', kind: 'community' },
+  { id: 'meteor', name: 'Meteor', logo: '/addon-logos/meteor.png', desc: 'Torrent and debrid streams, plus Usenet with TorBox Pro.', kind: 'community' },
+  { id: 'mediafusion', name: 'MediaFusion', logo: '/addon-logos/mediafusion.png', desc: 'Movies, series and anime coverage.', kind: 'community' },
+  { id: 'jackettio', name: 'Jackettio', logo: '/addon-logos/jackettio.png', desc: 'Extra tracker results through debrid.', kind: 'community' },
 ];
 
-type AddonRow = { id: string; name: string; logo: string; desc: string; custom?: boolean };
+type AddonRow = { id: string; name: string; logo: string; desc: string; kind?: string; custom?: boolean; box?: boolean };
 
-export function StreamAddonsSection({ selected, onChange, custom = [], onAddCustom, onRemoveCustom }: {
+function groupTitle(kind: string | undefined): string {
+  if (kind === 'community') return 'Community addons';
+  return 'Built-in search';
+}
+
+export function StreamAddonsSection({ selected, onChange, custom = [], onAddCustom, onRemoveCustom, boxes = [], onRemoveBox }: {
   selected: string[];
   onChange: (next: string[]) => void;
   // The user's own addons (Settle In / Move In). Links stay server-side.
   custom?: { id: string; name: string }[];
   onAddCustom?: (url: string) => Promise<string | null>;
   onRemoveCustom?: (id: string) => void;
+  // The user's own indexer boxes. Address + key stay server-side.
+  boxes?: { id: string; name: string; type: string }[];
+  onRemoveBox?: (id: string) => void;
 }) {
   const [customUrl, setCustomUrl] = useState('');
   const [customBusy, setCustomBusy] = useState(false);
@@ -43,6 +55,7 @@ export function StreamAddonsSection({ selected, onChange, custom = [], onAddCust
   const allAddons: AddonRow[] = [
     ...STREAM_ADDONS,
     ...custom.map((row) => ({ id: row.id, name: row.name, logo: '', desc: 'Your own addon', custom: true })),
+    ...boxes.map((row) => ({ id: row.id, name: row.name, logo: '', desc: `Your ${row.type} box`, custom: true, box: true })),
   ];
 
   function toggle(id: string) {
@@ -92,8 +105,11 @@ export function StreamAddonsSection({ selected, onChange, custom = [], onAddCust
         >
           {!on && unavailable.has(addon.id) ? 'Unavailable' : on ? 'On' : 'Off'}
         </button>
-        {addon.custom && onRemoveCustom && (
+        {addon.custom && !addon.box && onRemoveCustom && (
           <button type="button" className="eye-btn" aria-label={`Remove ${addon.name}`} onClick={() => onRemoveCustom(addon.id)}>✕</button>
+        )}
+        {addon.box && onRemoveBox && (
+          <button type="button" className="eye-btn" aria-label={`Remove ${addon.name}`} onClick={() => onRemoveBox(addon.id)}>✕</button>
         )}
         {on && (
           <span className="addon-order">
@@ -105,6 +121,28 @@ export function StreamAddonsSection({ selected, onChange, custom = [], onAddCust
     );
   }
 
+  // Enabled rows keep strict priority order; the picker below is grouped so
+  // the growing marketplace stays scannable.
+  function grouped(list: AddonRow[]) {
+    let lastGroup = '';
+    const out: React.ReactNode[] = [];
+    for (const addon of list) {
+      const group = addon.box
+        ? setupCopy('Your indexer boxes', 'Your indexer boxes')
+        : addon.custom
+          ? setupCopy('Your own addons', 'Your own addons')
+          : groupTitle(addon.kind) === 'Community addons'
+            ? setupCopy('Community addons', 'Community addons')
+            : setupCopy('Built-in search', 'Built-in search');
+      if (group !== lastGroup) {
+        lastGroup = group;
+        out.push(<h4 className="qs-sub" key={`group-${group}`}><strong>{group}</strong></h4>);
+      }
+      out.push(row(addon));
+    }
+    return out;
+  }
+
   return (
     <>
       <div className="section-heading">
@@ -113,7 +151,7 @@ export function StreamAddonsSection({ selected, onChange, custom = [], onAddCust
       </div>
       <div className="addon-grid">
         {enabled.map(row)}
-        {disabled.map(row)}
+        {grouped(disabled)}
       </div>
       {onAddCustom && (
         <form className="custom-addon-add" onSubmit={(event) => void addCustom(event)}>

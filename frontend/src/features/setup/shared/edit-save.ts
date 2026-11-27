@@ -70,6 +70,14 @@ export interface EditSaveInput {
   libraryRowsConfig?: Record<string, unknown>;
   customAddons?: { id: string; name: string }[];
   customAddonsTouched?: boolean;
+  customIndexers?: { id: string; name: string; type: string }[];
+  customIndexersTouched?: boolean;
+  externalTimeoutMs?: number | undefined;
+  externalTimeoutMsTouched?: boolean;
+  preferredGroups?: string[];
+  preferredGroupsTouched?: boolean;
+  maxPerResolution?: Record<string, number>;
+  maxPerResolutionTouched?: boolean;
   // Simkl / AniList / Trakt connects and disconnects made on the page (v6):
   // the server commits them inside this save.
   connections?: StagedConnections;
@@ -230,6 +238,23 @@ export function buildEditSaveBody(input: EditSaveInput): Record<string, unknown>
   if (input.libraryRowsConfig) Object.assign(config, input.libraryRowsConfig);
   // An empty list is explicit: it removes the last of the user's own addons.
   if (input.customAddonsTouched) config.customAddons = (input.customAddons ?? []).map((row) => ({ ...row }));
+  // An empty list is explicit: it removes the last indexer box.
+  if (input.customIndexersTouched) config.customIndexers = (input.customIndexers ?? []).map((row) => ({ ...row }));
+  // Back to Balanced (absent): clear the saved value so the old one cannot linger.
+  if (input.externalTimeoutMsTouched) {
+    Object.assign(config, pruneConfig({ externalTimeoutMs: input.externalTimeoutMs ?? undefined }));
+    if (input.externalTimeoutMs == null) clearConfig.push('externalTimeoutMs');
+  }
+  // An emptied list drops the saved groups; emptied caps drop the saved caps.
+  if (input.preferredGroupsTouched) {
+    const groups = (input.preferredGroups ?? []).map((g) => String(g)).filter((g) => g.trim()).slice(0, 20);
+    if (groups.length > 0) config.preferredGroups = groups;
+    else clearConfig.push('preferredGroups');
+  }
+  if (input.maxPerResolutionTouched) {
+    Object.assign(config, pruneConfig({ maxPerResolution: input.maxPerResolution ?? undefined }));
+    if (!input.maxPerResolution || Object.keys(input.maxPerResolution).length === 0) clearConfig.push('maxPerResolution');
+  }
 
   if (Object.keys(config).length > 0) body.config = config;
   if (clearConfig.length > 0) body.clearConfig = clearConfig;

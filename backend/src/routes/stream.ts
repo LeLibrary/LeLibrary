@@ -50,6 +50,12 @@ function publicStreamCacheKey({ config, type, id, userKey, externalAddons, custo
     // one-way fingerprint of each link enters the key, never the link.
     ...[1, 2, 3].map((slot) => (typeof config?.[`customAddon${slot}`] === 'string' && config[`customAddon${slot}`]
       ? require('../streams/aiostreams.ts').connectorFingerprint(config[`customAddon${slot}`]) : '')),
+    // Same for self-host indexer boxes: a changed URL or key is a new cache.
+    ...[1, 2].map((slot) => (typeof config?.[`indexer${slot}url`] === 'string' && config[`indexer${slot}url`]
+      ? require('../streams/aiostreams.ts').connectorFingerprint(`${config[`indexer${slot}url`]}|${config[`indexer${slot}key`] || ''}`) : '')),
+    // A setup timeout only joins the key when set, so default setups keep
+    // their existing cached rows instead of missing once after this ships.
+    ...(Number(config?.externalTimeoutMs) > 0 ? [`timeout:${config.externalTimeoutMs}`] : []),
   ].join('|'));
   return cache.makeKey('stream', type, id, '', '', userKey + addonFp + discoveryStreamKeyParts(config).fmtFp, matchVersion());
 }
@@ -62,8 +68,14 @@ async function getPublicStreams({ config, tmdbApiKey, type, id, lang, customStre
   let pending = publicStreamInFlight.get(discKey);
   if (!pending) {
     pending = (async () => {
+      // A setup's own timeout preset can only shorten the operator budget,
+      // never exceed it (resolveExternalBudget clamps). It rides the request
+      // policy so every external source shares the shorter deadline.
+      const { resolveExternalBudget } = require('../streams/streamAddons.ts');
+      const budget = resolveExternalBudget(config?.externalTimeoutMs, requestPolicy?.externalMs);
+      const policy = budget == null ? requestPolicy : { ...(requestPolicy || {}), externalMs: budget };
       const { streams, ownedCount, externalCount } = await buildDiscoveryStreams({
-        config, tmdbApiKey, type, id, lang, customStreams, userKey, externalAddons, requestPolicy,
+        config, tmdbApiKey, type, id, lang, customStreams, userKey, externalAddons, requestPolicy: policy,
         runtime: { aioStreams, trace, token, origin },
       });
       const result = { streams };
@@ -260,18 +272,38 @@ async function handleStream(req: any, res: any, deps: StreamDeps): Promise<void>
 }
 
 async function handleKnabenPlayback(req: any, res: any, deps: StreamDeps) {
+  return handleIndexerPlayback(req, res, deps, { source: 'knaben', magnetKind: 'knabenmagnet' });
+}
+
+// Every hash-based indexer source (native or self-host box) resolves the
+// same way: the cached magnet is submitted to the user's own debrid account
+// after they pick a result, and the player is 302-redirected straight to the
+// provider. Video bytes never pass through LeLibrary.
+const INDEXER_PLAY_SOURCES = new Set(['knaben', 'piratebay', 'yts', 'nyaa']);
+
+async function handleIndexerPlayback(req: any, res: any, deps: StreamDeps, fixed?: { source?: string; magnetKind?: string }) {
   const { provider, hash } = req.params;
+  const source = fixed?.source || String(req.params.source || '');
   if (!['torbox', 'realdebrid', 'alldebrid', 'premiumize', 'debridlink', 'offcloud'].includes(provider) || !/^[a-f0-9]{40}$/i.test(String(hash || ''))) return res.sendStatus(404);
+  const boxMatch = /^box-(indexer-[12])$/.exec(source);
+  if (!INDEXER_PLAY_SOURCES.has(source) && !boxMatch) return res.sendStatus(404);
   const baseConfig = await deps.resolveConfig(req.params.token);
   if (!baseConfig) return res.sendStatus(404);
   const config = await require('../runtime/configstore.ts').mergeStoredConfig(baseConfig);
-  if (!Array.isArray(config.streamAddons) || !config.streamAddons.includes('knaben') || !providers.activeProviders(config).includes(provider)) return res.sendStatus(404);
+  if (!providers.activeProviders(config).includes(provider)) return res.sendStatus(404);
+  if (boxMatch) {
+    const boxes = Array.isArray((config as any).customIndexers) ? (config as any).customIndexers : [];
+    if (!boxes.some((row: any) => row && row.id === boxMatch[1])) return res.sendStatus(404);
+  } else if (!Array.isArray(config.streamAddons) || !config.streamAddons.includes(source)) {
+    return res.sendStatus(404);
+  }
   const name = String(req.query.name || '').slice(0, 300);
   const season = /^\d{1,2}$/.test(String(req.query.season || '')) ? Number(req.query.season) : undefined;
   const episode = /^\d{1,2}$/.test(String(req.query.episode || '')) ? Number(req.query.episode) : undefined;
   try {
-    const magnet = await cache.get(cache.makeKey('knabenmagnet', String(hash).toLowerCase()));
-    const url = await require('../streams/knabenPlayback.ts').resolveKnabenPlayback({ config, provider, hash: String(hash).toLowerCase(), name, season, episode, magnet });
+    const magnetKind = fixed?.magnetKind || 'indexermagnet';
+    const magnet = await cache.get(cache.makeKey(magnetKind, String(hash).toLowerCase()));
+    const url = await require('../streams/knabenPlayback.ts').resolveIndexerPlayback({ config, provider, hash: String(hash).toLowerCase(), name, season, episode, magnet });
     if (!url || !/^https:\/\//i.test(url)) return res.status(503).type('text/plain').send('This result is not ready through your debrid provider. Try another result.');
     res.set('Cache-Control', 'private, no-store');
     return res.redirect(302, url);
@@ -337,6 +369,7 @@ function mountStreamRoutes(app: Express, deps: StreamDeps): void {
   app.get('/:token/play/:source/:itemId/:fileId', playLimit, (req, res) => handleOwnedPlay(req, res, deps));
   app.get('/:token/play/:source/:itemId/:fileId/:name', playLimit, (req, res) => handleOwnedPlay(req, res, deps));
   app.get('/:token/knaben/play/:provider/:hash.json', (req, res) => handleKnabenPlayback(req, res, deps));
+  app.get('/:token/indexer/play/:source/:provider/:hash.json', (req, res) => handleIndexerPlayback(req, res, deps));
   app.get('/:token/stream/:type/:id.json', (req, res) => handleStream(req, res, deps));
 }
 
