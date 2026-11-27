@@ -17,6 +17,7 @@ const KEYS: Required<SetupKeysDraft> = {
   adApiKey: 'SECRET-ad-3333',
   pmApiKey: 'SECRET-pm-4444',
   dlApiKey: 'SECRET-dl-4445',
+  ocApiKey: 'SECRET-oc-4446',
   mdblistKey: 'SECRET-mdblist-5555',
   tmdbApiKey: 'SECRET-tmdb-6666',
   tvdbApiKey: 'SECRET-tvdb-7777',

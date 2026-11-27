@@ -7,6 +7,7 @@ Notes for the current version. Every earlier version is on [GitHub Releases](htt
 ### New
 
 - **Debrid-Link** is a new provider. Paste its private API key from debrid-link.com/webapp/apikey and every finished torrent in its seedbox becomes My Movies or My Series, with the same matching, fixes, collections and Home rows as the other providers. Playback uses Debrid-Link's own CDN link, and its provider badge and catalogue prefix (`dl-`) follow the rest of the setup. Torrentio and Comet receive the key for Trending and Popular streams, and a Knaben result can be resolved through Debrid-Link's seedbox after you pick it.
+- **Offcloud** is a new provider. Paste the API key from your Offcloud account and its cloud history becomes My Movies or My Series: finished torrents, magnets, Usenet downloads and hoster links, with playback through Offcloud's own delivery links. Torrentio and Comet receive the key for Trending and Popular streams, and a picked Knaben result resolves through Offcloud's instant cache or the account cloud. Offcloud has no public status page, so the status page checks its API instead.
 - **AltMount, NZBDav and StremThru Newz** are new Usenet streaming services, each with its own tile under Services. LeLibrary reads their WebDAV library and streams playback through itself, so the server stays private. The WebDAV share login is enough; the service's own SABnzbd API key is optional and only used for its stream search.
 - Your own **WebDAV** server no longer needs `WEBDAV_SOURCE=on`. Only LAN addresses need `WEBDAV_ALLOW_PRIVATE=on`.
 - The Services section is now one tile per service, each opening a sheet in the service's own colour with its logo, fields named after that service, a support badge (Debrid, Usenet, Debrid + Usenet, Library) and a create-an-account link where one exists. Quick Look uses the same one-step-at-a-time accordion cards as Settle In.
@@ -46,8 +47,8 @@ Notes for the current version. Every earlier version is on [GitHub Releases](htt
 
 - Quick Look is back to one full page: every section is stacked in order and the step tabs jump to a section instead of showing one step at a time. **Library options** is its own card again, outside Formatting.
 - Quick Look now offers the same **Use Main Metadata** switch as Settle In and Move In, inside Library options. It writes the same IMDb-id mode, and the chip row shows whether it is on before you open the card.
-- The privacy policy now lists Debrid-Link and the AltMount, NZBDav, StremThru Newz and WebDAV connections, with their data flow.
-- The home page lists Debrid-Link, AltMount, NZBDav, StremThru Newz and WebDAV as supported sources. The status page marks the self-hosted Usenet and WebDAV sources as supported but local, and Debrid-Link's card links to its own status page.
+- The privacy policy now lists Debrid-Link, Offcloud and the AltMount, NZBDav, StremThru Newz and WebDAV connections, with their data flow.
+- The home page lists Debrid-Link, Offcloud, AltMount, NZBDav, StremThru Newz and WebDAV as supported sources. The status page marks the self-hosted Usenet and WebDAV sources as supported but local, and Debrid-Link's card links to its own status page.
 - New WebDAV and Usenet files are noticed in about half a minute while the library is in use, by reading the folder list only and re-reading a folder only when it is new or has moved.
 - An optional service API key no longer makes a working library look unconfigured.
 - The status page monitors Debrid-Link alongside the other debrid services.

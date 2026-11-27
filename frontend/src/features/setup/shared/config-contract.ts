@@ -248,6 +248,7 @@ export interface SetupKeysDraft {
   adApiKey?: string;
   pmApiKey?: string;
   dlApiKey?: string;
+  ocApiKey?: string;
   mdblistKey?: string;
   tmdbApiKey?: string;
   tvdbApiKey?: string;
@@ -297,6 +298,7 @@ export const PROVIDER_KEY_FIELDS: KeyField[] = [
   { field: 'adApiKey', label: 'AllDebrid API key', hint: 'From your AllDebrid account.', placeholder: 'Your AllDebrid API key', docsUrl: 'https://alldebrid.com/apikeys' },
   { field: 'pmApiKey', label: 'Premiumize API key', hint: 'From your Premiumize account.', placeholder: 'Your Premiumize API key', docsUrl: 'https://www.premiumize.me/account' },
   { field: 'dlApiKey', label: 'Debrid-Link API key', hint: 'From your Debrid-Link account: open debrid-link.com/webapp/apikey and copy your private API key.', placeholder: 'Your Debrid-Link API key', docsUrl: 'https://debrid-link.com/webapp/apikey' },
+  { field: 'ocApiKey', label: 'Offcloud API key', hint: 'From your Offcloud account settings.', placeholder: 'Your Offcloud API key', docsUrl: 'https://offcloud.com/#/account' },
 ];
 
 export const METADATA_KEY_FIELDS: KeyField[] = [
@@ -320,6 +322,7 @@ export const VERIFY_ENDPOINTS: Partial<Record<keyof SetupKeysDraft, string>> = {
   adApiKey: '/api/verify/alldebrid',
   pmApiKey: '/api/verify/premiumize',
   dlApiKey: '/api/verify/debridlink',
+  ocApiKey: '/api/verify/offcloud',
   mdblistKey: '/api/verify/mdblist',
   tmdbApiKey: '/api/verify/tmdb',
   tvdbApiKey: '/api/verify/tvdb',
@@ -358,6 +361,7 @@ const DEBRID_FIELD_TO_PROVIDER: Array<[keyof SetupKeysDraft, string]> = [
   ['adApiKey', 'alldebrid'],
   ['pmApiKey', 'premiumize'],
   ['dlApiKey', 'debridlink'],
+  ['ocApiKey', 'offcloud'],
   ['webdavUrl', 'webdav'],
   ['altmountUrl', 'altmount'],
   ['nzbdavUrl', 'nzbdav'],

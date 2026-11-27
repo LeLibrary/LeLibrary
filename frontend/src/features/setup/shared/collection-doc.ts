@@ -303,6 +303,7 @@ const PROVIDER_PREFIX: Record<string, string> = {
   alldebrid: 'ad',
   premiumize: 'pm',
   debridlink: 'dl',
+  offcloud: 'oc',
   webdav: 'dav',
   altmount: 'am',
   nzbdav: 'nzbdav',

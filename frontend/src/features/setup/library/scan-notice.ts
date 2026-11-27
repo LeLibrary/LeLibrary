@@ -18,6 +18,7 @@ const PROVIDER_LABELS: [RegExp, string][] = [
   [/alldebrid/i, 'AllDebrid'],
   [/premiumize/i, 'Premiumize'],
   [/\[DebridLink\]|debrid-?link/i, 'Debrid-Link'],
+  [/\[Offcloud\]|offcloud/i, 'Offcloud'],
 ];
 
 // Wording each provider (or our adapter) uses when it rejected the key, as

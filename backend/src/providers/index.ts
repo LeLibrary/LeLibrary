@@ -5,6 +5,7 @@ const { getRealDebridDownloads, getRealDebridFiles, getRealDebridStreamLink } = 
 const alldebrid = require('./alldebrid.ts');
 const premiumize = require('./premiumize.ts');
 const debridlink = require('./debridlink.ts');
+const offcloud = require('./offcloud.ts');
 const webdav = require('./webdav.ts');
 const keyRejection = require('./key-rejection.ts');
 const { isKeyRejection } = require('./key-check.ts');
@@ -24,6 +25,7 @@ const PROVIDER_META: Record<string, ProviderMetaRow> = {
   alldebrid:  { id: 'alldebrid',  label: 'AllDebrid',   short: 'AD', logo: '/provider-logos/alldebrid.png',  cat: 'ad',     key: 'adApiKey',      badge: 'ad' },
   premiumize: { id: 'premiumize', label: 'Premiumize',  short: 'PM', logo: '/provider-logos/premiumize.svg', cat: 'pm',     key: 'pmApiKey',      badge: 'pm' },
   debridlink: { id: 'debridlink', label: 'Debrid-Link', short: 'DL', logo: '/provider-logos/debridlink.svg', cat: 'dl',     key: 'dlApiKey',      badge: 'dl' },
+  offcloud:   { id: 'offcloud',   label: 'Offcloud',    short: 'OC', logo: '/provider-logos/offcloud.svg',   cat: 'oc',     key: 'ocApiKey',      badge: 'oc' },
   // Self-host only (WEBDAV_SOURCE=on): the user's own WebDAV server. Its
   // secret is three fields (address, user, password); `key` is the address.
   webdav:     { id: 'webdav',     label: 'WebDAV',      short: 'DAV', logo: '/provider-logos/webdav.svg',   cat: 'dav',    key: 'webdavUrl',     badge: 'dav' },
@@ -33,7 +35,7 @@ const PROVIDER_META: Record<string, ProviderMetaRow> = {
   nzbdav:     { id: 'nzbdav',     label: 'NZBDav',      short: 'NZB', logo: '/provider-logos/nzbdav.svg',   cat: 'nzbdav', key: 'nzbdavUrl',     badge: 'nzbdav' },
   stremthru:  { id: 'stremthru',  label: 'StremThru Newz', short: 'ST', logo: '/provider-logos/stremthru-newz.png', cat: 'st', key: 'stremthruUrl', badge: 'st' },
 };
-const PROVIDER_ORDER = ['torbox', 'realdebrid', 'alldebrid', 'premiumize', 'debridlink', 'webdav', 'altmount', 'nzbdav', 'stremthru'];
+const PROVIDER_ORDER = ['torbox', 'realdebrid', 'alldebrid', 'premiumize', 'debridlink', 'offcloud', 'webdav', 'altmount', 'nzbdav', 'stremthru'];
 
 // DAV services must never put their address, login or key in a log line. Their
 // adapters already convert request failures to a short code; this keeps the
@@ -53,6 +55,7 @@ const SOURCE_TO_PROVIDER: Record<string, string | null> = {
   alldebrid: 'alldebrid',
   premiumize: 'premiumize',
   debridlink: 'debridlink',
+  offcloud: 'offcloud',
   webdav: 'webdav',
   altmount: 'altmount',
   nzbdav: 'nzbdav',
@@ -219,7 +222,7 @@ function debridKey(config: any, id: string): string {
 
 // Provider ids whose key is currently parked: reading the library through
 // them would only repeat a known rejection, so the setup hides their rows.
-const REJECTABLE_IDS = ['torbox', 'realdebrid', 'alldebrid', 'premiumize', 'debridlink'];
+const REJECTABLE_IDS = ['torbox', 'realdebrid', 'alldebrid', 'premiumize', 'debridlink', 'offcloud'];
 function rejectedProviders(config: any = {}): string[] {
   return REJECTABLE_IDS.filter((id) => {
     const key = debridKey(config, id);
@@ -235,6 +238,7 @@ async function downloadsForProvider(config: any, id: any, options: any = {}) {
     case 'alldebrid':  return guardedProviderCall(id, debridKey(config, id), () => alldebrid.getAlldebridDownloads(config.adApiKey));
     case 'premiumize': return guardedProviderCall(id, debridKey(config, id), () => premiumize.getPremiumizeDownloads(config.pmApiKey));
     case 'debridlink': return guardedProviderCall(id, debridKey(config, id), () => debridlink.getDebridLinkDownloads(config.dlApiKey));
+    case 'offcloud':   return guardedProviderCall(id, debridKey(config, id), () => offcloud.getOffcloudDownloads(config.ocApiKey));
     case 'webdav':     return webdav.listWebdavLibrary(config, { fresh: Boolean(options.requireFresh) });
     case 'altmount':   return altmount.listAltMountLibrary(config, { fresh: Boolean(options.requireFresh) });
     case 'nzbdav':     return nzbdav.listNzbDavLibrary(config, { fresh: Boolean(options.requireFresh) });
@@ -346,6 +350,7 @@ async function getFiles(config: any, item: any) {
     if (id === 'alldebrid')  return await guardedProviderCall(id, debridKey(config, id), () => alldebrid.getAlldebridFiles(config.adApiKey, item.id));
     if (id === 'premiumize') return await guardedProviderCall(id, debridKey(config, id), () => premiumize.getPremiumizeFiles(config.pmApiKey, item.id));
     if (id === 'debridlink') return await guardedProviderCall(id, debridKey(config, id), () => debridlink.getDebridLinkFiles(config.dlApiKey, item.id));
+    if (id === 'offcloud')   return await guardedProviderCall(id, debridKey(config, id), () => offcloud.getOffcloudFiles(config.ocApiKey, item.id));
     if (id === 'webdav')     return webdav.getWebdavFiles(config, item);
     if (id === 'altmount')   return altmount.getAltMountFiles(config, item);
     if (id === 'nzbdav')     return nzbdav.getNzbDavFiles(config, item);
@@ -362,6 +367,7 @@ async function getStreamLink(config: any, item: any, fileId: any) {
     if (id === 'alldebrid')  return await guardedProviderCall(id, debridKey(config, id), () => alldebrid.getAlldebridStreamLink(config.adApiKey, item.id, fileId));
     if (id === 'premiumize') return await guardedProviderCall(id, debridKey(config, id), () => premiumize.getPremiumizeStreamLink(config.pmApiKey, item.id, fileId));
     if (id === 'debridlink') return await guardedProviderCall(id, debridKey(config, id), () => debridlink.getDebridLinkStreamLink(config.dlApiKey, item.id, fileId));
+    if (id === 'offcloud')   return await guardedProviderCall(id, debridKey(config, id), () => offcloud.getOffcloudStreamLink(config.ocApiKey, item.id, fileId));
     // WebDAV has no provider link: playback streams through LeLibrary
     // (routes/stream.ts handleOwnedPlay -> webdav.proxyWebdavFile).
   } catch (e) { /* ignore */ }

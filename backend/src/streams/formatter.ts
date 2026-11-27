@@ -1035,6 +1035,7 @@
       alldebrid: { id: 'alldebrid', shortName: 'AD', name: 'AllDebrid' },
       premiumize: { id: 'premiumize', shortName: 'PM', name: 'Premiumize' },
       debridlink: { id: 'debridlink', shortName: 'DL', name: 'Debrid-Link' },
+      offcloud: { id: 'offcloud', shortName: 'OC', name: 'Offcloud' },
       webdav: { id: 'webdav', shortName: 'DAV', name: 'WebDAV' },
       altmount: { id: 'altmount', shortName: 'AM', name: 'AltMount' },
       nzbdav: { id: 'nzbdav', shortName: 'NZB', name: 'NZBDav' },

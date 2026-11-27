@@ -22,6 +22,7 @@ const SERVICE_NAMES = {
   alldebrid: 'alldebrid',
   premiumize: 'premiumize',
   debridlink: 'debridlink',
+  offcloud: 'offcloud',
 };
 
 // Config field names intentionally retain their short legacy forms for the
@@ -33,17 +34,18 @@ const SERVICE_KEY_FIELDS = {
   alldebrid: 'adApiKey',
   premiumize: 'pmApiKey',
   debridlink: 'dlApiKey',
+  offcloud: 'ocApiKey',
 };
 
 // Which of the user's active providers a given addon supports (by its own
 // service naming). Unknown/unsupported providers are skipped silently.
 const SUPPORTED_SERVICES = {
-  torrentio:    ['torbox', 'realdebrid', 'alldebrid', 'premiumize', 'debridlink'],
-  comet:        ['realdebrid', 'torbox', 'alldebrid', 'premiumize', 'debridlink'],
+  torrentio:    ['torbox', 'realdebrid', 'alldebrid', 'premiumize', 'debridlink', 'offcloud'],
+  comet:        ['realdebrid', 'torbox', 'alldebrid', 'premiumize', 'debridlink', 'offcloud'],
   meteor:       ['realdebrid', 'alldebrid', 'torbox', 'premiumize'],
   mediafusion:  ['realdebrid', 'torbox', 'alldebrid', 'premiumize'],
   jackettio:    ['realdebrid', 'torbox', 'alldebrid', 'premiumize'],
-  knaben:       ['realdebrid', 'torbox', 'alldebrid', 'premiumize', 'debridlink'],
+  knaben:       ['realdebrid', 'torbox', 'alldebrid', 'premiumize', 'debridlink', 'offcloud'],
 };
 
 function activePairs(config: any, addonId: any) {
@@ -97,7 +99,7 @@ const ADDONS = {
     name: 'Torrentio',
     logo: 'https://torrentio.strem.fun/images/logo_v1.png',
     baseUrl: 'https://torrentio.strem.fun',
-    supportedServices: ['torbox', 'realdebrid', 'alldebrid', 'premiumize', 'debridlink'],
+    supportedServices: ['torbox', 'realdebrid', 'alldebrid', 'premiumize', 'debridlink', 'offcloud'],
     // Torrentio moved to a config-path URL: /{key}={value}[|{key}={value}]/manifest.json
     // (e.g. /torbox=<key>/manifest.json). The old /torbox/{key}/ format 404s.
     buildConfigUrl(config: any) {
@@ -110,7 +112,7 @@ const ADDONS = {
     name: 'Comet',
     logo: 'https://raw.githubusercontent.com/g0ldyy/comet/refs/heads/main/comet/assets/icon.png',
     baseUrl: 'https://comet.feels.legal',
-    supportedServices: ['realdebrid', 'torbox', 'alldebrid', 'premiumize', 'debridlink'],
+    supportedServices: ['realdebrid', 'torbox', 'alldebrid', 'premiumize', 'debridlink', 'offcloud'],
     // https://comet.feels.legal/{base64config}/manifest.json
     buildConfigUrl(config: any) {
       const debridServices = activePairs(config, 'comet').map(([service, apiKey]) => ({ service, apiKey }));

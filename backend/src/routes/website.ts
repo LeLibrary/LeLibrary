@@ -459,7 +459,7 @@ function createWebRoutes(resolveConfig: any, options: any = {}): Router {
   // hand out debrid keys. Operators who keep their instance private can set
   // SELFHOST_CONFIGS_SECRET in .env and send it as the `x-selfhost-secret`
   // header to get full configs (including keys) back.
-  const KEY_FIELDS = ['torboxApiKey', 'rdApiKey', 'adApiKey', 'pmApiKey', 'dlApiKey', 'tmdbApiKey', 'erdbToken', 'rpdbKey', 'fanartKey', 'omdbKey', 'mdblistKey', 'webdavUrl', 'webdavUser', 'webdavPassword', 'altmountUrl', 'altmountApiKey', 'altmountUser', 'altmountPassword', 'nzbdavUrl', 'nzbdavApiKey', 'nzbdavUser', 'nzbdavPassword', 'stremthruUrl', 'stremthruAuth'];
+  const KEY_FIELDS = ['torboxApiKey', 'rdApiKey', 'adApiKey', 'pmApiKey', 'dlApiKey', 'ocApiKey', 'tmdbApiKey', 'erdbToken', 'rpdbKey', 'fanartKey', 'omdbKey', 'mdblistKey', 'webdavUrl', 'webdavUser', 'webdavPassword', 'altmountUrl', 'altmountApiKey', 'altmountUser', 'altmountPassword', 'nzbdavUrl', 'nzbdavApiKey', 'nzbdavUser', 'nzbdavPassword', 'stremthruUrl', 'stremthruAuth'];
   function selfhostAuthorized(req: any) {
     return selfhostAccess.authorized(req);
   }
@@ -916,6 +916,23 @@ const STATUS_CHECKS = [
         const r = await axios.get('https://debrid-link.com/api/v2/downloader/domains', { timeout: 8000 });
         const latency = Date.now() - t0;
         if (r.data?.success === true) return { status: 'operational', detail: 'API responding normally', latency };
+        return { status: 'degraded', detail: 'Unexpected API response', latency };
+      },
+    },
+    {
+      id: 'offcloud',
+      name: 'Offcloud',
+      url: 'https://offcloud.com',
+      async check(axios: any) {
+        const t0 = Date.now();
+        // Offcloud has no public status page. An unauthenticated call to a
+        // real endpoint answers 401 NOAUTH, which proves the API is up.
+        const r = await axios.get('https://offcloud.com/api/account/info', {
+          timeout: 8000, validateStatus: (status: number) => status < 500,
+        });
+        const latency = Date.now() - t0;
+        if (r.status === 401 && r.data?.error === 'NOAUTH') return { status: 'operational', detail: 'API responding normally', latency };
+        if (r.status === 200) return { status: 'operational', detail: 'API responding normally', latency };
         return { status: 'degraded', detail: 'Unexpected API response', latency };
       },
     },
@@ -1416,6 +1433,18 @@ const STATUS_CHECKS = [
       res.json(await verifyDebridLinkKey(key));
     } catch {
       res.json({ valid: false, error: 'Could not reach Debrid-Link: try again' });
+    }
+  });
+
+  // Offcloud: /account/info answers for a valid key, NOAUTH otherwise.
+  router.post('/api/verify/offcloud', async (req, res) => {
+    const key = (req.body && typeof req.body.key === 'string' ? req.body.key.trim() : '');
+    if (!key) return res.json({ valid: false, error: 'Missing key' });
+    try {
+      const { verifyOffcloudKey } = require('../providers/offcloud.ts');
+      res.json(await verifyOffcloudKey(key));
+    } catch {
+      res.json({ valid: false, error: 'Could not reach Offcloud: try again' });
     }
   });
 

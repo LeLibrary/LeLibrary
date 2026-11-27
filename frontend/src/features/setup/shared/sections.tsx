@@ -449,6 +449,7 @@ const PROVIDER_CARDS: Partial<Record<keyof SetupKeysDraft, { name: string; blurb
   adApiKey: { name: 'AllDebrid', blurb: 'Torrents', logo: '/provider-logos/alldebrid.png', brand: '224, 86, 138' },
   pmApiKey: { name: 'Premiumize', blurb: 'Torrents and Usenet', logo: '/provider-logos/premiumize.svg', brand: '238, 90, 61' },
   dlApiKey: { name: 'Debrid-Link', blurb: 'Torrents', logo: '/provider-logos/debridlink.svg', brand: '0, 80, 109' },
+  ocApiKey: { name: 'Offcloud', blurb: 'Torrents and Usenet', logo: '/provider-logos/offcloud.svg', brand: '0, 154, 255' },
 };
 
 export const PROVIDER_CARD_SPECS: KeyCardSpec[] = PROVIDER_KEY_FIELDS.map(({ field, label, docsUrl, placeholder }) => ({

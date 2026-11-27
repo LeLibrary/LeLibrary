@@ -94,6 +94,7 @@ const REVEALABLE_KEY_SERVICES = new Set([
   'adApiKey',
   'pmApiKey',
   'dlApiKey',
+  'ocApiKey',
   'tmdbApiKey',
   'tvdbApiKey',
   'omdbKey',

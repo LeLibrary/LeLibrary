@@ -15,6 +15,7 @@ test('infers providers from key presence when the provider field is absent', () 
     ['realdebrid', 'alldebrid'],
   );
   assert.deepEqual(activeProviders({ dlApiKey: 'dl-key' }), ['debridlink']);
+  assert.deepEqual(activeProviders({ ocApiKey: 'oc-key' }), ['offcloud']);
   assert.deepEqual(activeProviders({ tmdbApiKey: 'tmdb-key' }), []);
   assert.deepEqual(activeProviders({}), []);
 });
@@ -60,4 +61,12 @@ test('Debrid-Link is a torrent provider with its own source and catalogue prefix
   assert.equal(providers.providerByCat('dl'), 'debridlink');
   assert.equal(providers.PROVIDER_META.debridlink.key, 'dlApiKey');
   assert.deepEqual(providers.activeProviders({ provider: 'debridlink,weird', dlApiKey: 'k' }), ['debridlink']);
+});
+
+test('Offcloud is a torrent and hoster provider with its own prefix', () => {
+  const providers = require('../src/providers/index.ts');
+  assert.equal(providers.providerBySource('offcloud'), 'offcloud');
+  assert.equal(providers.providerByCat('oc'), 'offcloud');
+  assert.equal(providers.PROVIDER_META.offcloud.key, 'ocApiKey');
+  assert.deepEqual(providers.activeProviders({ provider: 'offcloud,weird', ocApiKey: 'k' }), ['offcloud']);
 });

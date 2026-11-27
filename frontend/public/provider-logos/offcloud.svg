@@ -1,0 +1,10 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 150 150" role="img" aria-label="Offcloud">
+  <title>Offcloud</title>
+  <defs>
+    <clipPath id="oc-circle"><circle cx="75" cy="75" r="75"/></clipPath>
+  </defs>
+  <g clip-path="url(#oc-circle)">
+    <rect width="150" height="150" fill="#009aff"/>
+    <path d="M 4 59.0 L 6 59.0 L 8 59.0 L 10 59.0 L 12 59.0 L 14 59.5 L 16 60.5 L 18 62.5 L 20 65.5 L 22 69.0 L 24 73.0 L 26 76.5 L 28 79.5 L 30 83.0 L 32 86.0 L 34 89.0 L 36 90.5 L 38 90.5 L 40 90.0 L 42 88.0 L 44 86.0 L 46 82.5 L 48 79.5 L 50 76.0 L 52 72.5 L 54 69.0 L 56 65.5 L 58 62.5 L 60 60.0 L 62 59.5 L 64 59.5 L 66 61.5 L 68 64.5 L 70 68.5 L 72 72.0 L 74 75.5 L 76 79.0 L 78 82.0 L 80 85.5 L 82 87.5 L 84 89.5 L 86 90.5 L 88 90.0 L 90 89.0 L 92 87.0 L 94 84.0 L 96 81.0 L 98 77.5 L 100 74.0 L 102 70.0 L 104 66.0 L 106 62.5 L 108 60.0 L 110 59.5 L 112 59.5 L 114 60.5 L 116 63.0 L 118 66.0 L 120 69.5 L 122 73.5 L 124 77.0 L 126 80.5 L 128 84.0 L 130 86.5 L 132 89.0 L 134 90.5 L 136 90.5 L 138 90.5 L 140 90.5 L 142 90.5 L 144 90.5 L 146 91.0" fill="none" stroke="#ffffff" stroke-width="16" stroke-linecap="round" stroke-linejoin="round"/>
+  </g>
+</svg>

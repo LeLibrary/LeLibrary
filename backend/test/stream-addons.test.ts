@@ -37,6 +37,17 @@ test('Torrentio and Comet receive a Debrid-Link key under their own service id',
   assert.deepEqual(parsed.debridServices, [{ service: 'debridlink', apiKey: 'synthetic-dl-key' }]);
 });
 
+test('Torrentio and Comet receive an Offcloud key under their own service id', () => {
+  const config = { ocApiKey: 'synthetic-oc-key' };
+  const torrentio = streamAddons.ADDONS.torrentio.buildConfigUrl(config);
+  assert.match(torrentio, /^https:\/\/torrentio\.strem\.fun\/offcloud=synthetic-oc-key\/manifest\.json$/);
+
+  const comet = streamAddons.ADDONS.comet.buildConfigUrl(config);
+  const token = comet.slice('https://comet.feels.legal/'.length, -'/manifest.json'.length);
+  const parsed = JSON.parse(Buffer.from(token, 'base64').toString('utf8'));
+  assert.deepEqual(parsed.debridServices, [{ service: 'offcloud', apiKey: 'synthetic-oc-key' }]);
+});
+
 test('Jackettio is offered as a curated external stream addon', () => {
   assert.ok(ADDON_LIST.some(addon => addon.id === 'jackettio' && addon.name === 'Jackettio'));
 });

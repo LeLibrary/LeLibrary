@@ -104,6 +104,7 @@ test('only a definite rejection counts; an unreachable provider never blocks', a
     alldebrid: async () => 'ok',
     premiumize: async () => 'ok',
     debridlink: async () => 'ok',
+    offcloud: async () => 'ok',
   };
   assert.equal((await checkProviderKey('torbox', '  ', deps)).state, 'invalid', 'an empty key is never valid');
   assert.equal((await checkProviderKey('torbox', ' good ', deps)).state, 'ok');
@@ -132,6 +133,9 @@ test('only a definite rejection counts; an unreachable provider never blocks', a
 
   const rejectedDl = await checkProviderKeys({ dlApiKey: 'nope' }, { debridlink: async () => 'invalid' });
   assert.deepEqual(rejectedDl.rejected, { provider: 'debridlink', label: 'Debrid-Link' });
+
+  const rejectedOc = await checkProviderKeys({ ocApiKey: 'nope' }, { offcloud: async () => 'invalid' });
+  assert.deepEqual(rejectedOc.rejected, { provider: 'offcloud', label: 'Offcloud' });
 });
 
 export interface ProviderKeyValidationTestModule {}

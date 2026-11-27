@@ -16,6 +16,7 @@ const SHORT_TO_FULL: Record<string, string> = {
   ad:  'adApiKey',
   pm:  'pmApiKey',
   dl:  'dlApiKey',
+  oc:  'ocApiKey',
   c:   'rdCatalog',
   s:   'sortBy',
   l:   'lang',

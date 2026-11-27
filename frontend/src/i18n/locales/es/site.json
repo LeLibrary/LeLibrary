@@ -218,7 +218,7 @@
   "home": {
     "title": "Tu biblioteca debrid,",
     "titleEm": "un complemento, dale al play.",
-    "hero": "LeLibrary convierte los archivos que ya tienes en tu cuenta de TorBox, Real-Debrid, AllDebrid, Premiumize o Debrid-Link en una biblioteca real en Stremio y Nuvio. También puede leer AltMount, NZBDav, StremThru Newz o tu propio servidor WebDAV. Elige un título y tu propia copia se reproduce al instante. Catálogos, colecciones y streams adicionales viven en el mismo complemento, así que no necesitas una pila de otros.",
+    "hero": "LeLibrary convierte los archivos que ya tienes en tu cuenta de TorBox, Real-Debrid, AllDebrid, Premiumize, Debrid-Link u Offcloud en una biblioteca real en Stremio y Nuvio. También puede leer AltMount, NZBDav, StremThru Newz o tu propio servidor WebDAV. Elige un título y tu propia copia se reproduce al instante. Catálogos, colecciones y streams adicionales viven en el mismo complemento, así que no necesitas una pila de otros.",
     "setup": "Configurar LeLibrary →",
     "how": "Descubre cómo funciona",
     "choose": "Elige entre",
@@ -239,7 +239,7 @@
     "feature4Text": "Usa TorBox, Real-Debrid, AllDebrid o Premiumize, por separado o juntos. Explora colecciones, catálogos de descubrimiento y tu biblioteca desde una misma configuración.",
     "goalTitleEm": "Nuvio y Stremio.",
     "documentTitle": "Biblioteca debrid para Nuvio y Stremio | LeLibrary",
-    "metaDescription": "Lleva TorBox, Real-Debrid, AllDebrid, Premiumize o Debrid-Link a Nuvio o Stremio, o conecta AltMount, NZBDav o tu propia biblioteca WebDAV. Explora tus películas, series y anime guardados, con los archivos de tu biblioteca primero."
+    "metaDescription": "Lleva TorBox, Real-Debrid, AllDebrid, Premiumize, Debrid-Link u Offcloud a Nuvio o Stremio, o conecta AltMount, NZBDav o tu propia biblioteca WebDAV. Explora tus películas, series y anime guardados, con los archivos de tu biblioteca primero."
   },
   "guide": {
     "badge": "Guía práctica de LeLibrary",
@@ -520,7 +520,7 @@
     "CREDENTIALS": "CREDENCIALES",
     "Your API keys, sealed": "Tus claves API, cifradas",
     "Debrid keys (TorBox, Real-Debrid, AllDebrid, Premiumize) and metadata keys (TMDB, TVDB, MDBList, OMDb, Fanart.tv, RPDB, ERDB) are encrypted with AES-256-GCM before storage. Your edit password is hashed with scrypt and can never be recovered, by you or by us.": "Las claves de debrid (TorBox, Real-Debrid, AllDebrid, Premiumize) y de metadatos (TMDB, TVDB, MDBList, OMDb, Fanart.tv, RPDB, ERDB) se cifran con AES-256-GCM antes de guardarse. La contraseña de edición se procesa con scrypt y nadie puede recuperarla, ni tú ni nosotros.",
-    "Debrid keys (TorBox, Real-Debrid, AllDebrid, Premiumize, Debrid-Link) and the connection details for AltMount, NZBDav, StremThru Newz and WebDAV are encrypted with AES-256-GCM before storage. Metadata keys (TMDB, TVDB, MDBList, OMDb, Fanart.tv, RPDB, ERDB) are sealed the same way. Your edit password is hashed with scrypt and can never be recovered, by you or by us.": "Las claves de debrid (TorBox, Real-Debrid, AllDebrid, Premiumize, Debrid-Link) y los datos de conexión de AltMount, NZBDav, StremThru Newz y WebDAV se cifran con AES-256-GCM antes de guardarse. Las claves de metadatos (TMDB, TVDB, MDBList, OMDb, Fanart.tv, RPDB, ERDB) se protegen igual. Tu contraseña de edición se cifra con scrypt y nunca se puede recuperar, ni por ti ni por nosotros.",
+    "Debrid keys (TorBox, Real-Debrid, AllDebrid, Premiumize, Debrid-Link) and the connection details for AltMount, NZBDav, StremThru Newz and WebDAV are encrypted with AES-256-GCM before storage. Metadata keys (TMDB, TVDB, MDBList, OMDb, Fanart.tv, RPDB, ERDB) are sealed the same way. Your edit password is hashed with scrypt and can never be recovered, by you or by us.": "Las claves de debrid (TorBox, Real-Debrid, AllDebrid, Premiumize, Debrid-Link, Offcloud) y los datos de conexión de AltMount, NZBDav, StremThru Newz y WebDAV se cifran con AES-256-GCM antes de guardarse. Las claves de metadatos (TMDB, TVDB, MDBList, OMDb, Fanart.tv, RPDB, ERDB) se protegen igual. Tu contraseña de edición se cifra con scrypt y nunca se puede recuperar, ni por ti ni por nosotros.",
     "These are servers you connect with their address and login. LeLibrary reads their library and streams playback through our server, so those credentials are only sent to the server you named.": "Son servidores que conectas con su dirección y su inicio de sesión. LeLibrary lee su biblioteca y reproduce a través de nuestro servidor, así que esas credenciales solo se envían al servidor que indiques.",
     "never displayed back": "nunca se vuelven a mostrar",
     "PREFERENCES": "PREFERENCIAS",
@@ -678,7 +678,7 @@
     "Nuvio library addon": "Complemento de biblioteca para Nuvio",
     "Stremio library addon": "Complemento de biblioteca para Stremio",
     "Movies, shows and anime": "Películas, series y anime",
-    "TorBox, Real-Debrid, AllDebrid, Premiumize and Debrid-Link": "TorBox, Real-Debrid, AllDebrid, Premiumize y Debrid-Link",
+    "TorBox, Real-Debrid, AllDebrid, Premiumize and Debrid-Link": "TorBox, Real-Debrid, AllDebrid, Premiumize, Debrid-Link y Offcloud",
     "AltMount, NZBDav and StremThru Newz for Usenet": "AltMount, NZBDav y StremThru Newz para Usenet",
     "Your own WebDAV server": "Tu propio servidor WebDAV",
     "Combine debrid and Usenet sources": "Combina fuentes de debrid y Usenet",

@@ -2,7 +2,7 @@
 
 LeLibrary turns the downloads in your debrid account into a clean library for
 Stremio and Nuvio. You need one debrid account (TorBox, Real-Debrid, AllDebrid,
-Premiumize or Debrid-Link) and a free TMDB API key. Nothing else is required to start.
+Premiumize, Debrid-Link or Offcloud) and a free TMDB API key. Nothing else is required to start.
 
 There are three ways in:
 
@@ -571,6 +571,37 @@ Notes:
 - Debrid-Link does not expose a public status page; the status page checks its
   public API instead.
 
+---
+
+## Offcloud
+
+Offcloud is a cloud download manager: its cloud history holds finished
+torrents, magnets, Usenet downloads and links from supported file hosts. That
+history is the library.
+
+1. Sign in and open <https://offcloud.com/#/account>. Copy the **API key**.
+2. In the setup, open **Services**, click the **Offcloud** tile, paste the key
+   and press **Check connection**.
+
+Finished cloud downloads become My Movies or My Series like the other
+providers. An item that is still downloading or has failed stays out of the
+library until it is ready. Playback sends the player Offcloud's own delivery
+link, so video does not pass through this server.
+
+Notes:
+
+- **Torrentio** and **Comet** accept the key, so Trending and Popular streams
+  can be played through Offcloud.
+- The **Knaben** stream addon can resolve a selected search result through
+  Offcloud: a globally cached magnet reuses the instant cache, otherwise the
+  magnet is added to your account only after you pick it and the library is
+  polled until the files are ready.
+- Offcloud has no public status page. The status page checks that its API is
+  answering instead.
+
+---
+
+## Your own WebDAV server
 
 LeLibrary can read a WebDAV server as a library, next to (or instead of) a
 debrid service: a NAS, `rclone serve webdav`, Nextcloud or Synology. Its videos

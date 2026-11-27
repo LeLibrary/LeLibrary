@@ -79,7 +79,7 @@ function sha256(value: string): Buffer {
 // because a friend who only holds the install link knows none of them. Short
 // values are ignored: a weak stored value is a guessable proof.
 const PROOF_FIELDS = [
-  'torboxApiKey', 'rdApiKey', 'adApiKey', 'pmApiKey', 'dlApiKey',
+  'torboxApiKey', 'rdApiKey', 'adApiKey', 'pmApiKey', 'dlApiKey', 'ocApiKey',
   'tmdbApiKey', 'mdblistKey', 'erdbToken', 'rpdbKey', 'fanartKey',
 ];
 const MIN_PROOF_LENGTH = 16;

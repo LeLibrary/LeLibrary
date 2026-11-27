@@ -42,7 +42,7 @@ to find or move an existing setup. The short version is below.
 
 ## What LeLibrary does
 
-LeLibrary turns downloads from TorBox, Real-Debrid, AllDebrid, Premiumize and Debrid-Link into a clean media library for Stremio and Nuvio: one addon where you pick a title and your own copy plays first, with catalogues, collections and extra stream sources built in.
+LeLibrary turns downloads from TorBox, Real-Debrid, AllDebrid, Premiumize, Debrid-Link and Offcloud into a clean media library for Stremio and Nuvio: one addon where you pick a title and your own copy plays first, with catalogues, collections and extra stream sources built in.
 
 - Groups episodes into series, seasons and episodes.
 - Shows only content that exists in your library.
@@ -215,6 +215,7 @@ You can use one or more of:
 - AllDebrid
 - Premiumize
 - Debrid-Link
+- Offcloud
 
 Providers can be merged into shared library rows or displayed separately.
 
