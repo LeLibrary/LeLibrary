@@ -275,7 +275,7 @@ const INDEXER_PLAY_SOURCES = new Set(['knaben', 'piratebay', 'yts', 'nyaa']);
 async function handleIndexerPlayback(req: any, res: any, deps: StreamDeps, fixed?: { source?: string; magnetKind?: string }) {
   const { provider, hash } = req.params;
   const source = fixed?.source || String(req.params.source || '');
-  if (!['torbox', 'realdebrid', 'alldebrid', 'premiumize', 'debridlink'].includes(provider) || !/^[a-f0-9]{40}$/i.test(String(hash || ''))) return res.sendStatus(404);
+  if (!['torbox', 'realdebrid', 'alldebrid', 'premiumize', 'debridlink', 'offcloud'].includes(provider) || !/^[a-f0-9]{40}$/i.test(String(hash || ''))) return res.sendStatus(404);
   const boxMatch = /^box-(indexer-[12])$/.exec(source);
   if (!INDEXER_PLAY_SOURCES.has(source) && !boxMatch) return res.sendStatus(404);
   const baseConfig = await deps.resolveConfig(req.params.token);

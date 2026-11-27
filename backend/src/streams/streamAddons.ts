@@ -43,10 +43,10 @@ const SUPPORTED_SERVICES = {
   meteor:       ['realdebrid', 'alldebrid', 'torbox', 'premiumize'],
   mediafusion:  ['realdebrid', 'torbox', 'alldebrid', 'premiumize'],
   jackettio:    ['realdebrid', 'torbox', 'alldebrid', 'premiumize'],
-  knaben:       ['realdebrid', 'torbox', 'alldebrid', 'premiumize', 'debridlink'],
-  piratebay:    ['realdebrid', 'torbox', 'alldebrid', 'premiumize', 'debridlink'],
-  yts:          ['realdebrid', 'torbox', 'alldebrid', 'premiumize', 'debridlink'],
-  nyaa:         ['realdebrid', 'torbox', 'alldebrid', 'premiumize', 'debridlink'],
+  knaben:       ['realdebrid', 'torbox', 'alldebrid', 'premiumize', 'debridlink', 'offcloud'],
+  piratebay:    ['realdebrid', 'torbox', 'alldebrid', 'premiumize', 'debridlink', 'offcloud'],
+  yts:          ['realdebrid', 'torbox', 'alldebrid', 'premiumize', 'debridlink', 'offcloud'],
+  nyaa:         ['realdebrid', 'torbox', 'alldebrid', 'premiumize', 'debridlink', 'offcloud'],
 };
 
 function activePairs(config: any, addonId: any) {

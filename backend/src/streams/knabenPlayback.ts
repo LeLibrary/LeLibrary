@@ -9,6 +9,7 @@ const PROVIDERS = {
   alldebrid: { field: 'adApiKey' },
   premiumize: { field: 'pmApiKey' },
   debridlink: { field: 'dlApiKey' },
+  offcloud: { field: 'ocApiKey' },
 };
 const inFlight = new Map();
 const submittedHashes = new Map();
@@ -146,6 +147,48 @@ async function debridlink(apiKey, hash, name, season, episode, magnetUrl) {
   return null;
 }
 
+// Offcloud resolves a selected magnet from its global cache when possible,
+// otherwise it adds the magnet to the account and polls the history entry.
+// Nothing is added while browsing; only after a result is picked.
+async function offcloud(apiKey, hash, name, season, episode, magnetUrl) {
+  const base = 'https://offcloud.com/api';
+  const headers = { Authorization: `Bearer ${apiKey}` };
+  const magnet = magnetFor(hash, name, magnetUrl);
+  const pick = (files) => {
+    const list = (Array.isArray(files) ? files : [])
+      .map((file) => (typeof file === 'string'
+        ? { name: decodeURIComponent(String(file).split('/').pop() || ''), url: file, size: 0 }
+        : { name: file?.name || file?.filename || file?.path || '', url: file?.url || '', size: Number(file?.size || 0) || 0 }))
+      .filter((file) => file.url && file.name);
+    const chosen = choose(list, name, season, episode);
+    return chosen?.url || null;
+  };
+  // Instant path: a globally cached magnet needs no cloud add.
+  try {
+    const cached = await axios.post(`${base}/cache/download`, { url: magnet }, { headers, timeout: 25000, validateStatus: s => s < 500 });
+    const files = cached.data?.files || cached.data;
+    const url = pick(files);
+    if (url) return url;
+  } catch { /* not cached: fall through to the cloud add */ }
+
+  const added = await axios.post(`${base}/cloud`, { url: magnet }, { headers, timeout: 25000, validateStatus: s => s < 500 });
+  const id = added.data?.requestId != null ? String(added.data.requestId) : null;
+  if (!id) return null;
+  for (let i = 0; i < 10; i++) {
+    const history = await axios.get(`${base}/cloud/history`, { headers, timeout: 15000, validateStatus: s => s < 500 });
+    const row = (Array.isArray(history.data) ? history.data : []).find(item => String(item?.requestId) === id);
+    if (row) {
+      const explored = await axios.get(`${base}/cloud/explore/${encodeURIComponent(id)}`, {
+        headers, params: { format: 'detailed' }, timeout: 15000, validateStatus: s => s < 500,
+      });
+      const url = pick(explored.data?.files || explored.data);
+      if (url) return url;
+    }
+    await wait(1500);
+  }
+  return null;
+}
+
 async function resolveKnabenPlayback({ config, provider, hash, name, season, episode, magnet }) {
   if (!/^[a-f0-9]{40}$/i.test(String(hash || ''))) return null;
   const keyField = PROVIDERS[provider]?.field;
@@ -182,6 +225,7 @@ async function resolveKnabenPlayback({ config, provider, hash, name, season, epi
     if (provider === 'alldebrid') return alldebrid(apiKey, hash, name, season, episode, magnet);
     if (provider === 'premiumize') return premiumize(apiKey, hash, name, magnet);
     if (provider === 'debridlink') return debridlink(apiKey, hash, name, season, episode, magnet);
+    if (provider === 'offcloud') return offcloud(apiKey, hash, name, season, episode, magnet);
     return null;
   })();
   inFlight.set(lockKey, pending);
