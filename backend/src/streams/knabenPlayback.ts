@@ -189,4 +189,11 @@ async function resolveKnabenPlayback({ config, provider, hash, name, season, epi
   finally { setTimeout(() => { if (inFlight.get(lockKey) === pending) inFlight.delete(lockKey); }, 30_000); }
 }
 
-module.exports = { resolveKnabenPlayback };
+// Generic hash-based resolver shared by every indexer source (Knaben, The
+// Pirate Bay, YTS, Nyaa, self-host boxes): the hash identifies the torrent,
+// the provider account does the rest. Knaben keeps its historic name.
+async function resolveIndexerPlayback(input: any) {
+  return resolveKnabenPlayback(input);
+}
+
+module.exports = { resolveKnabenPlayback, resolveIndexerPlayback };

@@ -6,6 +6,10 @@ Notes for the current version. Every earlier version is on [GitHub Releases](htt
 
 ### New
 
+- **More stream sources, built in.** The setup page now has a stream marketplace that runs inside LeLibrary, so there is nothing to build in AIOStreams first: The Pirate Bay, YTS and Nyaa search alongside KNABEN, and every result still resolves through your own debrid account after you pick it. Playback stays a direct redirect to your provider, and nothing streams through LeLibrary.
+- **Your own indexer boxes.** If you run Jackett, Prowlarr or any Torznab or Newznab endpoint, paste its address and API key under Streams and it joins the same source list in your order. Both stay sealed and are never shown again. Boxes on your home network work when you self-host with `CUSTOM_ADDONS_ALLOW_PRIVATE=on`.
+- Streams and Formatting are now separate jobs: Streams holds the sources and your custom links, while the library playback filters (resolutions, qualities, files) live under Formatting with the badge packs and display style.
+
 - **Debrid-Link** is a new provider. Paste its private API key from debrid-link.com/webapp/apikey and every finished torrent in its seedbox becomes My Movies or My Series, with the same matching, fixes, collections and Home rows as the other providers. Playback uses Debrid-Link's own CDN link, and its provider badge and catalogue prefix (`dl-`) follow the rest of the setup. Torrentio and Comet receive the key for Trending and Popular streams, and a Knaben result can be resolved through Debrid-Link's seedbox after you pick it.
 - **AltMount, NZBDav and StremThru Newz** are new Usenet streaming services, each with its own tile under Services. LeLibrary reads their WebDAV library and streams playback through itself, so the server stays private. The WebDAV share login is enough; the service's own SABnzbd API key is optional and only used for its stream search.
 - Your own **WebDAV** server no longer needs `WEBDAV_SOURCE=on`. Only LAN addresses need `WEBDAV_ALLOW_PRIVATE=on`.
@@ -16,6 +20,8 @@ Notes for the current version. Every earlier version is on [GitHub Releases](htt
 - Hubs saved before it was added get the new folder on their next push, placed after Shows. Turn Hide anime on and the folder is left out with the rest of your anime.
 
 ### Fixes
+
+- The KNABEN tile no longer renders as a blank white square in the setup streams list.
 
 - Titles behind a release tag and an emoji prefix no longer keep the emoji (`[COMET] ... Undertone...` now searches `Undertone`), `S01.E02` episode markers are read as season 1 episode 2, and a trailing `Season 01` label is dropped from a series title. Failed rows are re-checked automatically after this parser change.
 - A low-vote same-year namesake (often a festival short) no longer wins over the feature with ten times the votes a year later. Existing matched libraries are re-checked once against the new rule.

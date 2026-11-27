@@ -12,6 +12,7 @@ import type { NuvioPlaybackDraft } from '@/features/setup/shared/nuvio-playback'
 import type { NuvioHideUnreleased } from '@/features/setup/shared/nuvio-library';
 import { libraryRowsEditConfig, type LibraryRowsDraft } from '@/features/setup/shared/library-rows';
 import type { CustomAddonRef } from '@/features/setup/shared/custom-addons';
+import type { IndexerBoxRef } from '@/features/setup/shared/indexer-boxes';
 import type { NuvioProfileRef, PlatformConnection } from '@/features/setup/full/platform-login';
 import type { PartialDraft } from '@/features/setup/partial/partial-draft';
 import type { FullDraft } from '@/features/setup/full/full-draft';
@@ -50,6 +51,7 @@ export interface TierSnapshot {
   nuvioHideUnreleased: NuvioHideUnreleased;
   libraryRows: LibraryRowsDraft;
   customAddons: CustomAddonRef[];
+  customIndexers: IndexerBoxRef[];
 }
 
 // What a tier page receives in edit mode. Pages stay in charge of their own
@@ -147,6 +149,7 @@ export function snapshotFromSaved(config: unknown, keys: Record<string, string>,
     nuvioHideUnreleased: drafts.nuvioHideUnreleased,
     libraryRows: drafts.libraryRows,
     customAddons: drafts.customAddons,
+    customIndexers: drafts.customIndexers,
   };
 }
 
@@ -225,6 +228,8 @@ export function editSaveBody(input: {
     libraryRowsConfig: libraryRowsEditConfig(current.libraryRows, saved.libraryRows),
     customAddons: current.customAddons,
     customAddonsTouched: !same(current.customAddons, saved.customAddons),
+    customIndexers: current.customIndexers,
+    customIndexersTouched: !same(current.customIndexers, saved.customIndexers),
     ...(input.connections ? { connections: input.connections } : {}),
   });
   if (input.tier === input.savedTier) return body;
@@ -305,6 +310,7 @@ export function snapshotToPartialDraft(snapshot: TierSnapshot): PartialDraft {
     nuvioHideUnreleased: snapshot.nuvioHideUnreleased,
     libraryRows: snapshot.libraryRows,
     customAddons: snapshot.customAddons,
+    customIndexers: snapshot.customIndexers,
     platform: snapshot.platform,
     pushConn: snapshot.connection,
   };
@@ -332,6 +338,7 @@ export function snapshotToFullDraft(snapshot: TierSnapshot): FullDraft {
     nuvioHideUnreleased: snapshot.nuvioHideUnreleased,
     libraryRows: snapshot.libraryRows,
     customAddons: snapshot.customAddons,
+    customIndexers: snapshot.customIndexers,
     pushConn: snapshot.connection,
   };
 }

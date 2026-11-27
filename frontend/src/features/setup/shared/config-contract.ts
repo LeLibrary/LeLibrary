@@ -238,6 +238,9 @@ export interface SetupConfigDraft {
   customPosterTemplate?: string;
   // Display names for the user's own stream addons (links live in keys).
   customAddons?: { id: string; name: string }[];
+  // Self-host indexer boxes: display name + box type live here, the URL and
+  // API key are sealed in keys (indexer1url/key, indexer2url/key).
+  customIndexers?: { id: string; name: string; type: string }[];
 }
 
 // Key field names match the legacy token fields so the resolver can reuse
@@ -262,6 +265,11 @@ export interface SetupKeysDraft {
   customAddon1?: string;
   customAddon2?: string;
   customAddon3?: string;
+  // Self-host indexer boxes (sealed, never revealed): box address + API key.
+  indexer1url?: string;
+  indexer1key?: string;
+  indexer2url?: string;
+  indexer2key?: string;
   // Self-host only: the user's own WebDAV server (sealed, never revealed).
   webdavUrl?: string;
   webdavUser?: string;
@@ -463,6 +471,7 @@ export function pruneConfig(draft: SetupConfigDraft): Record<string, unknown> {
   }
   if (draft.homeRows && draft.homeRows.length > 0) out.homeRows = [...draft.homeRows];
   if (draft.customAddons && draft.customAddons.length > 0) out.customAddons = draft.customAddons.map((row) => ({ ...row }));
+  if (draft.customIndexers && draft.customIndexers.length > 0) out.customIndexers = draft.customIndexers.map((row) => ({ ...row }));
   if (draft.posterProvider) out.posterProvider = draft.posterProvider;
   if (draft.customPosterTemplate && draft.customPosterTemplate.trim()) {
     out.customPosterTemplate = draft.customPosterTemplate.trim();

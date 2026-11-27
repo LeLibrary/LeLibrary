@@ -23,6 +23,7 @@ import { cleanNuvioPlayback, type NuvioPlaybackDraft } from '@/features/setup/sh
 import { cleanNuvioHideUnreleased, type NuvioHideUnreleased } from '@/features/setup/shared/nuvio-library';
 import { libraryRowsFromConfig, type LibraryRowsDraft } from '@/features/setup/shared/library-rows';
 import { cleanCustomAddons, type CustomAddonRef } from '@/features/setup/shared/custom-addons';
+import { cleanIndexerBoxes, type IndexerBoxRef } from '@/features/setup/shared/indexer-boxes';
 import { isRecord } from '@/features/setup/shared/is-record';
 
 // Maps a saved structural config (from GET /api/setup/:uuid/config or the
@@ -59,6 +60,7 @@ export interface SavedDrafts {
   nuvioHideUnreleased: NuvioHideUnreleased;
   libraryRows: LibraryRowsDraft;
   customAddons: CustomAddonRef[];
+  customIndexers: IndexerBoxRef[];
 }
 
 function asString(value: unknown): string {
@@ -143,6 +145,7 @@ export function applySavedConfig(saved: unknown): SavedDrafts {
     nuvioHideUnreleased: cleanNuvioHideUnreleased(config.nuvioHideUnreleased),
     libraryRows: libraryRowsFromConfig(config),
     customAddons: cleanCustomAddons(config.customAddons),
+    customIndexers: cleanIndexerBoxes((config as Record<string, unknown>)['customIndexers']),
     meta: {
       lang,
       sortBy,

@@ -368,7 +368,10 @@ async function buildDiscoveryStreams({ config, tmdbApiKey, type, id, lang, custo
   // independent after IMDb→TMDB resolution, so serialising them only adds cold
   // request latency.
   let knabenMetadata: any = Promise.resolve(null);
-  if (externalAddons.includes('knaben') && tmdbId) {
+  const needsTitle = externalAddons.includes('knaben')
+    || externalAddons.some((id: any) => ['piratebay', 'yts', 'nyaa'].includes(String(id)))
+    || externalAddons.some((id: any) => /^indexer-[12]$/.test(String(id)));
+  if (needsTitle && tmdbId) {
     // Start metadata lookup in parallel with all other external addons. A
     // slow TMDB response for KNABEN must not delay Torrentio, Comet, etc.
     knabenMetadata = time('tmdb:knaben-title', () => getMetadata(tmdbApiKey, tmdbId, type === 'movie' ? 'movie' : 'tv', lang))

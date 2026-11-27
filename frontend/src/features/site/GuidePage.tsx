@@ -51,7 +51,7 @@ const TOPICS: GuideTopic[] = [
     id: 'streams',
     title: 'Streams and formatting',
     summary: 'How stream rows read, the filters that trim them, and where extra sources come from.',
-    keywords: ['streams', 'format', 'formatting', 'preset', 'badges', 'filters', 'quality', 'resolution', 'size', 'cached', 'custom', 'addons', 'torrentio', 'comet', 'meteor', 'mediafusion', 'jackettio', 'knaben', 'aiostreams', 'zip', 'archive', 'http 400', 'blocked source'],
+    keywords: ['streams', 'format', 'formatting', 'preset', 'badges', 'filters', 'quality', 'resolution', 'size', 'cached', 'custom', 'addons', 'torrentio', 'comet', 'meteor', 'mediafusion', 'jackettio', 'knaben', 'piratebay', 'yts', 'nyaa', 'torznab', 'newznab', 'jackett', 'prowlarr', 'indexer', 'aiostreams', 'zip', 'archive', 'http 400', 'blocked source'],
   },
   {
     id: 'home',

@@ -2,6 +2,7 @@ import type { SetupKeysDraft } from '@/features/setup/shared/config-contract';
 import type { WatchlistDraftMap } from '@/features/setup/resolver/api';
 import type { PlatformConnection } from '@/features/setup/full/platform-login';
 import { customAddonKeyField, type CustomAddonRef } from '@/features/setup/shared/custom-addons';
+import { indexerKeyField, indexerUrlField, type IndexerBoxRef } from '@/features/setup/shared/indexer-boxes';
 import { isRecord } from '@/features/setup/shared/is-record';
 
 // Secrets typed before a setup exists (provider and artwork keys, the
@@ -78,4 +79,24 @@ export function withoutOrphanAddons(
     else dropped.add(ref.id);
   }
   return { customAddons: kept, addons: (addons ?? []).filter((id) => !dropped.has(id)) };
+}
+
+// Your own indexer boxes whose address or key was not kept (a reload) are
+// dropped the same way: a named box without its secrets can never answer.
+export function withoutOrphanIndexerBoxes(
+  customIndexers: IndexerBoxRef[] | undefined,
+  addons: string[] | undefined,
+  keys: SetupKeysDraft,
+): { customIndexers: IndexerBoxRef[]; addons: string[] } {
+  const kept: IndexerBoxRef[] = [];
+  const dropped = new Set<string>();
+  for (const ref of customIndexers ?? []) {
+    const urlField = indexerUrlField(ref.id);
+    const keyField = indexerKeyField(ref.id);
+    const url = urlField ? keys[urlField] : undefined;
+    const key = keyField ? keys[keyField] : undefined;
+    if (typeof url === 'string' && url.trim() && typeof key === 'string' && key.trim()) kept.push(ref);
+    else dropped.add(ref.id);
+  }
+  return { customIndexers: kept, addons: (addons ?? []).filter((id) => !dropped.has(id)) };
 }
