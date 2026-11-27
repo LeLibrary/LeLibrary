@@ -42,3 +42,24 @@ describe('your own indexer boxes', () => {
     expect(clear?.config).toMatchObject({ customIndexers: [] });
   });
 });
+
+describe('search time limit', () => {
+  const base = { savedName: 'Home', savedTier: 'partial' as const, tier: 'partial' as const, providerServices: [], clearKeys: [] as string[] };
+  it('saves a preset, and clearing back to Balanced drops the field', () => {
+    const saved = snapshotFromSaved({}, {}, 'Home');
+    const picked = { ...saved, externalTimeoutMs: 3000 };
+    const body = editSaveBody({ current: picked, saved, ...base });
+    expect(body?.config).toMatchObject({ externalTimeoutMs: 3000 });
+
+    const back = { ...picked, externalTimeoutMs: undefined };
+    const cleared = editSaveBody({ current: back, saved: picked, ...base });
+    expect(cleared?.config ?? {}).not.toHaveProperty('externalTimeoutMs');
+    expect(cleared?.clearConfig).toContain('externalTimeoutMs');
+  });
+
+  it('an untouched setup sends no timeout field', () => {
+    const saved = snapshotFromSaved({}, {}, 'Home');
+    const body = editSaveBody({ current: { ...saved }, saved, ...base });
+    expect(body).toBeNull();
+  });
+});

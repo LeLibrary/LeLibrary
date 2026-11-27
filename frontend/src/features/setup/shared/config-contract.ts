@@ -210,6 +210,9 @@ export interface SetupConfigDraft {
   filterMaxSize?: number;
   filterCachedOnly?: boolean;
   streamAddons?: string[];
+  // Per-setup external scrape timeout in ms. Absent = operator default.
+  // Only ever shortens the server budget, never exceeds it.
+  externalTimeoutMs?: number | undefined;
   customStreams?: CustomStreamRow[];
   // Settle In home model (7-step Content Builder): the library browser
   // selection plus the eight legacy toggle rows. All backend-live except
@@ -541,6 +544,9 @@ export function pruneConfig(draft: SetupConfigDraft): Record<string, unknown> {
   }
   if (draft.filterCachedOnly === true) out.filterCachedOnly = true;
   if (draft.streamAddons && draft.streamAddons.length > 0) out.streamAddons = [...draft.streamAddons];
+  if (typeof draft.externalTimeoutMs === 'number' && Number.isFinite(draft.externalTimeoutMs) && draft.externalTimeoutMs > 0) {
+    out.externalTimeoutMs = Math.round(draft.externalTimeoutMs);
+  }
   if (draft.customStreams && draft.customStreams.length > 0) {
     out.customStreams = draft.customStreams.map((row) => ({ ...row }));
   }

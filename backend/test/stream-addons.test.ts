@@ -41,6 +41,16 @@ test('Jackettio is offered as a curated external stream addon', () => {
   assert.ok(ADDON_LIST.some(addon => addon.id === 'jackettio' && addon.name === 'Jackettio'));
 });
 
+test('Per-setup external timeout only shortens the operator budget', () => {
+  const { resolveExternalBudget, EXTERNAL_TIME_BUDGET_MS } = streamAddons;
+  assert.equal(resolveExternalBudget(3000, 6000), 3000);
+  assert.equal(resolveExternalBudget(10000, 6000), 6000);
+  assert.equal(resolveExternalBudget(100, 6000), 2000);
+  assert.equal(resolveExternalBudget(undefined, 9000), 9000);
+  assert.equal(resolveExternalBudget('junk', undefined), undefined);
+  assert.ok(EXTERNAL_TIME_BUDGET_MS >= 4000 && EXTERNAL_TIME_BUDGET_MS <= 15000);
+});
+
 test('KNABEN duplicate infohashes yield one stream per active debrid provider', async () => {
   const axios = require('axios');
   const cache = require('../src/runtime/cache.ts');

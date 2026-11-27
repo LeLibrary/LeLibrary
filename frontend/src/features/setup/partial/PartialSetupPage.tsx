@@ -38,6 +38,7 @@ import { HomeRowsSection } from '@/features/setup/full/HomeRowsSection';
 import { useCustomAddonActions, type CustomAddonRef } from '@/features/setup/shared/custom-addons';
 import { useIndexerBoxActions, type IndexerBoxRef } from '@/features/setup/shared/indexer-boxes';
 import { IndexerBoxesSection } from '@/features/setup/full/IndexerBoxesSection';
+import { TimeoutPresetSection } from '@/features/setup/full/TimeoutPresetSection';
 import { ContentFiltersSection } from '@/features/setup/shared/ContentFiltersSection';
 import { FavouritesSection } from '@/features/setup/shared/FavouritesSection';
 import { contentFilterSummaryParts } from '@/features/setup/shared/content-filters';
@@ -187,6 +188,7 @@ export function PartialSetupPage({ edit, previewOpen }: { edit?: EditMode; previ
     custom: customIndexers, setCustom: setCustomIndexers, setKeys, addons, setAddons,
     onRemoveKey: edit?.onRemoveKey,
   });
+  const [externalTimeoutMs, setExternalTimeoutMs] = useState<number | undefined>(restored?.externalTimeoutMs);
   // Where this setup is watched, and the login the end-of-flow push uses.
   // Settle In has no Destination step, so the player is chosen on the publish
   // desk; it still has to survive a refresh like every other choice.
@@ -242,9 +244,9 @@ export function PartialSetupPage({ edit, previewOpen }: { edit?: EditMode; previ
       name, keys, formatting, posters, homeRows,
       filterSets, mediaSets,
       meta, badgePack, customBadgeUrl, watchlist,
-      addons, customStreams, nuvioPlayback, nuvioHideUnreleased, libraryRows, customAddons, customIndexers, platform, pushConn: connection,
+      addons, customStreams, nuvioPlayback, nuvioHideUnreleased, libraryRows, customAddons, customIndexers, externalTimeoutMs, platform, pushConn: connection,
     });
-  }, [edit, name, keys, formatting, posters, homeRows, filterSets, mediaSets, meta, badgePack, customBadgeUrl, watchlist, addons, customStreams, nuvioPlayback, nuvioHideUnreleased, libraryRows, customAddons, customIndexers, platform, connection]);
+  }, [edit, name, keys, formatting, posters, homeRows, filterSets, mediaSets, meta, badgePack, customBadgeUrl, watchlist, addons, customStreams, nuvioPlayback, nuvioHideUnreleased, libraryRows, customAddons, customIndexers, externalTimeoutMs, platform, connection]);
 
   useRestoreToast(!edit && restored !== null && partialDraftHasContent(restored));
 
@@ -252,7 +254,7 @@ export function PartialSetupPage({ edit, previewOpen }: { edit?: EditMode; previ
   useEditSnapshot(edit, seed ? {
     ...seed, name, keys, platform, connection, posters, formatting,
     badgePack: badgeForSnapshot(seed, badgePack, customBadgeUrl, (id) => BADGE_PACKS.find((entry) => entry.id === id)?.url ?? ''),
-    meta, filterSets, mediaSets, homeRows, homeOrder, addons, customStreams, nuvioPlayback, nuvioHideUnreleased, libraryRows, customAddons, customIndexers,
+    meta, filterSets, mediaSets, homeRows, homeOrder, addons, customStreams, nuvioPlayback, nuvioHideUnreleased, libraryRows, customAddons, customIndexers, externalTimeoutMs,
   } : (null as never));
 
   // Revealing a saved key fills this page's own field (the eye on an empty
@@ -283,6 +285,7 @@ export function PartialSetupPage({ edit, previewOpen }: { edit?: EditMode; previ
     setLibraryRows(EMPTY_LIBRARY_ROWS);
     setCustomAddons([]);
     setCustomIndexers([]);
+    setExternalTimeoutMs(undefined);
     setConnection(null);
     setConfirmReset(false);
     clearPartialDraft();
@@ -318,6 +321,7 @@ export function PartialSetupPage({ edit, previewOpen }: { edit?: EditMode; previ
         streamAddons: addons,
         customAddons,
         customIndexers,
+        ...(externalTimeoutMs ? { externalTimeoutMs } : {}),
         customStreams,
         lang: meta.lang,
         sortBy: meta.sortBy,
@@ -508,6 +512,7 @@ export function PartialSetupPage({ edit, previewOpen }: { edit?: EditMode; previ
             <Accordion title="Streams" icon="🎚️"
               summary={addons.length + customAddons.length + customIndexers.length > 0 ? ['Extra sources on'] : ['Library only']}>
               <h3 className="qs-sub"><strong>Stream sources</strong><span>Search beyond your library</span></h3>
+              <TimeoutPresetSection value={externalTimeoutMs} onChange={setExternalTimeoutMs} />
               <StreamAddonsSection
                 selected={addons} onChange={setAddons}
                 custom={customAddons} onAddCustom={customAddonActions.add} onRemoveCustom={customAddonActions.remove}

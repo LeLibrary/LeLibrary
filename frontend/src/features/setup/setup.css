@@ -850,7 +850,7 @@ details.source-group[open] .source-group-items { max-height: 340px; overflow-y: 
 .stream-addon-copy strong { font-size: 0.84rem; }
 .stream-addon-copy small { margin-top: 2px; color: var(--muted); font-size: 0.68rem; }
 .stream-addon-toggle { padding: 7px 14px; border: 1px solid var(--border); border-radius: 8px; background: transparent; color: var(--muted); font: inherit; font-size: 0.74rem; font-weight: 700; cursor: pointer; }
-.stream-addon-row.enabled .stream-addon-toggle { border-color: rgba(245,158,11,.5); color: var(--amber); }
+.stream-addon-row.enabled .stream-addon-toggle, .stream-addon-toggle.enabled { border-color: rgba(245,158,11,.5); color: var(--amber); }
 .addon-order { display: flex; gap: 4px; }
 .addon-order .eye-btn { width: 30px; height: 30px; }
 .cs-requirement { padding: 10px 14px; margin-bottom: 12px; border: 1px solid var(--border); border-radius: 9px; color: var(--muted); font-size: 0.76rem; }

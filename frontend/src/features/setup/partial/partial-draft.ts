@@ -69,6 +69,8 @@ export interface PartialDraft {
   customAddons?: CustomAddonRef[];
   // Self-host indexer boxes (address + key travel with the keys).
   customIndexers?: IndexerBoxRef[];
+  // Per-setup external scrape timeout in ms (absent = operator default).
+  externalTimeoutMs?: number | undefined;
   // The player chosen on the publish desk, and the login that push uses.
   platform?: 'nuvio' | 'stremio';
   pushConn?: PlatformConnection | null;

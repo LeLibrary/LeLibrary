@@ -68,6 +68,8 @@ export interface FullDraft {
   customAddons?: CustomAddonRef[];
   // Self-host indexer boxes (address + key travel with the keys).
   customIndexers?: IndexerBoxRef[];
+  // Per-setup external scrape timeout in ms (absent = operator default).
+  externalTimeoutMs?: number | undefined;
   pushConn: PlatformConnection | null;
 }
 

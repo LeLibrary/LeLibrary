@@ -56,6 +56,8 @@ export interface SavedDrafts {
   packs: string[];
   addons: string[];
   customStreams: CustomStreamRow[];
+  // Per-setup external scrape timeout in ms (absent = operator default).
+  externalTimeoutMs: number | undefined;
   nuvioPlayback: NuvioPlaybackDraft;
   nuvioHideUnreleased: NuvioHideUnreleased;
   libraryRows: LibraryRowsDraft;
@@ -98,6 +100,11 @@ export function cleanHomeRowDocs(value: unknown): HomeRowDoc[] {
 function cleanCustomStreams(value: unknown): CustomStreamRow[] {
   if (!Array.isArray(value)) return [];
   return value.filter((entry): entry is CustomStreamRow => isRecord(entry) && typeof entry['url'] === 'string');
+}
+
+function cleanTimeoutMs(value: unknown): number | undefined {
+  const num = typeof value === 'number' ? value : Number(value);
+  return Number.isFinite(num) && num > 0 ? Math.round(num) : undefined;
 }
 
 const PRESET_IDS: Set<string> = new Set(STREAM_PRESETS.map((preset) => preset.id));
@@ -146,6 +153,7 @@ export function applySavedConfig(saved: unknown): SavedDrafts {
     libraryRows: libraryRowsFromConfig(config),
     customAddons: cleanCustomAddons(config.customAddons),
     customIndexers: cleanIndexerBoxes((config as Record<string, unknown>)['customIndexers']),
+    externalTimeoutMs: cleanTimeoutMs(config.externalTimeoutMs),
     meta: {
       lang,
       sortBy,

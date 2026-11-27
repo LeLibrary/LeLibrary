@@ -53,6 +53,9 @@ function publicStreamCacheKey({ config, type, id, userKey, externalAddons, custo
     // Same for self-host indexer boxes: a changed URL or key is a new cache.
     ...[1, 2].map((slot) => (typeof config?.[`indexer${slot}url`] === 'string' && config[`indexer${slot}url`]
       ? require('../streams/aiostreams.ts').connectorFingerprint(`${config[`indexer${slot}url`]}|${config[`indexer${slot}key`] || ''}`) : '')),
+    // A setup timeout only joins the key when set, so default setups keep
+    // their existing cached rows instead of missing once after this ships.
+    ...(Number(config?.externalTimeoutMs) > 0 ? [`timeout:${config.externalTimeoutMs}`] : []),
   ].join('|'));
   return cache.makeKey('stream', type, id, '', '', userKey + addonFp + discoveryStreamKeyParts(config).fmtFp, matchVersion());
 }
@@ -65,8 +68,14 @@ async function getPublicStreams({ config, tmdbApiKey, type, id, lang, customStre
   let pending = publicStreamInFlight.get(discKey);
   if (!pending) {
     pending = (async () => {
+      // A setup's own timeout preset can only shorten the operator budget,
+      // never exceed it (resolveExternalBudget clamps). It rides the request
+      // policy so every external source shares the shorter deadline.
+      const { resolveExternalBudget } = require('../streams/streamAddons.ts');
+      const budget = resolveExternalBudget(config?.externalTimeoutMs, requestPolicy?.externalMs);
+      const policy = budget == null ? requestPolicy : { ...(requestPolicy || {}), externalMs: budget };
       const { streams, ownedCount, externalCount } = await buildDiscoveryStreams({
-        config, tmdbApiKey, type, id, lang, customStreams, userKey, externalAddons, requestPolicy,
+        config, tmdbApiKey, type, id, lang, customStreams, userKey, externalAddons, requestPolicy: policy,
         runtime: { aioStreams, trace, token, origin },
       });
       const result = { streams };

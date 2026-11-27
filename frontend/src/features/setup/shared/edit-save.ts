@@ -72,6 +72,8 @@ export interface EditSaveInput {
   customAddonsTouched?: boolean;
   customIndexers?: { id: string; name: string; type: string }[];
   customIndexersTouched?: boolean;
+  externalTimeoutMs?: number | undefined;
+  externalTimeoutMsTouched?: boolean;
   // Simkl / AniList / Trakt connects and disconnects made on the page (v6):
   // the server commits them inside this save.
   connections?: StagedConnections;
@@ -234,6 +236,11 @@ export function buildEditSaveBody(input: EditSaveInput): Record<string, unknown>
   if (input.customAddonsTouched) config.customAddons = (input.customAddons ?? []).map((row) => ({ ...row }));
   // An empty list is explicit: it removes the last indexer box.
   if (input.customIndexersTouched) config.customIndexers = (input.customIndexers ?? []).map((row) => ({ ...row }));
+  // Back to Balanced (absent): clear the saved value so the old one cannot linger.
+  if (input.externalTimeoutMsTouched) {
+    Object.assign(config, pruneConfig({ externalTimeoutMs: input.externalTimeoutMs ?? undefined }));
+    if (input.externalTimeoutMs == null) clearConfig.push('externalTimeoutMs');
+  }
 
   if (Object.keys(config).length > 0) body.config = config;
   if (clearConfig.length > 0) body.clearConfig = clearConfig;

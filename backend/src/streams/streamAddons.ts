@@ -452,6 +452,16 @@ function indexerBoxRef(config: any, id: any): any {
   return list.find((row: any) => row && row.id === id) || null;
 }
 
+// Per-setup external timeout (the Streams box preset). A setup can only
+// shorten the operator budget, never exceed it: the value is clamped to
+// [2000, EXTERNAL_TIME_BUDGET_MS]. Anything else falls back to the caller's
+// budget (the client integration policy, else the operator default). Pure.
+function resolveExternalBudget(setupMs: any, fallbackMs: any): any {
+  const wanted = Number(setupMs);
+  if (Number.isFinite(wanted) && wanted > 0) return Math.max(2000, Math.min(EXTERNAL_TIME_BUDGET_MS, wanted));
+  return fallbackMs;
+}
+
 async function fetchExternalStreams(addonIds: any, config: any, type: any, ttId: string | undefined, timeBudgetMs = EXTERNAL_TIME_BUDGET_MS, runtime: any = {}) {
   const AIOSTREAMS_ID = 'aiostreams';
   if (!ttId) return [];
@@ -552,6 +562,8 @@ async function fetchExternalStreams(addonIds: any, config: any, type: any, ttId:
 }
 
 export interface StreamAddonsApi {
+  EXTERNAL_TIME_BUDGET_MS: any;
+  resolveExternalBudget: any;
   CUSTOM_ADDON_IDS: any;
   MAX_CUSTOM_ADDONS: any;
   customAddonSlot: any;
@@ -569,6 +581,8 @@ export interface StreamAddonsApi {
 }
 
 module.exports = {
+  EXTERNAL_TIME_BUDGET_MS,
+  resolveExternalBudget,
   unavailableStreamAddons,
   CUSTOM_ADDON_IDS,
   MAX_CUSTOM_ADDONS,

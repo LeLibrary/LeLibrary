@@ -52,6 +52,7 @@ export interface TierSnapshot {
   libraryRows: LibraryRowsDraft;
   customAddons: CustomAddonRef[];
   customIndexers: IndexerBoxRef[];
+  externalTimeoutMs: number | undefined;
 }
 
 // What a tier page receives in edit mode. Pages stay in charge of their own
@@ -150,6 +151,7 @@ export function snapshotFromSaved(config: unknown, keys: Record<string, string>,
     libraryRows: drafts.libraryRows,
     customAddons: drafts.customAddons,
     customIndexers: drafts.customIndexers,
+    externalTimeoutMs: drafts.externalTimeoutMs,
   };
 }
 
@@ -230,6 +232,8 @@ export function editSaveBody(input: {
     customAddonsTouched: !same(current.customAddons, saved.customAddons),
     customIndexers: current.customIndexers,
     customIndexersTouched: !same(current.customIndexers, saved.customIndexers),
+    externalTimeoutMs: current.externalTimeoutMs,
+    externalTimeoutMsTouched: current.externalTimeoutMs !== saved.externalTimeoutMs,
     ...(input.connections ? { connections: input.connections } : {}),
   });
   if (input.tier === input.savedTier) return body;
@@ -311,6 +315,7 @@ export function snapshotToPartialDraft(snapshot: TierSnapshot): PartialDraft {
     libraryRows: snapshot.libraryRows,
     customAddons: snapshot.customAddons,
     customIndexers: snapshot.customIndexers,
+    externalTimeoutMs: snapshot.externalTimeoutMs,
     platform: snapshot.platform,
     pushConn: snapshot.connection,
   };
@@ -339,6 +344,7 @@ export function snapshotToFullDraft(snapshot: TierSnapshot): FullDraft {
     libraryRows: snapshot.libraryRows,
     customAddons: snapshot.customAddons,
     customIndexers: snapshot.customIndexers,
+    externalTimeoutMs: snapshot.externalTimeoutMs,
     pushConn: snapshot.connection,
   };
 }

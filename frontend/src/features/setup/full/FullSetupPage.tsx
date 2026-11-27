@@ -33,6 +33,7 @@ import { HomeRowsSection } from '@/features/setup/full/HomeRowsSection';
 import { useCustomAddonActions, type CustomAddonRef } from '@/features/setup/shared/custom-addons';
 import { useIndexerBoxActions, type IndexerBoxRef } from '@/features/setup/shared/indexer-boxes';
 import { IndexerBoxesSection } from '@/features/setup/full/IndexerBoxesSection';
+import { TimeoutPresetSection } from '@/features/setup/full/TimeoutPresetSection';
 import { ContentFiltersSection } from '@/features/setup/shared/ContentFiltersSection';
 import { FavouritesSection } from '@/features/setup/shared/FavouritesSection';
 import { contentFilterSummaryParts } from '@/features/setup/shared/content-filters';
@@ -197,6 +198,7 @@ export function FullSetupPage({ edit, previewOpen }: { edit?: EditMode; previewO
     custom: customAddons, setCustom: setCustomAddons, setKeys, addons, setAddons,
     onRemoveKey: edit?.onRemoveKey,
   });
+  const [externalTimeoutMs, setExternalTimeoutMs] = useState<number | undefined>(restored?.externalTimeoutMs);
   const [customIndexers, setCustomIndexers] = useState<IndexerBoxRef[]>(restored?.customIndexers ?? []);
   const indexerBoxActions = useIndexerBoxActions({
     custom: customIndexers, setCustom: setCustomIndexers, setKeys, addons, setAddons,
@@ -239,9 +241,9 @@ export function FullSetupPage({ edit, previewOpen }: { edit?: EditMode; previewO
     saveFullDraft({
       platform, rdCatalog, name, keys, formatting, posters, homeRows,
       badgePack, customBadgeUrl, collections, packs, meta, filterSets,
-      addons, customStreams, nuvioPlayback, nuvioHideUnreleased, libraryRows, customAddons, customIndexers, watchlist, pushConn,
+      addons, customStreams, nuvioPlayback, nuvioHideUnreleased, libraryRows, customAddons, customIndexers, externalTimeoutMs, watchlist, pushConn,
     });
-  }, [edit, platform, rdCatalog, name, keys, formatting, posters, homeRows, badgePack, customBadgeUrl, collections, packs, meta, filterSets, addons, customStreams, nuvioPlayback, nuvioHideUnreleased, libraryRows, customAddons, customIndexers, watchlist, pushConn]);
+  }, [edit, platform, rdCatalog, name, keys, formatting, posters, homeRows, badgePack, customBadgeUrl, collections, packs, meta, filterSets, addons, customStreams, nuvioPlayback, nuvioHideUnreleased, libraryRows, customAddons, customIndexers, externalTimeoutMs, watchlist, pushConn]);
 
   useRestoreToast(!edit && restored !== null && fullDraftHasContent(restored));
 
@@ -249,7 +251,7 @@ export function FullSetupPage({ edit, previewOpen }: { edit?: EditMode; previewO
   useEditSnapshot(edit, seed ? {
     ...seed, name, keys, platform, rdCatalog, connection: pushConn, posters, formatting,
     badgePack: badgeForSnapshot(seed, badgePack, customBadgeUrl, (id) => BADGE_PACKS.find((entry) => entry.id === id)?.url ?? ''),
-    meta, filterSets, homeRows, homeOrder, collections, packs, addons, customStreams, nuvioPlayback, nuvioHideUnreleased, libraryRows, customAddons, customIndexers,
+    meta, filterSets, homeRows, homeOrder, collections, packs, addons, customStreams, nuvioPlayback, nuvioHideUnreleased, libraryRows, customAddons, customIndexers, externalTimeoutMs,
   } : (null as never));
 
   // Revealing a saved key fills this page's own field (the eye on an empty
@@ -282,6 +284,7 @@ export function FullSetupPage({ edit, previewOpen }: { edit?: EditMode; previewO
     setLibraryRows(EMPTY_LIBRARY_ROWS);
     setCustomAddons([]);
     setCustomIndexers([]);
+    setExternalTimeoutMs(undefined);
     setWatchlist({});
     setPushConn(null);
     setConfirmReset(false);
@@ -337,6 +340,7 @@ export function FullSetupPage({ edit, previewOpen }: { edit?: EditMode; previewO
         streamAddons: addons,
         customAddons,
         customIndexers,
+        ...(externalTimeoutMs ? { externalTimeoutMs } : {}),
         customStreams,
       })),
       keys: Object.keys(watchlistKeys).length > 0
@@ -504,6 +508,7 @@ export function FullSetupPage({ edit, previewOpen }: { edit?: EditMode; previewO
             <Accordion title="Streams" icon="🎚️"
               summary={addons.length + customAddons.length + customIndexers.length > 0 ? ['Extra sources on'] : ['Library only']}>
               <h3 className="qs-sub"><strong>Stream sources</strong><span>Search beyond your library</span></h3>
+              <TimeoutPresetSection value={externalTimeoutMs} onChange={setExternalTimeoutMs} />
               <StreamAddonsSection
                 selected={addons} onChange={setAddons}
                 custom={customAddons} onAddCustom={customAddonActions.add} onRemoveCustom={customAddonActions.remove}
