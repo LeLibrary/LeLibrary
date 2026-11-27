@@ -62,4 +62,18 @@ describe('search time limit', () => {
     const body = editSaveBody({ current: { ...saved }, saved, ...base });
     expect(body).toBeNull();
   });
+
+  it('saves preferred groups and caps, and clearing drops them', () => {
+    const saved = snapshotFromSaved({}, {}, 'Home');
+    const picked = { ...saved, preferredGroups: ['FLUX', 'KITSUNE'], maxPerResolution: { '4k': 2, '1080p': 4 } };
+    const body = editSaveBody({ current: picked, saved, ...base });
+    expect(body?.config).toMatchObject({ preferredGroups: ['FLUX', 'KITSUNE'], maxPerResolution: { '4k': 2, '1080p': 4 } });
+
+    const back = { ...picked, preferredGroups: [], maxPerResolution: {} };
+    const cleared = editSaveBody({ current: back, saved: picked, ...base });
+    expect(cleared?.config ?? {}).not.toHaveProperty('preferredGroups');
+    expect(cleared?.config ?? {}).not.toHaveProperty('maxPerResolution');
+    expect(cleared?.clearConfig).toContain('preferredGroups');
+    expect(cleared?.clearConfig).toContain('maxPerResolution');
+  });
 });

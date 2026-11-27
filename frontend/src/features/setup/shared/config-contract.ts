@@ -213,6 +213,11 @@ export interface SetupConfigDraft {
   // Per-setup external scrape timeout in ms. Absent = operator default.
   // Only ever shortens the server budget, never exceeds it.
   externalTimeoutMs?: number | undefined;
+  // Preferred release groups, in order (issue #26). Empty/absent = off.
+  preferredGroups?: string[] | undefined;
+  // Max external results per resolution bucket (issue #25 follow-up).
+  // Absent/empty = unlimited. Owned copies are never capped.
+  maxPerResolution?: Record<string, number> | undefined;
   customStreams?: CustomStreamRow[];
   // Settle In home model (7-step Content Builder): the library browser
   // selection plus the eight legacy toggle rows. All backend-live except
@@ -546,6 +551,18 @@ export function pruneConfig(draft: SetupConfigDraft): Record<string, unknown> {
   if (draft.streamAddons && draft.streamAddons.length > 0) out.streamAddons = [...draft.streamAddons];
   if (typeof draft.externalTimeoutMs === 'number' && Number.isFinite(draft.externalTimeoutMs) && draft.externalTimeoutMs > 0) {
     out.externalTimeoutMs = Math.round(draft.externalTimeoutMs);
+  }
+  if (draft.preferredGroups && draft.preferredGroups.length > 0) {
+    out.preferredGroups = draft.preferredGroups.map((g) => String(g)).filter((g) => g.trim()).slice(0, 20);
+  }
+  if (draft.maxPerResolution && typeof draft.maxPerResolution === 'object') {
+    const caps: Record<string, number> = {};
+    for (const [k, v] of Object.entries(draft.maxPerResolution)) {
+      const key = String(k).toLowerCase();
+      const n = Math.floor(Number(v));
+      if (['4k', '1080p', '720p', 'other'].includes(key) && Number.isFinite(n) && n > 0) caps[key] = n;
+    }
+    if (Object.keys(caps).length > 0) out.maxPerResolution = caps;
   }
   if (draft.customStreams && draft.customStreams.length > 0) {
     out.customStreams = draft.customStreams.map((row) => ({ ...row }));

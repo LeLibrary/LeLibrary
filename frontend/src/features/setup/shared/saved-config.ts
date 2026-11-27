@@ -58,6 +58,10 @@ export interface SavedDrafts {
   customStreams: CustomStreamRow[];
   // Per-setup external scrape timeout in ms (absent = operator default).
   externalTimeoutMs: number | undefined;
+  // Preferred release groups, in order (absent/empty = off).
+  preferredGroups: string[];
+  // Max external results per resolution bucket (absent/empty = unlimited).
+  maxPerResolution: Record<string, number>;
   nuvioPlayback: NuvioPlaybackDraft;
   nuvioHideUnreleased: NuvioHideUnreleased;
   libraryRows: LibraryRowsDraft;
@@ -107,6 +111,28 @@ function cleanTimeoutMs(value: unknown): number | undefined {
   return Number.isFinite(num) && num > 0 ? Math.round(num) : undefined;
 }
 
+function cleanGroupList(value: unknown): string[] {
+  if (!Array.isArray(value)) return [];
+  const out: string[] = [];
+  for (const entry of value) {
+    const g = String(entry ?? '').trim().toUpperCase();
+    if (g && g.length <= 24 && !out.includes(g)) out.push(g);
+    if (out.length >= 20) break;
+  }
+  return out;
+}
+
+function cleanResCaps(value: unknown): Record<string, number> {
+  if (!value || typeof value !== 'object' || Array.isArray(value)) return {};
+  const out: Record<string, number> = {};
+  for (const [k, v] of Object.entries(value as Record<string, unknown>)) {
+    const key = String(k).toLowerCase();
+    const n = Math.floor(Number(v));
+    if (['4k', '1080p', '720p', 'other'].includes(key) && Number.isFinite(n) && n > 0) out[key] = n;
+  }
+  return out;
+}
+
 const PRESET_IDS: Set<string> = new Set(STREAM_PRESETS.map((preset) => preset.id));
 const BADGE_IDS: Set<string> = new Set(BADGE_PACKS.map((pack) => pack.id));
 
@@ -154,6 +180,8 @@ export function applySavedConfig(saved: unknown): SavedDrafts {
     customAddons: cleanCustomAddons(config.customAddons),
     customIndexers: cleanIndexerBoxes((config as Record<string, unknown>)['customIndexers']),
     externalTimeoutMs: cleanTimeoutMs(config.externalTimeoutMs),
+    preferredGroups: cleanGroupList(config.preferredGroups),
+    maxPerResolution: cleanResCaps(config.maxPerResolution),
     meta: {
       lang,
       sortBy,

@@ -71,6 +71,10 @@ export interface PartialDraft {
   customIndexers?: IndexerBoxRef[];
   // Per-setup external scrape timeout in ms (absent = operator default).
   externalTimeoutMs?: number | undefined;
+  // Preferred release groups, in order (absent = off).
+  preferredGroups?: string[];
+  // Max external results per resolution bucket (absent = unlimited).
+  maxPerResolution?: Record<string, number>;
   // The player chosen on the publish desk, and the login that push uses.
   platform?: 'nuvio' | 'stremio';
   pushConn?: PlatformConnection | null;

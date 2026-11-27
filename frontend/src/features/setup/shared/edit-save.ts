@@ -74,6 +74,10 @@ export interface EditSaveInput {
   customIndexersTouched?: boolean;
   externalTimeoutMs?: number | undefined;
   externalTimeoutMsTouched?: boolean;
+  preferredGroups?: string[];
+  preferredGroupsTouched?: boolean;
+  maxPerResolution?: Record<string, number>;
+  maxPerResolutionTouched?: boolean;
   // Simkl / AniList / Trakt connects and disconnects made on the page (v6):
   // the server commits them inside this save.
   connections?: StagedConnections;
@@ -240,6 +244,16 @@ export function buildEditSaveBody(input: EditSaveInput): Record<string, unknown>
   if (input.externalTimeoutMsTouched) {
     Object.assign(config, pruneConfig({ externalTimeoutMs: input.externalTimeoutMs ?? undefined }));
     if (input.externalTimeoutMs == null) clearConfig.push('externalTimeoutMs');
+  }
+  // An emptied list drops the saved groups; emptied caps drop the saved caps.
+  if (input.preferredGroupsTouched) {
+    const groups = (input.preferredGroups ?? []).map((g) => String(g)).filter((g) => g.trim()).slice(0, 20);
+    if (groups.length > 0) config.preferredGroups = groups;
+    else clearConfig.push('preferredGroups');
+  }
+  if (input.maxPerResolutionTouched) {
+    Object.assign(config, pruneConfig({ maxPerResolution: input.maxPerResolution ?? undefined }));
+    if (!input.maxPerResolution || Object.keys(input.maxPerResolution).length === 0) clearConfig.push('maxPerResolution');
   }
 
   if (Object.keys(config).length > 0) body.config = config;
