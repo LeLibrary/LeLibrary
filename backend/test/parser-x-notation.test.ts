@@ -60,3 +60,12 @@ test('resolutions and codecs are not episodes', () => {
 });
 
 export interface ParserXNotationTestModule {};
+
+test('Sxx.Eyy with a dot resolves the episode and its title', () => {
+  const info = guessMediaInfo('Loki - S01.E02 - The Variant 2160p UHD BDRip DV HDR10 x265 TrueHD Atmos 7.1 Kira [SEV].mkv');
+  assert.equal(info.title, 'Loki');
+  assert.equal(info.isSeries, true);
+  assert.equal(info.season, 1);
+  assert.equal(info.episode, 2);
+  assert.equal(info.episodeTitle, 'The Variant');
+});

@@ -57,7 +57,7 @@ function selectFilmYear(value, candidates, techCut) {
 // Episode numbers are padded to three digits by some sources (Pokemon
 // `S19E049`), so a two-digit limit used to read them as episode 4 and left the
 // last digit behind as an "episode title". Keep ranges three digits too.
-const EP_RE = /[Ss](\d{1,2})[Ee](\d{1,3})(?:[-–][Ee]?(\d{1,3})|[Ee](\d{1,3}))?/;
+const EP_RE = /[Ss](\d{1,2})[\s._-]?[Ee](\d{1,3})(?:[-–][Ee]?(\d{1,3})|[Ee](\d{1,3}))?/;
 
 // Scene "1x02" / "2x13-14" numbering (no S/E prefix). The \b guards keep
 // resolutions ("1920x1080") and codecs ("x264") out: neither offers a word
@@ -193,8 +193,15 @@ function guessMediaInfo(raw) {
   const hasCJK       = CJK_RE.test(name);
 
   // A leading emoji or symbol ("📄.Title.2004") is not part of the title.
-  name = name.replace(/^[\p{Extended_Pictographic}\p{So}\uFE0F\s._-]+(?=\S)/u, '').trim();
-  name = name.replace(/^\[[^\]]{1,50}\]\s*/, '').trim();
+  // Do it in a small loop around bracketed release tags: "[COMET] 📄 Title"
+  // used to strip the tag first in one pass and leave the emoji as the first
+  // title word, poisoning the TMDB search query.
+  for (let pass = 0; pass < 3; pass += 1) {
+    const before = name;
+    name = name.replace(/^[\p{Extended_Pictographic}\p{So}\uFE0F\s._-]+(?=\S)/u, '').trim();
+    name = name.replace(/^\[[^\]]{1,50}\]\s*/, '').trim();
+    if (name === before) break;
+  }
   name = name.replace(/^www\.\S+\s*[-–]+\s*/i, '').trim();
   // Some release groups prefix a full distributor hostname without a dash
   // (the prior rule only handled the dashed form). Strip only a leading
@@ -392,6 +399,11 @@ function guessMediaInfo(raw) {
   title = title.replace(/\s*\[[^\]]*\]/g, '');
   title = title.replace(/\s*[-–]\s*(?:\d+[aªº°]\s*)?(?:temporada|season).*$/i, '');
   title = title.replace(/\s+\d+(?:st|nd|rd|th)\s+season.*$/i, '');
+  // A trailing season label is metadata, not the show's name: "Loki Season 01
+  // S01 ..." parses the bare S01 as the season and used to leave "Loki Season
+  // 01" as the title, which TMDB cannot find. Only strip it once a season
+  // marker has established this is a series, and only a numbered label.
+  if (isSeries) title = title.replace(/\s+(?:seasons?|temporadas?|сезон(?:а|ы|ов)?|sezon(?:a|y|ow)?|saisons?|staffeln?|stagioni?)\s*\d{1,2}\s*$/iu, '');
   title = title.replace(/[\s([{]+$/, '').trim();
   title = title.replace(/(?:\s+[-–]\s*|\s*[-–]\s+)\d+\s*$/, '');
   title = title.replace(/[\s\-–]+$/, '').trim();

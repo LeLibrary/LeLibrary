@@ -49,3 +49,22 @@ test('"Uncut" and "Uncensored" end the title', () => {
 test('titles that contain the label words are unchanged', () => {
   assert.equal(guessMediaInfo('South Park Bigger Longer and Uncut 1999 UHD BluRay 2160p HDR10 Dolby TrueHD 5.1 x265-E').title, 'South Park Bigger Longer And Uncut');
 });
+
+test('a bracketed release tag before an emoji strips both', () => {
+  const info = guessMediaInfo('[COMET] 📄 Undertone.2025.x265.WEB-DL.2160p.HDR10Plus.zDmitriy.mkv');
+  assert.deepEqual([info.title, info.year], ['Undertone', 2025]);
+  assert.equal(info.isSeries, false);
+});
+
+test('a trailing Season label is not part of the series title', () => {
+  for (const [name, season, year] of [
+    ['Loki Season 01 S01 [2021] 2160p UHD BDRip DV HDR10 x265 TrueHD Atmos 7.1 Kira [SEV]', 1, 2021],
+    ['Loki Season 02 S02 [2023] 2160p UHD BDRip DV HDR10 x265 TrueHD Atmos 7.1 Kira [SEV]', 2, 2023],
+  ]) {
+    const info = guessMediaInfo(name);
+    assert.equal(info.title, 'Loki', name);
+    assert.equal(info.isSeries, true, name);
+    assert.equal(info.season, season, name);
+    assert.equal(info.year, year, name);
+  }
+});

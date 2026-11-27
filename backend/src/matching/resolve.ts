@@ -29,7 +29,10 @@ const { matchEpisodeTitle } = require('./episode-title.ts');
 // film's own release, not its US one); several exact short titles from one
 // year go to the one that clearly outvotes the rest; a famous film one year
 // off the file name is added back. Re-checks every matched row once.
-const RESOLVER_VERSION = 'v6';
+// v7: a weakly voted exact-title namesake in the file year (a festival short)
+// no longer beats the feature with ten times the votes a year later.
+// Re-checks every matched row once.
+const RESOLVER_VERSION = 'v7';
 // r6 introduces a finite eight-attempt budget and transient/permanent backoff
 // schedules; old failed rows are reconsidered once under the new policy.
 // r7 fixes yearless TV remakes/variants: requested-season existence now gets
@@ -52,7 +55,9 @@ const MATCH_RETRY_VERSION = 'r12';
 // p6: "S1.S9" season pairs are read as a season range.
 // p7: a WIDTHxHEIGHT resolution ("1920x816") is never read as the year.
 // p8: leading emoji/symbols are dropped; "Uncut & Uncensored" ends the title.
-const MATCH_PARSER_VERSION = 'p8';
+// p9: "[TAG] 📄 Title" strips both prefixes in order; "S01.E02" is an episode;
+//     a trailing "Season 01" label is not part of a series title.
+const MATCH_PARSER_VERSION = 'p9';
 // Eight attempts are enough for the exponential schedule to cover transient
 // outages and recoverable catalog changes without retrying permanent misses
 // forever. Operators can explicitly requeue; changing this retry version
@@ -479,20 +484,30 @@ async function resolveMatch({ name, mediaType = 'series', lang = 'en-US', tmdbAp
       if (!found.length && yearParam != null && !isSeries) {
         try { found = (await d.search(query, 'movie', undefined, lang)) || []; }
         catch { searchFailures++; found = []; }
-      } else if (yearParam != null && !isSeries && !found.some((candidate) => d.titleScore(query, candidate) === 100)) {
+      } else if (yearParam != null && !isSeries) {
         // TMDB often dates a film a year after its file name (300: 2006 on
         // the release, 2007 on TMDB), so the year filter hides it behind
         // loose matches. Add from an unfiltered search only a known film
         // (20+ votes) with this exact title, one year off.
-        let unfiltered = [];
-        try { unfiltered = (await d.search(query, 'movie', undefined, lang)) || []; }
-        catch { searchFailures++; unfiltered = []; }
-        const known = new Set(found.map((candidate) => String(candidate && candidate.id)));
-        found = found.concat(unfiltered.filter((candidate) => {
-          if (!candidate || known.has(String(candidate.id))) return false;
-          const candidateYear = parseInt(String(candidate.release_date || '').slice(0, 4), 10);
-          return d.titleScore(query, candidate) === 100 && Math.abs(candidateYear - Number(yearParam)) === 1 && Number(candidate.vote_count || 0) >= 20;
-        }));
+        //
+        // This also covers a weak same-year namesake: a festival short often
+        // shares the feature's exact title and sits in the file's year, while
+        // the real feature carries the following year's date and far more
+        // votes. Only pay for the extra unfiltered search when the year pool's
+        // exact entries are weakly voted, so a confirmed feature stays put.
+        const exactInYear = found.filter((candidate) => d.titleScore(query, candidate) === 100);
+        const bestYearVotes = exactInYear.reduce((max, candidate) => Math.max(max, Number(candidate && candidate.vote_count || 0)), 0);
+        if (!exactInYear.length || bestYearVotes < 50) {
+          let unfiltered = [];
+          try { unfiltered = (await d.search(query, 'movie', undefined, lang)) || []; }
+          catch { searchFailures++; unfiltered = []; }
+          const known = new Set(found.map((candidate) => String(candidate && candidate.id)));
+          found = found.concat(unfiltered.filter((candidate) => {
+            if (!candidate || known.has(String(candidate.id))) return false;
+            const candidateYear = parseInt(String(candidate.release_date || '').slice(0, 4), 10);
+            return d.titleScore(query, candidate) === 100 && Math.abs(candidateYear - Number(yearParam)) === 1 && Number(candidate.vote_count || 0) >= 20;
+          }));
+        }
       }
       const seen = new Set(candidates.map((candidate) => String(candidate.id)));
       for (const candidate of found) {
@@ -545,6 +560,23 @@ async function resolveMatch({ name, mediaType = 'series', lang = 'en-US', tmdbAp
       if (exact.length > 1) return failure('ambiguous-candidate', tried);
       candidates = exact;
       picked = exact[0] || null;
+    }
+    // A weakly voted exact-title entry in the file's own year is often a
+    // festival short sharing the feature's title. When the following year has
+    // an exact-title feature with ten times the votes (and real votes, not
+    // another unknown), prefer it; remakes and well-known same-year films
+    // stay on their year.
+    if (!isSeries && Number.isInteger(info.year) && candidates.length) {
+      const exactTitle = (candidate) => queries.some((query) => d.titleScore(query, candidate) === 100);
+      const candidateYear = (candidate) => parseInt(String(candidate && (candidate.release_date || candidate.first_air_date) || '').slice(0, 4), 10);
+      const sameYear = candidates.filter((candidate) => exactTitle(candidate) && candidateYear(candidate) === info.year);
+      const nextYear = candidates.filter((candidate) => exactTitle(candidate) && candidateYear(candidate) === info.year + 1);
+      if (sameYear.length && nextYear.length) {
+        const bestSameVotes = sameYear.reduce((max, candidate) => Math.max(max, Number(candidate.vote_count || 0)), 0);
+        const bestNext = nextYear.sort((a, b) => Number(b.vote_count || 0) - Number(a.vote_count || 0))[0];
+        const nextVotes = Number(bestNext && bestNext.vote_count || 0);
+        if (nextVotes >= 20 && nextVotes >= 10 * Math.max(bestSameVotes, 1)) picked = bestNext;
+      }
     }
     if (candidates.length === 0 && !redirect) {
       // A failed TMDB request is not evidence that a title has no match.

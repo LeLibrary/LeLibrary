@@ -17,6 +17,8 @@ Notes for the current version. Every earlier version is on [GitHub Releases](htt
 
 ### Fixes
 
+- Titles behind a release tag and an emoji prefix no longer keep the emoji (`[COMET] ... Undertone...` now searches `Undertone`), `S01.E02` episode markers are read as season 1 episode 2, and a trailing `Season 01` label is dropped from a series title. Failed rows are re-checked automatically after this parser change.
+- A low-vote same-year namesake (often a festival short) no longer wins over the feature with ten times the votes a year later. Existing matched libraries are re-checked once against the new rule.
 - Library rows for AltMount and the other new services now appear in the manifest after saving a setup; a key added in Services is no longer invisible to the catalogue.
 - A Nuvio push writes only the selected profile, acknowledges a profile that is already open (switch profile or restart the app), reads the Home order back once, and writes the settings blob once per push.
 - Saved collection folders follow the active provider: a Hub built while TorBox was connected now points at `am-` / `dl-` / the new provider's rows instead of failing to resolve. The fixed collections rows are never treated as provider prefixes.

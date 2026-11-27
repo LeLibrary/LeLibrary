@@ -11,7 +11,7 @@ const tmdb = require('../src/media/tmdb.ts');
 
 test('retry eligibility version follows both retry policy and canonical matching rules', () => {
   assert.equal(resolve.MAX_MATCH_ATTEMPTS, 8);
-  assert.equal(resolve.retryVersion(), `r12:p8:${resolve.matchVersion()}`);
+  assert.equal(resolve.retryVersion(), `r12:p9:${resolve.matchVersion()}`);
 });
 
 test('edition suffix and AKA names produce clean global search variants', async () => {
@@ -55,6 +55,78 @@ test('edition suffix and AKA names produce clean global search variants', async 
   assert.equal(aka.ok, true);
   assert.equal(aka.tmdbId, 169219);
   assert.ok(akaQueries.includes('The Dyatlov Pass Incident'));
+});
+
+test('a bracketed tag before an emoji searches the clean film title', async () => {
+  const calls = [];
+  const candidate = { id: 1471951, title: 'Undertone', release_date: '2025-04-27', vote_count: 50 };
+  const deps = stubDeps();
+  deps.search = async (query, type, year) => {
+    calls.push({ query, type, year });
+    return query === 'Undertone' ? [candidate] : [];
+  };
+  const out = await resolve.resolveMatch({
+    name: '[COMET] 📄 Undertone.2025.x265.WEB-DL.2160p.HDR10Plus.zDmitriy.mkv',
+    mediaType: 'movie',
+  }, deps);
+  assert.equal(out.ok, true);
+  assert.equal(out.tmdbId, 1471951);
+  assert.ok(calls.length > 0);
+  assert.ok(calls.every((call) => !call.query.includes('📄')), 'the emoji never reaches TMDB');
+  assert.ok(calls.some((call) => call.query === 'Undertone'));
+});
+
+test('a weakly voted same-year namesake does not beat the feature a year later', async () => {
+  const short = { id: 1471951, title: 'Undertone', release_date: '2025-04-27', vote_count: 2 };
+  const feature = { id: 1480387, title: 'undertone', release_date: '2026-03-13', vote_count: 300 };
+  const calls = [];
+  const deps = stubDeps();
+  deps.search = async (query, type, year) => {
+    calls.push({ query, type, year });
+    if (type !== 'movie') return [];
+    return year == null ? [short, feature] : [short];
+  };
+  const out = await resolve.resolveMatch({
+    name: '[COMET] 📄 Undertone.2025.x265.WEB-DL.2160p.HDR10Plus.zDmitriy.mkv',
+    mediaType: 'movie',
+  }, deps);
+  assert.equal(out.ok, true);
+  assert.equal(out.tmdbId, 1480387, 'the feature wins over the 2-vote 2025 short');
+  assert.ok(calls.some((call) => call.query === 'Undertone' && call.year == null));
+});
+
+test('a well-voted same-year film stays on its year', async () => {
+  const sameYear = { id: 901, title: 'Undertone', release_date: '2025-05-01', vote_count: 500 };
+  const nextYear = { id: 902, title: 'Undertone', release_date: '2026-05-01', vote_count: 100 };
+  const calls = [];
+  const deps = stubDeps();
+  deps.search = async (query, type, year) => {
+    calls.push({ query, type, year });
+    if (type !== 'movie') return [];
+    return year == null ? [sameYear, nextYear] : [sameYear];
+  };
+  const out = await resolve.resolveMatch({ name: 'Undertone 2025 2160p.mkv', mediaType: 'movie' }, deps);
+  assert.equal(out.ok, true);
+  assert.equal(out.tmdbId, 901);
+  assert.ok(!calls.some((call) => call.year == null), 'no extra unfiltered search when the year match is established');
+});
+
+test('a "Season 01 S01" pack searches the clean show title', async () => {
+  const calls = [];
+  const candidate = { id: 84958, name: 'Loki', first_air_date: '2021-06-09' };
+  const deps = stubDeps({ candidates: [candidate], counts: { 84958: [{ season: 1, count: 6 }, { season: 2, count: 6 }] } });
+  deps.search = async (query, type, year) => {
+    calls.push({ query, type, year });
+    return query === 'Loki' ? [candidate] : [];
+  };
+  const out = await resolve.resolveMatch({
+    name: 'Loki Season 01 S01 [2021] 2160p UHD BDRip DV HDR10 x265 TrueHD Atmos 7.1 Kira [SEV]',
+    mediaType: 'series',
+  }, deps);
+  assert.equal(out.ok, true);
+  assert.equal(out.tmdbId, 84958);
+  assert.equal(out.season, 1);
+  assert.ok(calls.every((call) => call.query === 'Loki'), 'the season label never reaches TMDB');
 });
 
 test('a conflicting trailing title-year uses a year-free exact-title fallback', async () => {
