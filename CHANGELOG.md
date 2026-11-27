@@ -42,7 +42,9 @@ Notes for the current version. Every earlier version is on [GitHub Releases](htt
 
 ### Improvements
 
+- Quick Look is back to one full page: every section is stacked in order and the step tabs jump to a section instead of showing one step at a time. **Library options** is its own card again, outside Formatting.
 - Quick Look now offers the same **Use Main Metadata** switch as Settle In and Move In, inside Library options. It writes the same IMDb-id mode, and the chip row shows whether it is on before you open the card.
+- The privacy policy now lists Debrid-Link and the AltMount, NZBDav, StremThru Newz and WebDAV connections, with their data flow.
 - The home page lists Debrid-Link, AltMount, NZBDav, StremThru Newz and WebDAV as supported sources. The status page marks the self-hosted Usenet and WebDAV sources as supported but local, and Debrid-Link's card links to its own status page.
 - New WebDAV and Usenet files are noticed in about half a minute while the library is in use, by reading the folder list only and re-reading a folder only when it is new or has moved.
 - An optional service API key no longer makes a working library look unconfigured.
