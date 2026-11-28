@@ -576,7 +576,7 @@ Notes:
 ## Offcloud
 
 Offcloud is a cloud download manager: its cloud history holds finished
-torrents, magnets, Usenet downloads and links from supported file hosts. That
+torrents, magnets and links from supported file hosts. That
 history is the library.
 
 1. Sign in and open <https://offcloud.com/#/account>. Copy the **API key**.
