@@ -6,6 +6,8 @@ const { test } = require('node:test');
 const assert = require('node:assert/strict');
 
 const { getConfiguredManifest } = require('../app.ts');
+const { compileCollectionPlan } = require('../src/catalog/collection-plan.ts');
+const { nuvioUsenetSpecials } = require('../../frontend/src/features/setup/shared/collection-doc.ts');
 
 const BASE = 'http://localhost:7860';
 const USENET = {
@@ -61,4 +63,24 @@ test('Stremio gets discovery rows individually', () => {
   const list = ids(m);
   assert.ok(list.includes('lib-genre_action_movies'));
   assert.ok(!list.includes('torbox-movies'));
+});
+
+
+test('the Specials collection compiles to discovery folders and Favourites rows', () => {
+  const doc = nuvioUsenetSpecials(BASE);
+  const plan = compileCollectionPlan({
+    collections: [doc], homeRows: [], sources: [], externalSources: [],
+    manifestId: 'community.lelibrary.selfhosted', integration: 'nuvio', hideAnime: false,
+  });
+  const m = getConfiguredManifest(BASE, USENET, {
+    integration: 'nuvio',
+    collectionRefs: plan.folderLibraryIds,
+    userListRows: plan.userListRows,
+  });
+  const list = ids(m);
+  assert.ok(list.includes('lelibrary-curated-movie'), 'discovery movie folders');
+  assert.ok(list.includes('lelibrary-curated-series'), 'discovery series folders');
+  assert.ok(list.includes('lelibrary-user-favourites-movie'), 'Favourites movie row');
+  assert.ok(list.includes('lelibrary-user-favourites-series'), 'Favourites series row');
+  assert.ok(!list.some((id) => /^torbox-(movies|series|anime)$/.test(id)), 'no library rows');
 });

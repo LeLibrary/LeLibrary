@@ -464,6 +464,10 @@ export function nuvioUsenetSpecials(origin: string): CollectionDoc {
   const source = (id: string, type: 'movie' | 'series'): CatalogSourceRef => ({
     addonId: '', addonUrl: '', catalogId: `lib-${id}`, type, genre: '',
   });
+  // Favourites are LeLibrary personal rows, not registry lib-* sources.
+  const personal = (id: string, type: 'movie' | 'series'): CatalogSourceRef => ({
+    addonId: '', addonUrl: '', catalogId: id, type, genre: '',
+  });
   const folder = (id: string, title: string, cover: string, sources: CatalogSourceRef[]): FolderDoc => ({
     id,
     title,
@@ -511,8 +515,8 @@ export function nuvioUsenetSpecials(origin: string): CollectionDoc {
         source('genre_family_series', 'series'),
       ]),
       folder('folder-lelibrary-specials-favourites', 'Favourites', HUB_FAVOURITES_COVER, [
-        source('lelibrary-user-favourites-movie', 'movie'),
-        source('lelibrary-user-favourites-series', 'series'),
+        personal('lelibrary-user-favourites-movie', 'movie'),
+        personal('lelibrary-user-favourites-series', 'series'),
       ]),
     ],
   };

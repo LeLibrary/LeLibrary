@@ -201,6 +201,8 @@
     "Nuvio Builtin Usenet is on: catalogues and metadata only.": "Nuvio Builtin Usenet is on: catalogues and metadata only.",
     "No My Movies or My Shows. Discovery rows and Favourites only; Move In can save the Specials collection.": "No My Movies or My Shows. Discovery rows and Favourites only; Move In can save the Specials collection.",
     "Nuvio only. Stremio has no built-in Usenet source.": "Nuvio only. Stremio has no built-in Usenet source.",
+    "{{value}} - on": "{{value}} - on",
+    "{{value}} - off": "{{value}} - off",
     "Done choosing packs": "Done choosing packs",
     "Download profile JSON": "Download profile JSON",
     "Drag to reorder. Artwork and sources stay attached.": "Drag to reorder. Artwork and sources stay attached.",
@@ -2115,6 +2117,8 @@
     "How many external results to keep per quality. Owned copies are never capped.": "How many external results to keep per quality. Owned copies are never capped.",
     "Type a group, or pick one below": "Type a group, or pick one below",
     "Unlimited": "Unlimited",
-    "{{value}} Max per resolution": "{{value}} max per resolution"
+    "{{value}} Max per resolution": "{{value}} max per resolution",
+    "{{value}} - on": "{{value}} - on",
+    "{{value}} - off": "{{value}} - off"
   }
 }

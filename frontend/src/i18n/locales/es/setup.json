@@ -201,6 +201,8 @@
     "Nuvio Builtin Usenet is on: catalogues and metadata only.": "Usenet integrado de Nuvio está activado: solo catálogos y metadatos.",
     "No My Movies or My Shows. Discovery rows and Favourites only; Move In can save the Specials collection.": "Sin Mis películas ni Mis series. Solo filas de descubrimiento y Favoritos; Instálate puede guardar la colección Especiales.",
     "Nuvio only. Stremio has no built-in Usenet source.": "Solo Nuvio. Stremio no tiene una fuente Usenet integrada.",
+    "{{value}} - on": "{{value}} - activado",
+    "{{value}} - off": "{{value}} - desactivado",
     "Done choosing packs": "Listo, ya elegí los paquetes",
     "Download profile JSON": "Descargar JSON del perfil",
     "Drag to reorder. Artwork and sources stay attached.": "Arrastra para cambiar el orden. Las ilustraciones y fuentes se mantienen vinculadas.",
@@ -2115,6 +2117,8 @@
     "How many external results to keep per quality. Owned copies are never capped.": "Cuántos resultados externos conservar por calidad. Las copias propias nunca se limitan.",
     "Type a group, or pick one below": "Escribe un grupo o elige uno abajo",
     "Unlimited": "Ilimitado",
-    "{{value}} Max per resolution": "{{value}} máximo por resolución"
+    "{{value}} Max per resolution": "{{value}} máximo por resolución",
+    "{{value}} - on": "{{value}} - activado",
+    "{{value}} - off": "{{value}} - desactivado"
   }
 }
