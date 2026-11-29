@@ -206,6 +206,7 @@ export function buildEditSaveBody(input: EditSaveInput): Record<string, unknown>
     config.filterMinSize = parseGb(input.filterSets.minSizeGb);
     config.filterMaxSize = parseGb(input.filterSets.maxSizeGb);
     config.filterCachedOnly = input.filterSets.cachedOnly;
+    config.filterCachedStrict = input.filterSets.cachedOnlyStrict;
   }
   if (input.homeOrderTouched) {
     if (input.homeOrder.length > 0) config.homeOrder = [...input.homeOrder];

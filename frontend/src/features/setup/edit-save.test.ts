@@ -334,7 +334,18 @@ describe('edit save body', () => {
         filterMinSize: 0,
         filterMaxSize: 12,
         filterCachedOnly: true,
+        filterCachedStrict: false,
       },
     });
+  });
+
+  it('sends the strict cached-only flag when set', () => {
+    const body = buildEditSaveBody({
+      ...BASE_EDIT_SAVE,
+      filtersTouched: true,
+      filterSets: { ...EMPTY_FILTER_SETS, cachedOnlyStrict: true },
+      mediaSets: EMPTY_MEDIA_SETS,
+    });
+    expect(body?.config).toMatchObject({ filterCachedStrict: true, filterCachedOnly: false });
   });
 });

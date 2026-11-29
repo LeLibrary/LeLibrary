@@ -209,6 +209,7 @@ export interface SetupConfigDraft {
   filterMinSize?: number;
   filterMaxSize?: number;
   filterCachedOnly?: boolean;
+  filterCachedStrict?: boolean;
   streamAddons?: string[];
   // Per-setup external scrape timeout in ms. Absent = operator default.
   // Only ever shortens the server budget, never exceeds it.
@@ -552,6 +553,7 @@ export function pruneConfig(draft: SetupConfigDraft): Record<string, unknown> {
     out.filterMaxSize = draft.filterMaxSize;
   }
   if (draft.filterCachedOnly === true) out.filterCachedOnly = true;
+  if (draft.filterCachedStrict === true) out.filterCachedStrict = true;
   if (draft.streamAddons && draft.streamAddons.length > 0) out.streamAddons = [...draft.streamAddons];
   if (typeof draft.externalTimeoutMs === 'number' && Number.isFinite(draft.externalTimeoutMs) && draft.externalTimeoutMs > 0) {
     out.externalTimeoutMs = Math.round(draft.externalTimeoutMs);

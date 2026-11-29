@@ -70,6 +70,7 @@ export function SearchOptionsSection({ scope, onScope, value, onChange, hideAnim
                   <select value={options.order} onChange={(event) => set({ order: event.target.value as SearchOrder })}>
                     {SEARCH_ORDERS.map((order) => <option key={order.id} value={order.id}>{order.name}</option>)}
                   </select>
+                  <small className="setup-hint">Orders title results. Stream order is set in Streams.</small>
                 </label>
               </div>
               {toggle('hideObscure', 'Hide little-known results', 'Leaves out titles hardly anyone has rated. A title you type in full always shows.')}

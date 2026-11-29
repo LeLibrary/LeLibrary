@@ -206,6 +206,7 @@ export function applySavedConfig(saved: unknown): SavedDrafts {
       minSizeGb: typeof config.filterMinSize === 'number' && config.filterMinSize > 0 ? String(config.filterMinSize) : '',
       maxSizeGb: typeof config.filterMaxSize === 'number' && config.filterMaxSize > 0 ? String(config.filterMaxSize) : '',
       cachedOnly: config.filterCachedOnly === true,
+      cachedOnlyStrict: config.filterCachedStrict === true,
     },
     mediaSets: {
       codecs: pick(config.filterCodecs, ALL_CODECS),

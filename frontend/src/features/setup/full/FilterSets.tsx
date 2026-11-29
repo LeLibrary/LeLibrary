@@ -20,6 +20,7 @@ export interface FilterSetsDraft {
   minSizeGb: string;
   maxSizeGb: string;
   cachedOnly: boolean;
+  cachedOnlyStrict: boolean;
 }
 
 export const EMPTY_FILTER_SETS: FilterSetsDraft = {
@@ -30,6 +31,7 @@ export const EMPTY_FILTER_SETS: FilterSetsDraft = {
   minSizeGb: '',
   maxSizeGb: '',
   cachedOnly: false,
+  cachedOnlyStrict: false,
 };
 
 function kindValues(kind: FilterKind): string[] {
@@ -82,7 +84,8 @@ export function filterSummaryParts(draft: FilterSetsDraft): string[] {
   parts.push(draft.qualities.length === 0 && draft.sources.length === 0 ? 'Any quality' : `${draft.qualities.length || ALL_QUAL.length} of ${ALL_QUAL.length} qualities`);
   const min = draft.minSizeGb.trim(); const max = draft.maxSizeGb.trim();
   parts.push(min || max ? `${min || '0'}-${max || '∞'} GB` : 'Any size');
-  if (draft.cachedOnly) parts.push('Cached only');
+  if (draft.cachedOnlyStrict) parts.push('Cached only (strict)');
+  else if (draft.cachedOnly) parts.push('Cached only');
   return parts;
 }
 
@@ -219,6 +222,11 @@ export function FilterSets({ draft, onChange, advanced }: {
         <label className="switch-row pf-cached">
           <span><strong>Cached only</strong><small>Ready to play instantly</small></span>
           <input type="checkbox" checked={draft.cachedOnly} onChange={(event) => onChange({ ...draft, cachedOnly: event.target.checked })} />
+          <i aria-hidden="true" />
+        </label>
+        <label className="switch-row pf-cached">
+          <span><strong>Strictly cached</strong><small>Also hides sources that never say</small></span>
+          <input type="checkbox" checked={draft.cachedOnlyStrict} onChange={(event) => onChange({ ...draft, cachedOnlyStrict: event.target.checked })} />
           <i aria-hidden="true" />
         </label>
       </div>

@@ -214,6 +214,10 @@ function applyStreamFilters(streams, filters = {}) {
   const minBytes = (Number(filters.minSizeGB) || 0) * 1024 * 1024 * 1024;
   const maxBytes = (Number(filters.maxSizeGB) || 0) * 1024 * 1024 * 1024;
   const cachedOnly = !!filters.cachedOnly;
+  // Strict cached-only (issue #27 follow-up): also drops streams whose cache
+  // status is unknown (sources that never report it, such as Knaben or a
+  // self-host box). Off by default: strict would hide those sources entirely.
+  const cachedOnlyStrict = !!filters.cachedOnlyStrict;
   const exclude = (Array.isArray(filters.excludeQualities) ? filters.excludeQualities : [])
     .map(s => String(s).toUpperCase());
   // Resolution include filter: only keep streams whose resolution is in the allowed set
@@ -234,6 +238,7 @@ function applyStreamFilters(streams, filters = {}) {
     if (qtype && exclude.includes(qtype)) return false;
 
     if (cachedOnly && streamIsCached(stream) === false) return false;
+    if (cachedOnlyStrict && streamIsCached(stream) !== true) return false;
 
     // Resolution filter: match against both raw and normalized values.
     // When a filter is set, streams with NO detectable resolution are dropped
@@ -380,6 +385,7 @@ function discoveryStreamKeyParts(config = {}) {
   if (Array.isArray(config?.filterResolutions)) filters.resolutions = config.filterResolutions;
   if (config?.filterMaxSize) filters.maxSizeGB = config.filterMaxSize;
   if (config?.filterCachedOnly) filters.cachedOnly = true;
+  if (config?.filterCachedStrict) filters.cachedOnlyStrict = true;
   const sortKey = (config && config.streamSort) || 'owned-size';
   const preferredGroups = cleanPreferredGroups(config?.preferredGroups);
   const resCaps = normalizeResCaps(config?.maxPerResolution);
@@ -526,10 +532,11 @@ export interface DiscoveryApi {
   buildDiscoveryStreams: any;
   discoveryStreamKeyParts: any;
   applyStreamSort: any;
+  applyStreamFilters: any;
   parseStreamGroup: any;
   cleanPreferredGroups: any;
   normalizeResCaps: any;
   applyResolutionCaps: any;
 }
 
-module.exports = { buildDiscoveryCatalog, buildDiscoveryMeta, buildDiscoveryStreams, discoveryStreamKeyParts, applyStreamSort, parseStreamGroup, cleanPreferredGroups, normalizeResCaps, applyResolutionCaps } satisfies DiscoveryApi;
+module.exports = { buildDiscoveryCatalog, buildDiscoveryMeta, buildDiscoveryStreams, discoveryStreamKeyParts, applyStreamSort, applyStreamFilters, parseStreamGroup, cleanPreferredGroups, normalizeResCaps, applyResolutionCaps } satisfies DiscoveryApi;

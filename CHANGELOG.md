@@ -25,6 +25,7 @@ Notes for the current version. Every earlier version is on [GitHub Releases](htt
 ### Fixes
 
 - The KNABEN tile no longer renders as a blank white square in the setup streams list.
+- A new Strictly cached switch sits next to Cached only: it also hides results from sources that never report a cache status (marked-uncached rows were already hidden; unknown ones used to pass through). Off by default, since strict would hide those sources entirely.
 
 - Titles behind a release tag and an emoji prefix no longer keep the emoji (`[COMET] ... Undertone...` now searches `Undertone`), `S01.E02` episode markers are read as season 1 episode 2, and a trailing `Season 01` label is dropped from a series title. Failed rows are re-checked automatically after this parser change.
 - A low-vote same-year namesake (often a festival short) no longer wins over the feature with ten times the votes a year later. Existing matched libraries are re-checked once against the new rule.
