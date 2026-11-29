@@ -463,10 +463,12 @@ export function GuidePage() {
             </p>
             <h3>Extra stream sources</h3>
             <p>
-              Owned copies come first. You can also enable Torrentio, Comet, Meteor, MediaFusion, Jackettio or
-              KNABEN, and set their priority. AIOStreams can be connected with its own manifest URL. LeLibrary
-              reformats external results with your chosen look. KNABEN searches public torrent results and only
-              contacts your selected debrid provider if you choose to play a result.
+              Owned copies come first. Open Streams and browse the marketplace to switch sources on and order
+              them: KNABEN, The Pirate Bay, TheRARBG, YTS, LimeTorrents, BitTorrent DHT, TorrentDownloads and Nyaa
+              search public indexes, and Torrentio, Comet, Meteor, MediaFusion and Jackettio add their own results.
+              Your own Jackett, Prowlarr, NZBHydra, Torznab or Newznab boxes and any Stremio addon link can be
+              connected too. LeLibrary reformats external results with your chosen look, and only contacts your
+              selected debrid provider when you choose to play a result.
             </p>
             <h3>Custom Streams</h3>
             <p>

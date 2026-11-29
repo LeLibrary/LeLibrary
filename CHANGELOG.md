@@ -6,8 +6,8 @@ Notes for the current version. Every earlier version is on [GitHub Releases](htt
 
 ### New
 
-- **More stream sources, built in.** The setup page now has a stream marketplace that runs inside LeLibrary, so there is nothing to build in AIOStreams first: The Pirate Bay, YTS and Nyaa search alongside KNABEN, and every result still resolves through your own debrid account after you pick it. Playback stays a direct redirect to your provider, and nothing streams through LeLibrary.
-- **Your own indexer boxes.** If you run Jackett, Prowlarr or any Torznab or Newznab endpoint, paste its address and API key under Streams and it joins the same source list in your order. Both stay sealed and are never shown again. Boxes on your home network work when you self-host with `CUSTOM_ADDONS_ALLOW_PRIVATE=on`.
+- **A stream marketplace, built in.** The Streams box now opens a marketplace: switch sources on or off, order them, and connect your own indexers, all on cards with their own logos. Built-in search covers KNABEN, The Pirate Bay, TheRARBG, YTS, LimeTorrents, BitTorrent DHT, TorrentDownloads and Nyaa, and every result still resolves through your own debrid account after you pick it. Playback stays a direct redirect to your provider, and nothing streams through LeLibrary.
+- **Your own indexer boxes.** If you run Jackett, Prowlarr, NZBHydra or any Torznab or Newznab endpoint, connect it from the marketplace and it joins the same source list in your order. The address and API key stay sealed and are never shown again. Boxes on your home network work when you self-host with `CUSTOM_ADDONS_ALLOW_PRIVATE=on`.
 - Streams and Formatting are now separate jobs: Streams holds the sources and your custom links, while the library playback filters (resolutions, qualities, files) live under Formatting with the badge packs and display style.
 - **Search time limit.** The Streams box now offers Fast 3s, Balanced and Thorough 10s. Your owned copy always shows first; extra sources get the chosen time to answer before the list shows what arrived. Balanced is the current behaviour. Nothing streams through LeLibrary either way: playback stays a direct redirect to your provider.
 - **Preferred groups and per-resolution caps.** List the release groups you trust most (for example FLUX, ETHEL, Kitsune) and their results lead each source list, with your owned copy still first overall. Optionally cap how many external results to keep per quality (for example 2 in 4K and 4 in 1080p); empty means unlimited, and owned copies are never capped.
@@ -25,6 +25,7 @@ Notes for the current version. Every earlier version is on [GitHub Releases](htt
 ### Fixes
 
 - The KNABEN tile no longer renders as a blank white square in the setup streams list.
+- Setup pages load faster: a missing script file now answers not-found instead of the HTML page (a stale hash after a deploy used to make the browser download and retry a page as JavaScript), and Favourites only loads when you open it.
 - A new Strictly cached switch sits next to Cached only: it also hides results from sources that never report a cache status (marked-uncached rows were already hidden; unknown ones used to pass through). Off by default, since strict would hide those sources entirely.
 
 - Titles behind a release tag and an emoji prefix no longer keep the emoji (`[COMET] ... Undertone...` now searches `Undertone`), `S01.E02` episode markers are read as season 1 episode 2, and a trailing `Season 01` label is dropped from a series title. Failed rows are re-checked automatically after this parser change.

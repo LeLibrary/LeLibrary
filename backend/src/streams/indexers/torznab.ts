@@ -22,7 +22,7 @@ const parser = new XMLParser({
   isArray: (name: string) => name === 'item' || name === 'attr' || name.endsWith(':item') || name.endsWith(':attr'),
 });
 
-const BOX_TYPES = ['jackett', 'prowlarr', 'torznab', 'newznab'] as const;
+const BOX_TYPES = ['jackett', 'prowlarr', 'torznab', 'newznab', 'nzbhydra'] as const;
 
 function isHash(value: any): boolean {
   return typeof value === 'string' && /^[a-f0-9]{40}$/i.test(value.trim());

@@ -49,6 +49,10 @@ const SUPPORTED_SERVICES = {
   piratebay:    ['realdebrid', 'torbox', 'alldebrid', 'premiumize', 'debridlink', 'offcloud'],
   yts:          ['realdebrid', 'torbox', 'alldebrid', 'premiumize', 'debridlink', 'offcloud'],
   nyaa:         ['realdebrid', 'torbox', 'alldebrid', 'premiumize', 'debridlink', 'offcloud'],
+  therarbg:     ['realdebrid', 'torbox', 'alldebrid', 'premiumize', 'debridlink', 'offcloud'],
+  limetorrents: ['realdebrid', 'torbox', 'alldebrid', 'premiumize', 'debridlink', 'offcloud'],
+  bitdig:       ['realdebrid', 'torbox', 'alldebrid', 'premiumize', 'debridlink', 'offcloud'],
+  torrentdownloads: ['realdebrid', 'torbox', 'alldebrid', 'premiumize', 'debridlink', 'offcloud'],
 };
 
 function activePairs(config: any, addonId: any) {
@@ -273,9 +277,13 @@ const ADDONS = {
 
 const ADDON_LIST = [
   { id: 'knaben',       name: 'KNABEN',       logo: '/addon-logos/knaben.png', desc: 'Public torrent index search, resolved through your debrid account.', kind: 'builtin' },
-  { id: 'piratebay',    name: 'The Pirate Bay', logo: '/addon-logos/tpb.svg', desc: 'Large public torrent index, resolved through your debrid account.', kind: 'native' },
-  { id: 'yts',          name: 'YTS',          logo: '/addon-logos/yts.svg', desc: 'Movie releases in many qualities, resolved through your debrid account.', kind: 'native' },
-  { id: 'nyaa',         name: 'Nyaa',         logo: '/addon-logos/nyaa.png', desc: 'Anime-focused public index, resolved through your debrid account.', kind: 'native' },
+  { id: 'piratebay',    name: 'The Pirate Bay', logo: '/addon-logos/tpb.svg', desc: 'The largest public torrent index, resolved through your debrid account.', kind: 'native' },
+  { id: 'therarbg',     name: 'TheRARBG',     logo: '/addon-logos/therarbg.png', desc: 'Movies and series from the RARBG successor index.', kind: 'native' },
+  { id: 'yts',          name: 'YTS',          logo: '/addon-logos/yts.svg', desc: 'Movie releases in many qualities.', kind: 'native' },
+  { id: 'limetorrents', name: 'LimeTorrents', logo: '/addon-logos/limetorrents.png', desc: 'Long-running public torrent index.', kind: 'native' },
+  { id: 'bitdig',       name: 'BitTorrent DHT', logo: '/addon-logos/btdig.png', desc: 'Searches the DHT itself for releases smaller trackers miss.', kind: 'native' },
+  { id: 'torrentdownloads', name: 'TorrentDownloads', logo: '/addon-logos/torrentdownloads.png', desc: 'Public index with older and niche releases.', kind: 'native' },
+  { id: 'nyaa',         name: 'Nyaa',         logo: '/addon-logos/nyaa.png', desc: 'Anime-focused public index.', kind: 'native' },
   { id: 'torrentio',    name: 'Torrentio',    logo: ADDONS.torrentio.logo,    desc: 'Torrent + debrid streams from a wide provider network.', kind: 'community' },
   { id: 'comet',        name: 'Comet',        logo: ADDONS.comet.logo,        desc: "Stremio's fast torrent/debrid stream addon.", kind: 'community' },
   { id: 'meteor',       name: 'Meteor',       logo: ADDONS.meteor.logo,       desc: 'Torrent and debrid streams, plus Usenet with TorBox Pro.', kind: 'community' },
@@ -435,7 +443,7 @@ function unavailableStreamAddons(): string[] {
 
 // Native hash-based indexers (no manifest, no account): their hits resolve
 // through the user's debrid account exactly like Knaben rows.
-const NATIVE_INDEXER_IDS = ['piratebay', 'yts', 'nyaa'];
+const NATIVE_INDEXER_IDS = ['piratebay', 'yts', 'nyaa', 'therarbg', 'limetorrents', 'bitdig', 'torrentdownloads'];
 
 // "Your own" indexer boxes (Jackett/Prowlarr/Torznab/Newznab). The box URL
 // and API key are secrets: they live sealed as indexer1url/key + indexer2url/

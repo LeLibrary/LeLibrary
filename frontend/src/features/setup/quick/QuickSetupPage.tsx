@@ -26,7 +26,7 @@ import { useEditSnapshot, type EditMode } from '@/features/setup/shared/edit-mod
 import { EMPTY_QUICK_EXTRAS, QuickExtrasFields, type QuickExtras, quickExtrasChips } from '@/features/setup/full/MetadataExtras';
 import { useCreateSetup } from '@/features/setup/shared/useCreateSetup';
 import { LibraryRowsCard } from '@/features/setup/shared/LibraryRowsSection';
-import { FavouritesSection } from '@/features/setup/shared/FavouritesSection';
+import { LazyFavouritesSection } from '@/features/setup/shared/LazyFavouritesSection';
 import { OptionsCard } from '@/features/setup/shared/OptionsCard';
 import { EMPTY_LIBRARY_ROWS, libraryRowsToConfig, type LibraryRowsDraft } from '@/features/setup/shared/library-rows';
 import { useRestoreToast } from '@/features/setup/shared/Toast';
@@ -307,8 +307,8 @@ export function QuickSetupPage({ edit, previewOpen }: { edit?: EditMode; preview
 
         <TierStep id="favourites" title="Favourites" lede="Keep the films and shows you care about in one place. They show in the Hub's Favourites folder and on the Releases page.">
           <div className="qs-accordions qs-setup-page">
-            <Accordion title="Favourites" icon="⭐" desc="Your own picks from your library.">
-              <FavouritesSection uuid={edit?.uuid ?? null} editToken={edit?.editToken ?? null} locked={edit?.locked === true} />
+            <Accordion title="Favourites" icon="⭐" desc="Your own picks from your library." defer>
+              <LazyFavouritesSection uuid={edit?.uuid ?? null} editToken={edit?.editToken ?? null} locked={edit?.locked === true} />
             </Accordion>
           </div>
         </TierStep>

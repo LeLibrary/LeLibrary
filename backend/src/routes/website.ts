@@ -729,6 +729,14 @@ function createWebRoutes(resolveConfig: any, options: any = {}): Router {
   }
   router.use(express.static(FRONTEND_DIST_ASSETS, staticOpts));
   router.use(express.static(FRONTEND_PUBLIC, staticOpts));
+  // A missing Vite asset must be a hard 404, never the SPA shell. Serving the
+  // HTML page as JavaScript made the browser parse a document, fail, and retry:
+  // after a deploy with new file hashes, leftover old hashes turned every page
+  // load into a long stall. The mounts above only answer for files that exist.
+  router.get('/assets/*splat', (req: Request, res: Response) => {
+    res.setHeader('Cache-Control', 'no-store');
+    res.status(404).type('text/plain').send('Not found');
+  });
   // 5.8 retired the community artwork: any old /collection-assets/ file that
   // is no longer on disk goes to the art that replaced it (a curated folder's
   // own cover/GIF, else the Hub cover), so collections already pushed to Nuvio
@@ -1071,6 +1079,58 @@ const STATUS_CHECKS = [
         const r = await axios.get('https://nyaa.si/', { timeout: 8000, headers: { Accept: 'text/html' } });
         const latency = Date.now() - t0;
         return typeof r.data === 'string' && r.data.includes('Nyaa')
+          ? { status: 'operational', detail: 'Front page responding', latency }
+          : { status: 'degraded', detail: 'Unexpected response', latency };
+      },
+    },
+    {
+      id: 'therarbg',
+      name: 'TheRARBG',
+      url: 'https://therarbg.com',
+      async check(axios: any) {
+        const t0 = Date.now();
+        const r = await axios.get('https://therarbg.com/get-posts/keywords:lelibrary-healthcheck:format:json/', { timeout: 8000 });
+        const latency = Date.now() - t0;
+        return Array.isArray(r.data?.results)
+          ? { status: 'operational', detail: 'Search API responding', latency }
+          : { status: 'degraded', detail: 'Unexpected search API response', latency };
+      },
+    },
+    {
+      id: 'limetorrents',
+      name: 'LimeTorrents',
+      url: 'https://www.limetorrents.lol',
+      async check(axios: any) {
+        const t0 = Date.now();
+        const r = await axios.get('https://www.limetorrents.lol/', { timeout: 8000, headers: { Accept: 'text/html' } });
+        const latency = Date.now() - t0;
+        return typeof r.data === 'string' && r.data.length > 1000
+          ? { status: 'operational', detail: 'Front page responding', latency }
+          : { status: 'degraded', detail: 'Unexpected response', latency };
+      },
+    },
+    {
+      id: 'bitdig',
+      name: 'BitTorrent DHT',
+      url: 'https://btdig.com',
+      async check(axios: any) {
+        const t0 = Date.now();
+        const r = await axios.get('https://btdig.com/', { timeout: 8000, headers: { Accept: 'text/html' } });
+        const latency = Date.now() - t0;
+        return typeof r.data === 'string' && r.data.includes('btdig')
+          ? { status: 'operational', detail: 'Front page responding', latency }
+          : { status: 'degraded', detail: 'Unexpected response', latency };
+      },
+    },
+    {
+      id: 'torrentdownloads',
+      name: 'TorrentDownloads',
+      url: 'https://www.torrentdownloads.pro',
+      async check(axios: any) {
+        const t0 = Date.now();
+        const r = await axios.get('https://www.torrentdownloads.pro/', { timeout: 8000, headers: { Accept: 'text/html' } });
+        const latency = Date.now() - t0;
+        return typeof r.data === 'string' && r.data.length > 1000
           ? { status: 'operational', detail: 'Front page responding', latency }
           : { status: 'degraded', detail: 'Unexpected response', latency };
       },

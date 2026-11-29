@@ -89,7 +89,7 @@ test('Marketplace lists the native sources with kinds', () => {
   }
   assert.ok(streamAddons.ADDON_LIST.some((a) => a.id === 'knaben' && a.kind === 'builtin'));
   assert.ok(streamAddons.ADDON_LIST.some((a) => a.id === 'torrentio' && a.kind === 'community'));
-  assert.deepEqual(streamAddons.NATIVE_INDEXER_IDS, ['piratebay', 'yts', 'nyaa']);
+  assert.deepEqual(streamAddons.NATIVE_INDEXER_IDS, ['piratebay', 'yts', 'nyaa', 'therarbg', 'limetorrents', 'bitdig', 'torrentdownloads']);
   assert.equal(streamAddons.indexerBoxSlot('indexer-2'), 2);
   assert.equal(streamAddons.indexerBoxSlot('custom-1'), null);
 });

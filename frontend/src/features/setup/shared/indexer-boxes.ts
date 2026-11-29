@@ -15,6 +15,7 @@ export const INDEXER_BOX_TYPES = [
   { id: 'jackett', name: 'Jackett' },
   { id: 'prowlarr', name: 'Prowlarr' },
   { id: 'torznab', name: 'Torznab' },
+  { id: 'nzbhydra', name: 'NZBHydra' },
   { id: 'newznab', name: 'Newznab' },
 ] as const;
 

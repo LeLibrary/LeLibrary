@@ -457,7 +457,7 @@ async function buildDiscoveryStreams({ config, tmdbApiKey, type, id, lang, custo
   // request latency.
   let knabenMetadata: any = Promise.resolve(null);
   const needsTitle = externalAddons.includes('knaben')
-    || externalAddons.some((id: any) => ['piratebay', 'yts', 'nyaa'].includes(String(id)))
+    || externalAddons.some((id: any) => ['piratebay', 'yts', 'nyaa', 'therarbg', 'limetorrents', 'bitdig', 'torrentdownloads'].includes(String(id)))
     || externalAddons.some((id: any) => /^indexer-[12]$/.test(String(id)));
   if (needsTitle && tmdbId) {
     // Start metadata lookup in parallel with all other external addons. A

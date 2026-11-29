@@ -2064,6 +2064,24 @@
     "Connected: {{folders}} folders to scan.": "Connected: {{folders}} folders to scan.",
     "Connected: {{folders}} folders and {{videos}} videos at the top.": "Connected: {{folders}} folders and {{videos}} videos at the top.",
     "Connected: {{videos}} videos.": "Connected: {{videos}} videos.",
-    "Connected, but no videos were found in it. Check the address points at the library folder.": "Connected, but no videos were found in it. Check the address points at the library folder."
+    "Connected, but no videos were found in it. Check the address points at the library folder.": "Connected, but no videos were found in it. Check the address points at the library folder.",
+    "{{value}} sources on": "{{value}} sources on",
+    "Add your indexer": "Add your indexer",
+    "Address": "Address",
+    "Any Stremio stream addon link": "Any Stremio stream addon link",
+    "Blocked": "Blocked",
+    "Blocked from this server": "Blocked from this server",
+    "Box type": "Box type",
+    "Browse sources": "Browse sources",
+    "Browse the marketplace to switch sources on, order them, or add your own indexer.": "Browse the marketplace to switch sources on, order them, or add your own indexer.",
+    "Jackett, Prowlarr, NZBHydra, Torznab, Newznab": "Jackett, Prowlarr, NZBHydra, Torznab, Newznab",
+    "Loading favourites…": "Loading favourites…",
+    "Nothing on yet.": "Nothing on yet.",
+    "On, in your order": "On, in your order",
+    "Search sources": "Search sources",
+    "Three addons is the limit.": "Three addons is the limit.",
+    "Two boxes is the limit.": "Two boxes is the limit.",
+    "Your API key": "Your API key",
+    "Public indexes": "Public indexes"
   }
 }

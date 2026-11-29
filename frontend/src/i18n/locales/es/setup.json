@@ -2064,6 +2064,24 @@
     "Connected: {{folders}} folders to scan.": "Conectado: {{folders}} carpetas por analizar.",
     "Connected: {{folders}} folders and {{videos}} videos at the top.": "Conectado: {{folders}} carpetas y {{videos}} vídeos en el nivel superior.",
     "Connected: {{videos}} videos.": "Conectado: {{videos}} vídeos.",
-    "Connected, but no videos were found in it. Check the address points at the library folder.": "Conectado, pero no se encontraron vídeos. Comprueba que la dirección apunta a la carpeta de la biblioteca."
+    "Connected, but no videos were found in it. Check the address points at the library folder.": "Conectado, pero no se encontraron vídeos. Comprueba que la dirección apunta a la carpeta de la biblioteca.",
+    "{{value}} sources on": "{{value}} fuentes activadas",
+    "Add your indexer": "Añade tu indexador",
+    "Address": "Dirección",
+    "Any Stremio stream addon link": "Cualquier enlace de complemento de streams de Stremio",
+    "Blocked": "Bloqueado",
+    "Blocked from this server": "Bloqueado desde este servidor",
+    "Box type": "Tipo de caja",
+    "Browse sources": "Explorar fuentes",
+    "Browse the marketplace to switch sources on, order them, or add your own indexer.": "Abre el mercado para activar fuentes, ordenarlas o añadir tu propio indexador.",
+    "Jackett, Prowlarr, NZBHydra, Torznab, Newznab": "Jackett, Prowlarr, NZBHydra, Torznab, Newznab",
+    "Loading favourites…": "Cargando favoritos…",
+    "Nothing on yet.": "Todavía no hay nada activado.",
+    "On, in your order": "Activadas, en tu orden",
+    "Search sources": "Buscar fuentes",
+    "Three addons is the limit.": "El límite es de tres complementos.",
+    "Two boxes is the limit.": "El límite es de dos cajas.",
+    "Your API key": "Tu clave API",
+    "Public indexes": "Índices públicos"
   }
 }

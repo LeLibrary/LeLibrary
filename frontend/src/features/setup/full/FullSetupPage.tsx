@@ -24,7 +24,6 @@ import '@/features/setup/shared/tier/tier.css';
 import { badgeForSnapshot, snapshotToFullDraft, useEditSnapshot, type EditMode } from '@/features/setup/shared/edit-mode';
 import { EMPTY_METADATA_EXTRAS, MetadataExtras, type MetadataExtrasDraft } from '@/features/setup/full/MetadataExtras';
 import { EMPTY_FILTER_SETS, FilterSets, type FilterSetsDraft } from '@/features/setup/full/FilterSets';
-import { StreamAddonsSection } from '@/features/setup/full/StreamAddonsSection';
 import { CustomStreamsSection } from '@/features/setup/full/CustomStreamsSection';
 import { cleanWatchlistDraft, type WatchlistDraftMap } from '@/features/setup/resolver/api';
 import { BADGE_PACKS, DEFAULT_BADGE_PACK } from '@/features/setup/shared/BadgePackPicker';
@@ -32,11 +31,11 @@ import { toast } from '@/features/setup/shared/Toast';
 import { HomeRowsSection } from '@/features/setup/full/HomeRowsSection';
 import { useCustomAddonActions, type CustomAddonRef } from '@/features/setup/shared/custom-addons';
 import { useIndexerBoxActions, type IndexerBoxRef } from '@/features/setup/shared/indexer-boxes';
-import { IndexerBoxesSection } from '@/features/setup/full/IndexerBoxesSection';
 import { PreferredGroupsSection } from '@/features/setup/full/PreferredGroupsSection';
+import { StreamMarketplaceModal } from '@/features/setup/full/StreamMarketplace';
 import { TimeoutPresetSection } from '@/features/setup/full/TimeoutPresetSection';
 import { ContentFiltersSection } from '@/features/setup/shared/ContentFiltersSection';
-import { FavouritesSection } from '@/features/setup/shared/FavouritesSection';
+import { LazyFavouritesSection } from '@/features/setup/shared/LazyFavouritesSection';
 import { contentFilterSummaryParts } from '@/features/setup/shared/content-filters';
 import { EMPTY_LIBRARY_ROWS, withLibraryRowNames, type LibraryRowsDraft } from '@/features/setup/shared/library-rows';
 import { folderSourceCount, hubPrefix, normalizeHomeOrder, ownedFranchiseMarker, OWNED_DEFAULT_TITLE, type CollectionDoc, type HomeRowDoc } from '@/features/setup/shared/collection-doc';
@@ -200,6 +199,7 @@ export function FullSetupPage({ edit, previewOpen }: { edit?: EditMode; previewO
     onRemoveKey: edit?.onRemoveKey,
   });
   const [externalTimeoutMs, setExternalTimeoutMs] = useState<number | undefined>(restored?.externalTimeoutMs);
+  const [marketplaceOpen, setMarketplaceOpen] = useState(false);
   const [preferredGroups, setPreferredGroups] = useState<string[]>(restored?.preferredGroups ?? []);
   const [maxPerResolution, setMaxPerResolution] = useState<Record<string, number>>(restored?.maxPerResolution ?? {});
   const [customIndexers, setCustomIndexers] = useState<IndexerBoxRef[]>(restored?.customIndexers ?? []);
@@ -509,24 +509,34 @@ export function FullSetupPage({ edit, previewOpen }: { edit?: EditMode; previewO
             <Accordion title="Content filters" icon="🎛️" summary={contentFilterSummaryParts(meta)}>
               <ContentFiltersSection draft={meta} onChange={setMeta} />
             </Accordion>
-            <Accordion title="Favourites" icon="⭐" desc="Your own picks from your library.">
-              <FavouritesSection uuid={edit?.uuid ?? null} editToken={edit?.editToken ?? null} locked={edit?.locked === true} />
+            <Accordion title="Favourites" icon="⭐" desc="Your own picks from your library." defer>
+              <LazyFavouritesSection uuid={edit?.uuid ?? null} editToken={edit?.editToken ?? null} locked={edit?.locked === true} />
             </Accordion>
             <Accordion title="Streams" icon="🎚️"
-              summary={addons.length + customAddons.length + customIndexers.length > 0 ? ['Extra sources on'] : ['Library only']}>
+              summary={addons.length + customAddons.length + customIndexers.length > 0 ? [`${addons.length} sources on`] : ['Library only']}>
               <h3 className="qs-sub"><strong>Stream sources</strong><span>Search beyond your library</span></h3>
+              <div className="mk-launch">
+                <span className="mk-launch-copy">
+                  <strong>{addons.length + customAddons.length + customIndexers.length > 0
+                    ? `${addons.length + customAddons.length + customIndexers.length} sources on`
+                    : 'Library only'}</strong>
+                  <small>Browse the marketplace to switch sources on, order them, or add your own indexer.</small>
+                </span>
+                <button type="button" className="setup-secondary" onClick={() => setMarketplaceOpen(true)}>
+                  Browse sources
+                </button>
+              </div>
               <TimeoutPresetSection value={externalTimeoutMs} onChange={setExternalTimeoutMs} />
               <PreferredGroupsSection groups={preferredGroups} onGroups={setPreferredGroups} caps={maxPerResolution} onCaps={setMaxPerResolution} />
-              <StreamAddonsSection
-                selected={addons} onChange={setAddons}
-                custom={customAddons} onAddCustom={customAddonActions.add} onRemoveCustom={customAddonActions.remove}
-                boxes={customIndexers} onRemoveBox={indexerBoxActions.remove}
-              />
-              <h3 className="qs-sub"><strong>Your indexer boxes</strong><span>Jackett, Prowlarr, Torznab, Newznab</span></h3>
-              <IndexerBoxesSection count={customIndexers.length} onAdd={indexerBoxActions.add} />
               <h3 className="qs-sub"><strong>Optional custom links</strong><span>A direct link for one title</span></h3>
               <CustomStreamsSection rows={customStreams} onChange={setCustomStreams} tmdbKey={keys.tmdbApiKey ?? ''} />
             </Accordion>
+            <StreamMarketplaceModal
+              open={marketplaceOpen} onClose={() => setMarketplaceOpen(false)}
+              selected={addons} onChange={setAddons}
+              boxes={customIndexers} onAddBox={indexerBoxActions.add} onRemoveBox={indexerBoxActions.remove}
+              custom={customAddons} onAddCustom={customAddonActions.add} onRemoveCustom={customAddonActions.remove}
+            />
             <Accordion title="Search" icon="🔎" summary={searchSummaryParts(meta.searchScope, meta.searchOptions)}>
               <SearchOptionsSection
                 scope={meta.searchScope} onScope={(searchScope) => setMeta({ ...meta, searchScope })}

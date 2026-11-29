@@ -12,6 +12,10 @@ const SOURCES: Record<string, { name: string; fetch: (media: any, timeoutMs: num
   piratebay: { name: 'The Pirate Bay', fetch: (media: any, timeoutMs: number, limit: number) => require('./thepiratebay.ts').fetchPirateBay(media, timeoutMs, limit) },
   yts: { name: 'YTS', fetch: (media: any, timeoutMs: number, limit: number) => require('./yts.ts').fetchYts(media, timeoutMs, limit) },
   nyaa: { name: 'Nyaa', fetch: (media: any, timeoutMs: number, limit: number) => require('./nyaa.ts').fetchNyaa(media, timeoutMs, limit) },
+  therarbg: { name: 'TheRARBG', fetch: (media: any, timeoutMs: number, limit: number) => require('./therarbg.ts').fetchTheRarbg(media, timeoutMs, limit) },
+  limetorrents: { name: 'LimeTorrents', fetch: (media: any, timeoutMs: number, limit: number) => require('./limetorrents.ts').fetchLimeTorrents(media, timeoutMs, limit) },
+  bitdig: { name: 'BitTorrent DHT', fetch: (media: any, timeoutMs: number, limit: number) => require('./bitdig.ts').fetchBitDig(media, timeoutMs, limit) },
+  torrentdownloads: { name: 'TorrentDownloads', fetch: (media: any, timeoutMs: number, limit: number) => require('./torrentdownloads.ts').fetchTorrentDownloads(media, timeoutMs, limit) },
 };
 
 const SOURCE_IDS = Object.keys(SOURCES);

@@ -279,7 +279,7 @@ async function handleKnabenPlayback(req: any, res: any, deps: StreamDeps) {
 // same way: the cached magnet is submitted to the user's own debrid account
 // after they pick a result, and the player is 302-redirected straight to the
 // provider. Video bytes never pass through LeLibrary.
-const INDEXER_PLAY_SOURCES = new Set(['knaben', 'piratebay', 'yts', 'nyaa']);
+const INDEXER_PLAY_SOURCES = new Set(['knaben', 'piratebay', 'yts', 'nyaa', 'therarbg', 'limetorrents', 'bitdig', 'torrentdownloads']);
 
 async function handleIndexerPlayback(req: any, res: any, deps: StreamDeps, fixed?: { source?: string; magnetKind?: string }) {
   const { provider, hash } = req.params;
