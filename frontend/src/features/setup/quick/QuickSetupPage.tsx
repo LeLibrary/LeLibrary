@@ -219,12 +219,12 @@ export function QuickSetupPage({ edit, previewOpen }: { edit?: EditMode; preview
   const keyState = { keys, savedServices: edit?.savedServices, nuvioUsenet: extras.nuvioUsenet };
 
   const steps = useMemo(() => [
-    { id: 'providers', label: 'Library', done: connected.length > 0 && hasTmdb },
+    { id: 'providers', label: 'Library', done: (extras.nuvioUsenet || connected.length > 0) && hasTmdb },
     { id: 'artwork', label: 'Artwork', done: false },
     { id: 'stream-look', label: 'Playback', done: false },
     { id: 'favourites', label: 'Favourites', done: false },
     { id: 'password', label: 'Install', done: passwordReady },
-  ], [connected.length, hasTmdb, passwordReady]);
+  ], [connected.length, hasTmdb, passwordReady, extras.nuvioUsenet]);
   // One full page: every section is rendered in order, and the step tabs act
   // as scroll anchors. The shell's scroll spy keeps "Step N of M" in sync.
 
