@@ -2017,3 +2017,7 @@ details.source-group[open] .source-group-items { max-height: 340px; overflow-y: 
   .fav-code-value { font-size: 1rem; letter-spacing: .24em; padding: 11px 10px; }
   .fav-copy { flex: 1 1 100%; justify-content: center; padding: 10px 16px; }
 }
+.mk-opt { display: flex; align-items: center; gap: 8px; color: var(--muted); font-size: 0.72rem; cursor: pointer; }
+.mk-opt input { width: 15px; height: 15px; accent-color: var(--amber); flex: none; }
+.mk-opt-top { padding: 8px 10px; border: 1px solid var(--border); border-radius: 10px; background: rgba(255,255,255,.02); }
+.mk-card-opts { grid-column: 2 / -1; display: grid; gap: 6px; margin-top: 6px; }

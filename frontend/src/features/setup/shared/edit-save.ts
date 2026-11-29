@@ -78,6 +78,8 @@ export interface EditSaveInput {
   preferredGroupsTouched?: boolean;
   maxPerResolution?: Record<string, number>;
   maxPerResolutionTouched?: boolean;
+  searchBuiltInIndexers?: boolean;
+  searchBuiltInTouched?: boolean;
   // Simkl / AniList / Trakt connects and disconnects made on the page (v6):
   // the server commits them inside this save.
   connections?: StagedConnections;
@@ -251,6 +253,10 @@ export function buildEditSaveBody(input: EditSaveInput): Record<string, unknown>
     const groups = (input.preferredGroups ?? []).map((g) => String(g)).filter((g) => g.trim()).slice(0, 20);
     if (groups.length > 0) config.preferredGroups = groups;
     else clearConfig.push('preferredGroups');
+  }
+  if (input.searchBuiltInTouched) {
+    // Explicit either way: false is a real choice, true is the default.
+    config.searchBuiltInIndexers = input.searchBuiltInIndexers !== false;
   }
   if (input.maxPerResolutionTouched) {
     Object.assign(config, pruneConfig({ maxPerResolution: input.maxPerResolution ?? undefined }));

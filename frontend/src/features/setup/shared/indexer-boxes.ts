@@ -7,7 +7,15 @@ import type { SetupKeysDraft } from '@/features/setup/shared/config-contract';
 // (indexer1url/key, indexer2url/key) and are never shown again. The config
 // keeps only { id, name, type } so a box can be ordered and labelled with the
 // other stream sources.
-export interface IndexerBoxRef { id: string; name: string; type: string }
+export interface IndexerBoxRef {
+  id: string;
+  name: string;
+  type: string;
+  // Only query this box when nothing above it in your order returned results.
+  fallbackOnly?: boolean;
+  // Drop results whose release name already came from a higher-priority source.
+  hideRepeated?: boolean;
+}
 
 export const INDEXER_BOX_SLOTS = ['indexer-1', 'indexer-2'] as const;
 
@@ -44,11 +52,14 @@ export function cleanIndexerBoxes(value: unknown): IndexerBoxRef[] {
     if (!indexerBoxSlot(id) || seen.has(id)) continue;
     seen.add(id);
     const type = typeof row['type'] === 'string' && INDEXER_BOX_TYPES.some((t) => t.id === row['type']) ? String(row['type']) : 'torznab';
-    out.push({
+    const box: IndexerBoxRef = {
       id,
       name: typeof row['name'] === 'string' && row['name'].trim() ? row['name'].trim().slice(0, 60) : 'Indexer box',
       type,
-    });
+    };
+    if (row['fallbackOnly'] === true) box.fallbackOnly = true;
+    if (row['hideRepeated'] === true) box.hideRepeated = true;
+    out.push(box);
   }
   return out;
 }

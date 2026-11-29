@@ -200,6 +200,7 @@ export function FullSetupPage({ edit, previewOpen }: { edit?: EditMode; previewO
   });
   const [externalTimeoutMs, setExternalTimeoutMs] = useState<number | undefined>(restored?.externalTimeoutMs);
   const [marketplaceOpen, setMarketplaceOpen] = useState(false);
+  const [searchBuiltIn, setSearchBuiltIn] = useState(restored?.searchBuiltInIndexers !== false);
   const [preferredGroups, setPreferredGroups] = useState<string[]>(restored?.preferredGroups ?? []);
   const [maxPerResolution, setMaxPerResolution] = useState<Record<string, number>>(restored?.maxPerResolution ?? {});
   const [customIndexers, setCustomIndexers] = useState<IndexerBoxRef[]>(restored?.customIndexers ?? []);
@@ -244,7 +245,7 @@ export function FullSetupPage({ edit, previewOpen }: { edit?: EditMode; previewO
     saveFullDraft({
       platform, rdCatalog, name, keys, formatting, posters, homeRows,
       badgePack, customBadgeUrl, collections, packs, meta, filterSets,
-      addons, customStreams, nuvioPlayback, nuvioHideUnreleased, libraryRows, customAddons, customIndexers, externalTimeoutMs, preferredGroups, maxPerResolution, watchlist, pushConn,
+      addons, customStreams, nuvioPlayback, nuvioHideUnreleased, libraryRows, customAddons, customIndexers, externalTimeoutMs, preferredGroups, maxPerResolution, searchBuiltInIndexers: searchBuiltIn, watchlist, pushConn,
     });
   }, [edit, platform, rdCatalog, name, keys, formatting, posters, homeRows, badgePack, customBadgeUrl, collections, packs, meta, filterSets, addons, customStreams, nuvioPlayback, nuvioHideUnreleased, libraryRows, customAddons, customIndexers, externalTimeoutMs, preferredGroups, maxPerResolution, watchlist, pushConn]);
 
@@ -290,6 +291,7 @@ export function FullSetupPage({ edit, previewOpen }: { edit?: EditMode; previewO
     setExternalTimeoutMs(undefined);
     setPreferredGroups([]);
     setMaxPerResolution({});
+    setSearchBuiltIn(true);
     setWatchlist({});
     setPushConn(null);
     setConfirmReset(false);
@@ -348,6 +350,7 @@ export function FullSetupPage({ edit, previewOpen }: { edit?: EditMode; previewO
         ...(externalTimeoutMs ? { externalTimeoutMs } : {}),
         ...(preferredGroups.length > 0 ? { preferredGroups } : {}),
         ...(Object.keys(maxPerResolution).length > 0 ? { maxPerResolution } : {}),
+        searchBuiltInIndexers: searchBuiltIn,
         customStreams,
       })),
       keys: Object.keys(watchlistKeys).length > 0
@@ -536,6 +539,8 @@ export function FullSetupPage({ edit, previewOpen }: { edit?: EditMode; previewO
               selected={addons} onChange={setAddons}
               boxes={customIndexers} onAddBox={indexerBoxActions.add} onRemoveBox={indexerBoxActions.remove}
               custom={customAddons} onAddCustom={customAddonActions.add} onRemoveCustom={customAddonActions.remove}
+              searchBuiltIn={searchBuiltIn} onSearchBuiltIn={setSearchBuiltIn}
+              onBoxOptionProp={(id, patch) => setCustomIndexers((rows) => rows.map((row) => (row.id === id ? { ...row, ...patch } : row)))}
             />
             <Accordion title="Search" icon="🔎" summary={searchSummaryParts(meta.searchScope, meta.searchOptions)}>
               <SearchOptionsSection

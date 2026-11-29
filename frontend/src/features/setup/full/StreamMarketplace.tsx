@@ -80,7 +80,7 @@ export function MarketplaceCard({ source, on, position, unavailable, onToggle, o
   );
 }
 
-export function StreamMarketplaceModal({ open, onClose, selected, onChange, boxes, onAddBox, onRemoveBox, custom = [], onAddCustom, onRemoveCustom }: {
+export function StreamMarketplaceModal({ open, onClose, selected, onChange, boxes, onAddBox, onRemoveBox, custom = [], onAddCustom, onRemoveCustom, searchBuiltIn = true, onSearchBuiltIn, onBoxOptionProp }: {
   open: boolean;
   onClose: () => void;
   selected: string[];
@@ -88,6 +88,11 @@ export function StreamMarketplaceModal({ open, onClose, selected, onChange, boxe
   boxes: IndexerBoxRef[];
   onAddBox: (type: string, url: string, apiKey: string) => Promise<string | null>;
   onRemoveBox: (id: string) => void;
+  // Search LeLibrary's own indexers. On by default.
+  searchBuiltIn?: boolean;
+  onSearchBuiltIn?: (next: boolean) => void;
+  // Per-box search options.
+  onBoxOptionProp?: (id: string, patch: { fallbackOnly?: boolean; hideRepeated?: boolean }) => void;
   custom?: { id: string; name: string }[];
   onAddCustom?: (url: string) => Promise<string | null>;
   onRemoveCustom?: (id: string) => void;
@@ -95,11 +100,13 @@ export function StreamMarketplaceModal({ open, onClose, selected, onChange, boxe
   const [query, setQuery] = useState('');
   const [tab, setTab] = useState<'all' | 'on'>('all');
   const [boxOpen, setBoxOpen] = useState(false);
+  const [boxType, setBoxType] = useState<string>('prowlarr');
   const [customOpen, setCustomOpen] = useState(false);
   const [customUrl, setCustomUrl] = useState('');
   const [customBusy, setCustomBusy] = useState(false);
   const [customError, setCustomError] = useState<string | null>(null);
   const unavailable = new Set(useFeatures()?.unavailableStreamAddons ?? []);
+  const onBoxOption = onBoxOptionProp ?? (() => undefined);
 
   async function addCustom(event: React.FormEvent) {
     event.preventDefault();
@@ -145,6 +152,12 @@ export function StreamMarketplaceModal({ open, onClose, selected, onChange, boxe
             placeholder={setupCopy('Search sources', 'Search sources')} aria-label={setupCopy('Search sources', 'Search sources')}
             autoComplete="off"
           />
+          {onSearchBuiltIn && (
+            <label className="mk-opt mk-opt-top">
+              <input type="checkbox" checked={searchBuiltIn} onChange={(event) => onSearchBuiltIn(event.target.checked)} />
+              <span>{setupCopy('Search built-in indexers', 'Search built-in indexers')}</span>
+            </label>
+          )}
           <div className="mk-tabs" role="group">
             <button type="button" className={tab === 'all' ? 'is-on' : ''} onClick={() => setTab('all')}>{setupCopy('All', 'All')}</button>
             <button type="button" className={tab === 'on' ? 'is-on' : ''} onClick={() => setTab('on')}>{setupCopy('On', 'On')}</button>
@@ -189,16 +202,31 @@ export function StreamMarketplaceModal({ open, onClose, selected, onChange, boxe
                       <button type="button" className="eye-btn" aria-label={`Move ${box.name} later`} disabled={selected.indexOf(box.id) < 0 || selected.indexOf(box.id) >= selected.length - 1} onClick={() => move(box.id, 1)}>↓</button>
                     </span>
                     <button type="button" className="eye-btn" aria-label={`Remove ${box.name}`} onClick={() => onRemoveBox(box.id)}>✕</button>
+                    <div className="mk-card-opts">
+                      <label className="mk-opt">
+                        <input type="checkbox" checked={box.fallbackOnly === true} onChange={(event) => onBoxOption(box.id, { fallbackOnly: event.target.checked })} />
+                        <span>{setupCopy('Search lower priorities only as a fallback', 'Search lower priorities only as a fallback')}</span>
+                      </label>
+                      <label className="mk-opt">
+                        <input type="checkbox" checked={box.hideRepeated === true} onChange={(event) => onBoxOption(box.id, { hideRepeated: event.target.checked })} />
+                        <span>{setupCopy('Hide repeated releases', 'Hide repeated releases')}</span>
+                      </label>
+                    </div>
                   </article>
                 ))}
-                <button type="button" className="mk-add" onClick={() => setBoxOpen((value) => !value)}>
+                <button type="button" className="mk-add" onClick={() => { setBoxType('newznab'); setBoxOpen(true); }}>
+                  <span aria-hidden="true">＋</span>
+                  <strong>{setupCopy('Add newznab indexer', 'Add newznab indexer')}</strong>
+                  <small>{setupCopy('Any Newznab or Torznab endpoint, including NZBHydra', 'Any Newznab or Torznab endpoint, including NZBHydra')}</small>
+                </button>
+                <button type="button" className="mk-add" onClick={() => { setBoxType('prowlarr'); setBoxOpen(true); }}>
                   <span aria-hidden="true">＋</span>
                   <strong>{setupCopy('Add your indexer', 'Add your indexer')}</strong>
                   <small>{setupCopy('Jackett, Prowlarr, NZBHydra, Torznab, Newznab', 'Jackett, Prowlarr, NZBHydra, Torznab, Newznab')}</small>
                 </button>
               </div>
               {boxOpen && (
-                <IndexerBoxSheet onAdd={onAddBox} count={boxes.length} onDone={() => setBoxOpen(false)} />
+                <IndexerBoxSheet type={boxType} onType={setBoxType} onAdd={onAddBox} count={boxes.length} onDone={() => setBoxOpen(false)} />
               )}
             </section>
             {onAddCustom && (
@@ -277,12 +305,13 @@ export function StreamMarketplaceModal({ open, onClose, selected, onChange, boxe
 
 // Add-an-indexer form inside the marketplace. The address and key are sealed
 // server-side and never shown again; only the name and type render as a card.
-function IndexerBoxSheet({ count, onAdd, onDone }: {
+function IndexerBoxSheet({ count, onAdd, onDone, type, onType }: {
   count: number;
   onAdd: (type: string, url: string, apiKey: string) => Promise<string | null>;
   onDone: () => void;
+  type: string;
+  onType: (next: string) => void;
 }) {
-  const [type, setType] = useState<string>('prowlarr');
   const [url, setUrl] = useState('');
   const [apiKey, setApiKey] = useState('');
   const [busy, setBusy] = useState(false);
@@ -303,7 +332,7 @@ function IndexerBoxSheet({ count, onAdd, onDone }: {
     <form className="mk-box-form" onSubmit={(event) => void add(event)}>
       <label className="setup-field">
         <span>{setupCopy('Box type', 'Box type')}</span>
-        <select value={type} onChange={(event) => setType(event.target.value)}>
+        <select value={type} onChange={(event) => onType(event.target.value)}>
           {INDEXER_BOX_TYPES.map((entry) => <option key={entry.id} value={entry.id}>{entry.name}</option>)}
         </select>
       </label>

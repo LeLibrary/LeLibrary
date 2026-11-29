@@ -2082,6 +2082,11 @@
     "Three addons is the limit.": "Three addons is the limit.",
     "Two boxes is the limit.": "Two boxes is the limit.",
     "Your API key": "Your API key",
-    "Public indexes": "Public indexes"
+    "Public indexes": "Public indexes",
+    "Add newznab indexer": "Add newznab indexer",
+    "Any Newznab or Torznab endpoint, including NZBHydra": "Any Newznab or Torznab endpoint, including NZBHydra",
+    "Hide repeated releases": "Hide repeated releases",
+    "Search built-in indexers": "Search built-in indexers",
+    "Search lower priorities only as a fallback": "Search lower priorities only as a fallback"
   }
 }

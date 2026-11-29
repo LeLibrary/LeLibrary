@@ -462,6 +462,50 @@ function indexerBoxRef(config: any, id: any): any {
   return list.find((row: any) => row && row.id === id) || null;
 }
 
+// Built-in indexers are the operator's own sources (KNABEN plus the native
+// public indexes). A setup can switch them off entirely ("Search built-in
+// indexers"): community addons and the person's own boxes still run. Pure.
+const BUILT_IN_SOURCE_IDS = new Set(['knaben', ...NATIVE_INDEXER_IDS]);
+
+function keepsBuiltInSource(config: any, id: any): boolean {
+  return config?.searchBuiltInIndexers !== false || !BUILT_IN_SOURCE_IDS.has(String(id));
+}
+
+// A release's identity for "Hide repeated releases": the file name without its
+// provider label, normalised, plus its size. Pure.
+function releaseKey(stream: any): string {
+  const filename = stream?.behaviorHints?.filename || stream?.name || '';
+  const normalised = String(filename)
+    .replace(/\s*\[[A-Z]{2,10}\]\s*$/, '')
+    .toLowerCase()
+    .replace(/[^a-z0-9]+/g, '');
+  const size = Number(stream?.behaviorHints?.videoSize || stream?.size || 0) || 0;
+  return `${normalised}|${size}`;
+}
+
+// Apply the per-box search options to the priority-ordered responses (index i
+// is priority i). "Search lower priorities only as a fallback" drops a box
+// whose higher-priority sources already answered; "Hide repeated releases"
+// drops rows whose release already came from a higher-priority source. Pure.
+function applyIndexerBoxOptions(ids: any[], responses: any[][], config: any): any[] {
+  const out: any[] = [];
+  const seen = new Set<string>();
+  for (let i = 0; i < ids.length; i += 1) {
+    const rows = Array.isArray(responses[i]) ? responses[i] : [];
+    const ref = indexerBoxSlot(ids[i]) !== null ? indexerBoxRef(config, ids[i]) : null;
+    if (ref?.fallbackOnly && responses.slice(0, i).some((above: any) => Array.isArray(above) && above.length > 0)) {
+      continue;
+    }
+    for (const row of rows) {
+      const key = releaseKey(row);
+      if (ref?.hideRepeated && seen.has(key)) continue;
+      seen.add(key);
+      out.push(row);
+    }
+  }
+  return out;
+}
+
 // Per-setup external timeout (the Streams box preset). A setup can only
 // shorten the operator budget, never exceed it: the value is clamped to
 // [2000, EXTERNAL_TIME_BUDGET_MS]. Anything else falls back to the caller's
@@ -476,7 +520,11 @@ async function fetchExternalStreams(addonIds: any, config: any, type: any, ttId:
   const AIOSTREAMS_ID = 'aiostreams';
   if (!ttId) return [];
   const unavailable = new Set(unavailableStreamAddons());
-  const ids = Array.isArray(addonIds) ? addonIds.filter((id: any) => !unavailable.has(String(id)) && ((ADDONS as Record<string, any>)[id] || id === AIOSTREAMS_ID || id === 'knaben' || (NATIVE_INDEXER_IDS as string[]).includes(String(id)) || customAddonSlot(id) !== null || indexerBoxSlot(id) !== null)) : [];
+  const ids = Array.isArray(addonIds)
+    ? addonIds.filter((id: any) => !unavailable.has(String(id))
+      && keepsBuiltInSource(config, id)
+      && ((ADDONS as Record<string, any>)[id] || id === AIOSTREAMS_ID || id === 'knaben' || (NATIVE_INDEXER_IDS as string[]).includes(String(id)) || customAddonSlot(id) !== null || indexerBoxSlot(id) !== null))
+    : [];
   if (ids.length === 0) return [];
   const normType = type === 'anime' ? 'series' : type;
   const budgetMs = Number.isFinite(timeBudgetMs)
@@ -567,7 +615,8 @@ async function fetchExternalStreams(addonIds: any, config: any, type: any, ttId:
       return [];
     }
   }));
-  const deduped = dedupeStreams(responses.flat());
+  const selected = applyIndexerBoxOptions(ids, responses, config);
+  const deduped = dedupeStreams(selected);
   return deduped;
 }
 
@@ -581,6 +630,10 @@ export interface StreamAddonsApi {
   MAX_INDEXER_BOXES: any;
   indexerBoxSlot: any;
   NATIVE_INDEXER_IDS: any;
+  BUILT_IN_SOURCE_IDS: any;
+  keepsBuiltInSource: any;
+  releaseKey: any;
+  applyIndexerBoxOptions: any;
   ADDON_LIST: any;
   ADDONS: any;
   buildJackettioConfigUrls: any;
@@ -600,6 +653,10 @@ module.exports = {
   MAX_INDEXER_BOXES,
   indexerBoxSlot,
   NATIVE_INDEXER_IDS,
+  BUILT_IN_SOURCE_IDS,
+  keepsBuiltInSource,
+  releaseKey,
+  applyIndexerBoxOptions,
   customAddonSlot,
   ADDON_LIST,
   ADDONS,

@@ -67,6 +67,8 @@ export interface SavedDrafts {
   libraryRows: LibraryRowsDraft;
   customAddons: CustomAddonRef[];
   customIndexers: IndexerBoxRef[];
+  // Search LeLibrary's built-in indexers (absent = on).
+  searchBuiltInIndexers: boolean;
 }
 
 function asString(value: unknown): string {
@@ -182,6 +184,7 @@ export function applySavedConfig(saved: unknown): SavedDrafts {
     externalTimeoutMs: cleanTimeoutMs(config.externalTimeoutMs),
     preferredGroups: cleanGroupList(config.preferredGroups),
     maxPerResolution: cleanResCaps(config.maxPerResolution),
+    searchBuiltInIndexers: config.searchBuiltInIndexers !== false,
     meta: {
       lang,
       sortBy,

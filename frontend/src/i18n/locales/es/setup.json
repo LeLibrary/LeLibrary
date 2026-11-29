@@ -2082,6 +2082,11 @@
     "Three addons is the limit.": "El límite es de tres complementos.",
     "Two boxes is the limit.": "El límite es de dos cajas.",
     "Your API key": "Tu clave API",
-    "Public indexes": "Índices públicos"
+    "Public indexes": "Índices públicos",
+    "Add newznab indexer": "Añadir indexador newznab",
+    "Any Newznab or Torznab endpoint, including NZBHydra": "Cualquier endpoint Newznab o Torznab, incluido NZBHydra",
+    "Hide repeated releases": "Ocultar lanzamientos repetidos",
+    "Search built-in indexers": "Buscar en los indexadores integrados",
+    "Search lower priorities only as a fallback": "Buscar prioridades inferiores solo como respaldo"
   }
 }
