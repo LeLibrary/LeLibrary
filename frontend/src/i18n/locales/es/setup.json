@@ -784,7 +784,7 @@
     "Keys sealed on the server": "Claves selladas en el servidor",
     "Library": "Biblioteca",
     "Install": "Instalar",
-    "No account needed": "Sin cuenta",
+    "No account needed": "No requiere cuenta",
     "No email, no recovery.": "Sin correo, sin recuperación.",
     "Not connected yet": "Aún sin conectar",
     "Nuvio badges": "Insignias de Nuvio",
@@ -2087,6 +2087,19 @@
     "Any Newznab or Torznab endpoint, including NZBHydra": "Cualquier endpoint Newznab o Torznab, incluido NZBHydra",
     "Hide repeated releases": "Ocultar lanzamientos repetidos",
     "Search built-in indexers": "Buscar en los indexadores integrados",
-    "Search lower priorities only as a fallback": "Buscar prioridades inferiores solo como respaldo"
+    "Search lower priorities only as a fallback": "Buscar prioridades inferiores solo como respaldo",
+    "Any Stremio addon link": "Cualquier enlace de complemento de Stremio",
+    "Jackett, Prowlarr, NZBHydra, Newznab": "Jackett, Prowlarr, NZBHydra, Newznab",
+    "Priority": "Prioridad",
+    "Runs after your owned copy": "Se ejecutan después de tu copia propia",
+    "Turn off to search only your own addons and boxes.": "Desactívalo para buscar solo en tus propios complementos y cajas.",
+    "Your own indexer": "Tu propio indexador",
+    "Built-in": "Integrado",
+    "Public index": "Índice público",
+    "Community": "Comunidad",
+    "Searched from your server": "Se busca desde tu servidor",
+    "Third-party addons": "Complementos de terceros",
+    "Switch sources on, order them, or connect your own.": "Activa fuentes, ordénalas o conecta las tuyas.",
+    "No links yet": "Sin enlaces todavía"
   }
 }

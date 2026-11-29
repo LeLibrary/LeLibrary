@@ -525,13 +525,15 @@ export function FullSetupPage({ edit, previewOpen }: { edit?: EditMode; previewO
                     : 'Library only'}</strong>
                   <small>Browse the marketplace to switch sources on, order them, or add your own indexer.</small>
                 </span>
-                <button type="button" className="setup-secondary" onClick={() => setMarketplaceOpen(true)}>
+                <button type="button" className="setup-primary" onClick={() => setMarketplaceOpen(true)}>
                   Browse sources
                 </button>
               </div>
               <TimeoutPresetSection value={externalTimeoutMs} onChange={setExternalTimeoutMs} />
               <PreferredGroupsSection groups={preferredGroups} onGroups={setPreferredGroups} caps={maxPerResolution} onCaps={setMaxPerResolution} />
-              <h3 className="qs-sub"><strong>Optional custom links</strong><span>A direct link for one title</span></h3>
+            </Accordion>
+            <Accordion title="Custom streams" icon="🔗" desc="A direct link for one title or episode."
+              summary={[customStreams.length > 0 ? `${customStreams.length} links` : 'No links yet']}>
               <CustomStreamsSection rows={customStreams} onChange={setCustomStreams} tmdbKey={keys.tmdbApiKey ?? ''} />
             </Accordion>
             <StreamMarketplaceModal

@@ -2087,6 +2087,19 @@
     "Any Newznab or Torznab endpoint, including NZBHydra": "Any Newznab or Torznab endpoint, including NZBHydra",
     "Hide repeated releases": "Hide repeated releases",
     "Search built-in indexers": "Search built-in indexers",
-    "Search lower priorities only as a fallback": "Search lower priorities only as a fallback"
+    "Search lower priorities only as a fallback": "Search lower priorities only as a fallback",
+    "Any Stremio addon link": "Any Stremio addon link",
+    "Jackett, Prowlarr, NZBHydra, Newznab": "Jackett, Prowlarr, NZBHydra, Newznab",
+    "Priority": "Priority",
+    "Runs after your owned copy": "Runs after your owned copy",
+    "Turn off to search only your own addons and boxes.": "Turn off to search only your own addons and boxes.",
+    "Your own indexer": "Your own indexer",
+    "Built-in": "Built-in",
+    "Public index": "Public index",
+    "Community": "Community",
+    "Searched from your server": "Searched from your server",
+    "Third-party addons": "Third-party addons",
+    "Switch sources on, order them, or connect your own.": "Switch sources on, order them, or connect your own.",
+    "No links yet": "No links yet"
   }
 }
