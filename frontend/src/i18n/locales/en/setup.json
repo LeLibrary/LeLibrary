@@ -191,6 +191,16 @@
     "Done": "Done",
     "New to {{service}}?": "New to {{service}}?",
     "Create an account": "Create an account",
+    "Use Nuvio’s built-in Usenet source for this setup. LeLibrary provides the catalogues and metadata; Nuvio searches your indexers and streams from your NNTP providers on your device.": "Use Nuvio’s built-in Usenet source for this setup. LeLibrary provides the catalogues and metadata; Nuvio searches your indexers and streams from your NNTP providers on your device.",
+    "Requires Nuvio version": "Requires Nuvio version",
+    " or newer": " or newer",
+    "Use Nuvio Builtin Usenet": "Use Nuvio Builtin Usenet",
+    "No My Movies or My Shows. Discovery rows, Favourites and the Specials collection only.": "No My Movies or My Shows. Discovery rows, Favourites and the Specials collection only.",
+    "Turn it on in Nuvio under Settings → Integrations → Usenet streaming, then add your NNTP provider and Newznab indexer there. Those credentials stay on your device and are never sent to LeLibrary. Indexers and providers see your device’s IP address. LeLibrary never proxies the video.": "Turn it on in Nuvio under Settings → Integrations → Usenet streaming, then add your NNTP provider and Newznab indexer there. Those credentials stay on your device and are never sent to LeLibrary. Indexers and providers see your device’s IP address. LeLibrary never proxies the video.",
+    "Nuvio will search its built-in indexers from the tt IDs in these catalogues. If you also have a LeLibrary library, leave this off and use the normal provider setup.": "Nuvio will search its built-in indexers from the tt IDs in these catalogues. If you also have a LeLibrary library, leave this off and use the normal provider setup.",
+    "Nuvio Builtin Usenet is on: catalogues and metadata only.": "Nuvio Builtin Usenet is on: catalogues and metadata only.",
+    "No My Movies or My Shows. Discovery rows and Favourites only; Move In can save the Specials collection.": "No My Movies or My Shows. Discovery rows and Favourites only; Move In can save the Specials collection.",
+    "Nuvio only. Stremio has no built-in Usenet source.": "Nuvio only. Stremio has no built-in Usenet source.",
     "Done choosing packs": "Done choosing packs",
     "Download profile JSON": "Download profile JSON",
     "Drag to reorder. Artwork and sources stay attached.": "Drag to reorder. Artwork and sources stay attached.",
@@ -2100,6 +2110,11 @@
     "Searched from your server": "Searched from your server",
     "Third-party addons": "Third-party addons",
     "Switch sources on, order them, or connect your own.": "Switch sources on, order them, or connect your own.",
-    "No links yet": "No links yet"
+    "No links yet": "No links yet",
+    "Common groups": "Common groups",
+    "How many external results to keep per quality. Owned copies are never capped.": "How many external results to keep per quality. Owned copies are never capped.",
+    "Type a group, or pick one below": "Type a group, or pick one below",
+    "Unlimited": "Unlimited",
+    "{{value}} Max per resolution": "{{value}} max per resolution"
   }
 }

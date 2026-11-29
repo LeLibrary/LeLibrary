@@ -121,6 +121,11 @@ async function handleStream(req: any, res: any, deps: StreamDeps): Promise<void>
   markClientIntegrationStage(req, 'config');
   libraryEngine.noteConfig(req.params.token, config);
 
+  // Nuvio built-in Usenet mode: LeLibrary serves catalogues and metadata only.
+  // Nuvio's own stream source answers these tt: titles on the device; never
+  // add our empty/notice rows or call external addons here.
+  if (config.nuvioUsenet === true) return res.json({ streams: [] });
+
   const { tmdbApiKey, lang = 'en-US', customStreams } = config;
   const active = providers.activeProviders(config);
   const customEnabled = hasCustomStreams(customStreams);

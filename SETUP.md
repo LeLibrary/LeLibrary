@@ -601,7 +601,38 @@ Notes:
 
 ---
 
-## Your own WebDAV server
+## Nuvio built-in Usenet (catalogue-only)
+
+**Requires Nuvio 1.2.0-beta.4 or newer.** The feature is not in 1.1.x or the
+earlier 1.2.0 betas. Once Nuvio 1.2.0 stable is out, that version is enough.
+
+This mode is for people who want Nuvio's built-in Usenet source to do the
+streaming, without a LeLibrary library or a debrid key. LeLibrary supplies
+the catalogues and metadata only.
+
+1. In Nuvio, open **Settings → Integrations → Usenet streaming**, enable
+   **Search built-in indexers**, then add your NNTP provider and a Newznab
+   indexer there. Those credentials stay on that device.
+2. In the LeLibrary setup, open **Services**, click **Nuvio Builtin Usenet**
+   and turn it on. You still need a TMDB key for the catalogues.
+3. Create the setup. Nuvio will use the tt IDs in the LeLibrary rows and
+   collections to search its built-in indexers and play from your provider.
+
+What you get: the discovery rows and a **LeLibrary Specials** collection with
+New Releases, Top Rated, Genres, By Decade, World Cinema, Family Friendly and
+Favourites. What you do not get: My Movies, My Shows, owned-first playback,
+library-only folders or the usual LeLibrary streams.
+
+The setup's Favourites are its own starred TMDB titles, filled directly from
+TMDB instead of from a library.
+
+**Security:** your NNTP provider and indexer logins stay in Nuvio, protected
+on the device. They are never sent to LeLibrary. Indexers and providers see
+your device's IP address, as Nuvio warns. LeLibrary only serves catalogue
+metadata and never proxies the video.
+
+This mode is Nuvio-only; Stremio has no built-in Usenet source.
+
 
 LeLibrary can read a WebDAV server as a library, next to (or instead of) a
 debrid service: a NAS, `rclone serve webdav`, Nextcloud or Synology. Its videos

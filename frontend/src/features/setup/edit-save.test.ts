@@ -271,7 +271,7 @@ describe('edit save body', () => {
       },
       // Every TorBox source on, no excluded category and every search option at
       // its default: any stored value is cleared.
-      clearConfig: ['excludeCategories', 'torboxSources', 'searchOptions', 'watchHistory'],
+      clearConfig: ['nuvioUsenet', 'excludeCategories', 'torboxSources', 'searchOptions', 'watchHistory'],
     });
   });
 
@@ -302,7 +302,7 @@ describe('edit save body', () => {
       meta: { ...EMPTY_METADATA_EXTRAS, torboxSources: ['usenet'] },
     });
     expect(body?.config).toMatchObject({ torboxSources: ['usenet'] });
-    expect(body?.clearConfig).toEqual(['excludeCategories', 'searchOptions', 'watchHistory']);
+    expect(body?.clearConfig).toEqual(['nuvioUsenet', 'excludeCategories', 'searchOptions', 'watchHistory']);
   });
 
   it('saves search options only when they differ from the defaults', () => {

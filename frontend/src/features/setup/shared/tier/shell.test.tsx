@@ -138,6 +138,14 @@ describe('sidebar checklist', () => {
     expect(model.createBlocker({ keys: {} }, null)).toBe('Add a library provider first');
   });
 
+  it('accepts Nuvio Builtin Usenet in place of a library provider', () => {
+    const state = { keys: { tmdbApiKey: 'synthetic' }, nuvioUsenet: true };
+    const required = model.requiredChecks(state);
+    expect(required.find((item) => item.id === 'provider')).toEqual({ id: 'provider', label: 'Nuvio Builtin Usenet', done: true });
+    expect(model.createBlocker(state, null)).toBeNull();
+    expect(model.setupCompletion(required, model.optionalChecks('quick', state)).complete).toBe(true);
+  });
+
   it('counts saved keys in edit mode and gates on the password last', () => {
     const state = { keys: {}, savedServices: ['rdApiKey', 'tmdbApiKey'] };
     const required = model.requiredChecks(state);

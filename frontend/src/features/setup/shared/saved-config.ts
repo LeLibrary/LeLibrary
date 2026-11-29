@@ -189,6 +189,7 @@ export function applySavedConfig(saved: unknown): SavedDrafts {
       lang,
       sortBy,
       mainMetadata: config.libraryIdMode === 'tt',
+      nuvioUsenet: config.nuvioUsenet === true,
       hideAnime: config.hideAnime === true,
       hideAdult: config.hideAdultContent === true,
       excludeCategories: cleanExcludeCategories(config.excludeCategories),

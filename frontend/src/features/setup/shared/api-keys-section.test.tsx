@@ -101,7 +101,7 @@ describe('API keys accordion', () => {
       cursor = at;
     }
     // Services are tiles; metadata keys keep the card frame.
-    for (const service of ['torbox', 'realdebrid', 'alldebrid', 'premiumize', 'debridlink', 'offcloud', 'altmount', 'nzbdav', 'stremthru']) {
+    for (const service of ['torbox', 'realdebrid', 'alldebrid', 'premiumize', 'debridlink', 'offcloud', 'nuvio-usenet', 'altmount', 'nzbdav', 'stremthru']) {
       expect(html).toContain(`data-service="${service}"`);
     }
     for (const field of ['tmdbApiKey', 'tvdbApiKey', 'omdbKey', 'mdblistKey']) {

@@ -52,7 +52,7 @@ import {
 import { EMPTY_POSTERS, PostersSection, type PostersDraft } from '@/features/setup/shared/PostersSection';
 import { useCreateSetup } from '@/features/setup/shared/useCreateSetup';
 import { clearPartialDraft, loadPartialDraft, savePartialDraft, type PartialDraft } from '@/features/setup/partial/partial-draft';
-import { hubPrefix, type HomeRowDoc } from '@/features/setup/shared/collection-doc';
+import { hubPrefix, NUVIO_USENET_HOME_SOURCES, type HomeRowDoc } from '@/features/setup/shared/collection-doc';
 import {
   POSTER_PROVIDERS,
   STREAM_PRESETS,
@@ -335,7 +335,11 @@ export function PartialSetupPage({ edit, previewOpen }: { edit?: EditMode; previ
         customStreams,
         lang: meta.lang,
         sortBy: meta.sortBy,
-        libraryIdMode: meta.mainMetadata ? 'tt' : 'torbox',
+        libraryIdMode: meta.mainMetadata || meta.nuvioUsenet ? 'tt' : 'torbox',
+        ...(meta.nuvioUsenet ? {
+          nuvioUsenet: true,
+          libraryCatalogs: [...NUVIO_USENET_HOME_SOURCES],
+        } : {}),
         hideAnime: meta.hideAnime,
         hideAdultContent: meta.hideAdult,
         excludeCategories: meta.excludeCategories,
@@ -343,7 +347,7 @@ export function PartialSetupPage({ edit, previewOpen }: { edit?: EditMode; previ
         searchScope: meta.searchScope,
         searchOptions: searchOptionsForConfig(meta.searchOptions) ?? undefined,
         watchHistory: watchHistoryForConfig(meta.watchHistory) ?? undefined,
-        streamNotices: meta.notices ? 'on' : 'off',
+        streamNotices: meta.nuvioUsenet ? 'off' : (meta.notices ? 'on' : 'off'),
         streamNoticeTypes: meta.noticeTypes,
         filterResolutions: filterSets.resolutions,
         filterResOrder: filterSets.resolutionOrder,
@@ -450,7 +454,7 @@ export function PartialSetupPage({ edit, previewOpen }: { edit?: EditMode; previ
   const artworkLabel = POSTER_PROVIDERS.find((p) => p.id === posters.provider)?.name ?? 'TMDB default';
   const badgeLabel = BADGE_PACKS.find((entry) => entry.id === badgePack)?.name ?? badgePack;
   // The shell's sidebar and footer, from this page's own state.
-  const keyState = { keys, savedServices: edit?.savedServices };
+  const keyState = { keys, savedServices: edit?.savedServices, nuvioUsenet: meta.nuvioUsenet };
   const required = requiredChecks(keyState);
   const optional = optionalChecks('partial', keyState, (['simkl', 'anilist', 'trakt'] as const).filter((provider) => connections.linked(provider)));
   const lastStep = wizard.step === PARTIAL_SECTIONS.length - 1;
@@ -474,7 +478,7 @@ export function PartialSetupPage({ edit, previewOpen }: { edit?: EditMode; previ
             arrange={arrange}
             catalog={[{ label: 'Home rows', value: String(homeLayoutRows(homeRows, platform).length) }]}
             posters={posterFacts(artworkLabel, presetLabel, badgeLabel)}
-            preferences={preferenceFacts({ lang: meta.lang, hideAnime: meta.hideAnime, hideAdult: meta.hideAdult, excludeCategories: meta.excludeCategories })}
+            preferences={preferenceFacts({ lang: meta.lang, hideAnime: meta.hideAnime, hideAdult: meta.hideAdult, excludeCategories: meta.excludeCategories, nuvioUsenet: meta.nuvioUsenet })}
           />
         )}
         footer={{
@@ -507,7 +511,7 @@ export function PartialSetupPage({ edit, previewOpen }: { edit?: EditMode; previ
         </TierStep>
         <TierStep id="setup" title="Setup" hidden={wizard.step !== 1} lede="Everything about your library in one place. Open a section to change it; each one shows where it stands.">
           <div className="qs-accordions qs-setup-page">
-            <ApiKeysAccordion keys={keys} onKeys={setKeys} edit={edit} revealSaved={revealEdit} />
+            <ApiKeysAccordion keys={keys} onKeys={setKeys} edit={edit} revealSaved={revealEdit} nuvioUsenet={meta.nuvioUsenet} onNuvioUsenet={(next) => setMeta({ ...meta, nuvioUsenet: next })} />
             <IntegrationsAccordion edit={edit} connections={connections} />
             <WatchHistorySection
               value={meta.watchHistory} onChange={(watchHistory) => setMeta({ ...meta, watchHistory })}

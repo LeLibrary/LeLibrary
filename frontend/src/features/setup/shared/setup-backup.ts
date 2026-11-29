@@ -104,6 +104,7 @@ export function stageBackup(backup: SetupBackup): string {
       badgePack: snapshot.badgePack,
       extras: {
         mainMetadata: snapshot.meta.mainMetadata,
+        nuvioUsenet: snapshot.meta.nuvioUsenet,
         lang: snapshot.meta.lang,
         notices: snapshot.meta.notices,
         noticeTypes: [...snapshot.meta.noticeTypes],

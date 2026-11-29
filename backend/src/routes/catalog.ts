@@ -163,6 +163,14 @@ async function searchOwnedLibrary({ config, tmdbApiKey, type, query, sortBy, lan
     if (active.length) registerBackgroundRefresh(req.params.token, config);
 
     const catalogId = req.params.catalogId;
+    // Nuvio built-in Usenet mode is catalogue-only. Stale links and older
+    // collections may still point at library rows; never expose those rows
+    // even if provider keys remain on the setup.
+    if (config.nuvioUsenet === true && (
+      /^(?:torbox|rd|ad|pm|dl|oc)-(?:movies|series|anime)(?:-|$)/.test(catalogId)
+      || /^torbox-collections?(-|$)/.test(catalogId)
+      || /^lelibrary-search-my-/.test(catalogId)
+    )) return res.json({ metas: [] });
     // Content filters (5.9.7): one normalized state for every surface below.
     const contentFilters = require('../catalog/content-filters.ts');
     const filterState = contentFilters.normalizeContentFilters(config);
@@ -516,16 +524,22 @@ async function searchOwnedLibrary({ config, tmdbApiKey, type, query, sortBy, lan
     if (/^lelibrary-user-favourites-(movie|series)$/.test(catalogId)) {
       const extra = parseExtra(req.params.extra || '');
       const type = catalogId.endsWith('-movie') ? 'movie' : 'series';
+      const pageSkip = parseInt(extra.skip) || 0;
       let out = { metas: [] };
       try {
-        out = await timeSpan(req.perfTrace, 'favourites', () => libraryEngine.buildFavouritesCatalog({
-          token, config, type, sortBy, skip: parseInt(extra.skip) || 0, libraryIdMode, lang,
-          enhance: posterEnhance(config),
-          // Every active provider: a personal list is the whole library, not
-          // one provider's slice of it.
-          provider: null,
-          trace: req.perfTrace,
-        }));
+        out = await timeSpan(req.perfTrace, 'favourites', () => config.nuvioUsenet
+          ? require('../catalog/favourites-discovery.ts').buildDiscoveryFavourites({
+            config, type, lang, skip: pageSkip,
+            enhance: posterEnhance(config), posterFp: posterFp(config),
+          })
+          : libraryEngine.buildFavouritesCatalog({
+            token, config, type, sortBy, skip: pageSkip, libraryIdMode, lang,
+            enhance: posterEnhance(config),
+            // Every active provider: a personal list is the whole library, not
+            // one provider's slice of it.
+            provider: null,
+            trace: req.perfTrace,
+          }));
       } catch (err: any) {
         console.warn(`[Favourites] ${catalogId} failed: ${err?.message || 'error'}`);
       }

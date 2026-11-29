@@ -29,6 +29,7 @@ import { LibraryRowsCard } from '@/features/setup/shared/LibraryRowsSection';
 import { LazyFavouritesSection } from '@/features/setup/shared/LazyFavouritesSection';
 import { OptionsCard } from '@/features/setup/shared/OptionsCard';
 import { EMPTY_LIBRARY_ROWS, libraryRowsToConfig, type LibraryRowsDraft } from '@/features/setup/shared/library-rows';
+import { NUVIO_USENET_HOME_SOURCES, nuvioUsenetSpecials } from '@/features/setup/shared/collection-doc';
 import { useRestoreToast } from '@/features/setup/shared/Toast';
 import { clearQuickDraft, loadQuickDraft, saveQuickDraft, type QuickDraft } from '@/features/setup/quick/quick-draft';
 import {
@@ -98,7 +99,7 @@ export function quickDraftHasContent(draft: QuickDraft): boolean {
 // Quick Look's "More library options" are a slice of the shared metadata
 // model, so an edit maps them both ways.
 function extrasFromMeta(meta: TierSnapshotMeta): QuickExtras {
-  return { mainMetadata: meta.mainMetadata, lang: meta.lang, notices: meta.notices, noticeTypes: [...meta.noticeTypes], searchScope: meta.searchScope, hideAnime: meta.hideAnime, torboxSources: [...meta.torboxSources] };
+  return { mainMetadata: meta.mainMetadata, nuvioUsenet: meta.nuvioUsenet, lang: meta.lang, notices: meta.notices, noticeTypes: [...meta.noticeTypes], searchScope: meta.searchScope, hideAnime: meta.hideAnime, torboxSources: [...meta.torboxSources] };
 }
 type TierSnapshotMeta = EditMode['initial']['meta'];
 
@@ -115,6 +116,7 @@ export function quickCreateConfig(input: {
   libraryRows: LibraryRowsDraft;
 }): Record<string, unknown> {
   const { keys, formatting, posters, badgePack, extras, libraryRows } = input;
+  const origin = typeof window === 'undefined' ? '' : window.location.origin;
   return {
     ...pruneConfig({
       provider: providerSelection(keys),
@@ -127,13 +129,20 @@ export function quickCreateConfig(input: {
       nuvioBadgeUrl: badgePack.url,
       searchScope: extras.searchScope,
       lang: extras.lang,
-      libraryIdMode: extras.mainMetadata ? 'tt' : 'torbox',
+      libraryIdMode: extras.mainMetadata || extras.nuvioUsenet ? 'tt' : 'torbox',
+      ...(extras.nuvioUsenet
+        ? {
+          nuvioUsenet: true,
+          libraryCatalogs: [...NUVIO_USENET_HOME_SOURCES],
+          collections: [nuvioUsenetSpecials(origin)],
+        }
+        : {}),
       hideAnime: extras.hideAnime,
       torboxSources: extras.torboxSources,
-      streamNotices: extras.notices ? 'on' : 'off',
+      streamNotices: extras.nuvioUsenet ? 'off' : (extras.notices ? 'on' : 'off'),
       streamNoticeTypes: extras.noticeTypes,
     }),
-    ...libraryRowsToConfig(libraryRows),
+    ...(extras.nuvioUsenet ? {} : libraryRowsToConfig(libraryRows)),
   };
 }
 
@@ -207,7 +216,7 @@ export function QuickSetupPage({ edit, previewOpen }: { edit?: EditMode; preview
     .map(({ field }) => PROVIDER_NAMES[field] ?? field);
   const hasTmdb = Boolean((keys.tmdbApiKey ?? '').trim());
   const passwordReady = creation.password.length > 0 && creation.password === creation.confirmation;
-  const keyState = { keys, savedServices: edit?.savedServices };
+  const keyState = { keys, savedServices: edit?.savedServices, nuvioUsenet: extras.nuvioUsenet };
 
   const steps = useMemo(() => [
     { id: 'providers', label: 'Library', done: connected.length > 0 && hasTmdb },
@@ -252,7 +261,7 @@ export function QuickSetupPage({ edit, previewOpen }: { edit?: EditMode; preview
             onPreview={preview.openPreview}
             completion={setupCompletion(required, optional)} required={required} optional={optional}
             posters={posterFacts(posterLabel, streamLabel, badgeLabel)}
-            preferences={preferenceFacts({ lang: extras.lang, hideAnime: extras.hideAnime })}
+            preferences={preferenceFacts({ lang: extras.lang, hideAnime: extras.hideAnime, nuvioUsenet: extras.nuvioUsenet })}
           />
         )}
         footer={{
@@ -270,10 +279,12 @@ export function QuickSetupPage({ edit, previewOpen }: { edit?: EditMode; preview
       >
         <TierStep id="providers" title="Connect your library" lede="Choose the debrid service where your files are saved. You can connect more than one.">
           <div className="qs-accordions qs-setup-page">
-            <ApiKeysAccordion keys={keys} onKeys={setKeys} edit={edit} revealSaved={revealEdit} />
-            <Accordion title="Library rows" icon="🎬" desc="The rows LeLibrary adds to your Home screen.">
-              <LibraryRowsCard value={libraryRows} onChange={setLibraryRows} hideAnime={extras.hideAnime} />
-            </Accordion>
+            <ApiKeysAccordion keys={keys} onKeys={setKeys} edit={edit} revealSaved={revealEdit} nuvioUsenet={extras.nuvioUsenet} onNuvioUsenet={(next) => setExtras({ ...extras, nuvioUsenet: next })} />
+            {!extras.nuvioUsenet && (
+              <Accordion title="Library rows" icon="🎬" desc="The rows LeLibrary adds to your Home screen.">
+                <LibraryRowsCard value={libraryRows} onChange={setLibraryRows} hideAnime={extras.hideAnime} />
+              </Accordion>
+            )}
           </div>
         </TierStep>
 

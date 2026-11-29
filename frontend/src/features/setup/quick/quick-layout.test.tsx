@@ -107,7 +107,7 @@ describe('quick look reference layout', () => {
   it('shows a tile per service and keeps each key form in its modal', () => {
     const html = render();
     // Debrid services and the two Usenet servers each get a tile.
-    for (const service of ['torbox', 'realdebrid', 'alldebrid', 'premiumize', 'debridlink', 'offcloud', 'altmount', 'nzbdav', 'stremthru']) {
+    for (const service of ['torbox', 'realdebrid', 'alldebrid', 'premiumize', 'debridlink', 'offcloud', 'nuvio-usenet', 'altmount', 'nzbdav', 'stremthru']) {
       expect(html).toContain(`data-service="${service}"`);
     }
     // Key inputs live in the modal, so nothing is prefilled on the page.
@@ -202,5 +202,18 @@ describe('Quick Look Use Main Metadata', () => {
   it('writes the main-metadata id mode when the switch is on', () => {
     const config = quickCreateConfig({ ...base, extras: { ...EMPTY_QUICK_EXTRAS, mainMetadata: true } });
     expect(config.libraryIdMode).toBe('tt');
+  });
+
+  it('writes a catalogue-only config for Nuvio Builtin Usenet', () => {
+    const config = quickCreateConfig({ ...base, extras: { ...EMPTY_QUICK_EXTRAS, nuvioUsenet: true } });
+    expect(config.nuvioUsenet).toBe(true);
+    expect(config.libraryIdMode).toBe('tt');
+    expect(config.streamNotices).toBe('off');
+    expect(config.libraryCatalogs).toContain('new_latest_releases_movies');
+    const collections = config.collections as { id: string; folders: { title: string }[] }[];
+    expect(collections[0]?.id).toBe('collection-lelibrary-specials');
+    expect(collections[0]?.folders.map((folder) => folder.title)).toEqual([
+      'New Releases', 'Top Rated', 'Genres', 'By Decade', 'World Cinema', 'Family Friendly', 'Favourites',
+    ]);
   });
 });

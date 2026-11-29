@@ -219,6 +219,16 @@ You can use one or more of:
 
 Providers can be merged into shared library rows or displayed separately.
 
+### Nuvio built-in Usenet
+
+Nuvio 1.2.0-beta.4 and newer can search your own Newznab indexers and play
+from your NNTP provider on the device. LeLibrary can run as a catalogue-only
+source for it: choose **Nuvio Builtin Usenet** under Services, keep your
+debrid key out of the setup, and you get discovery rows and a Specials
+collection with tt IDs. LeLibrary never receives the Usenet credentials and
+never proxies the video. My Movies, My Shows and owned-first playback are off
+in this mode.
+
 ## IDs and search
 
 LeLibrary uses two public identity modes:

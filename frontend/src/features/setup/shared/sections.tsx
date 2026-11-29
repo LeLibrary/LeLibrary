@@ -460,19 +460,24 @@ export const PROVIDER_CARD_SPECS: KeyCardSpec[] = PROVIDER_KEY_FIELDS.map(({ fie
   ...(placeholder ? { placeholder } : {}),
 }));
 
-export function ProviderKeys({ values, onChange, onRemove, savedServices, revealSaved }: {
+export function ProviderKeys({ values, onChange, onRemove, savedServices, revealSaved, nuvioUsenet, onNuvioUsenet }: {
   values: SetupKeysDraft;
   onChange: (next: SetupKeysDraft) => void;
   onRemove?: ((field: keyof SetupKeysDraft) => void) | undefined;
+  nuvioUsenet?: boolean | undefined;
+  onNuvioUsenet?: ((next: boolean) => void) | undefined;
 } & RevealProps) {
   return (
     <>
       <ServicesSection
         values={values} onChange={onChange} onRemove={onRemove}
         savedServices={savedServices} revealSaved={revealSaved}
+        nuvioUsenet={nuvioUsenet} onNuvioUsenet={onNuvioUsenet}
       />
       <p className="setup-note">
-        Add at least one. Keys are sealed on the server.
+        {nuvioUsenet
+          ? 'Nuvio Builtin Usenet is on: catalogues and metadata only.'
+          : 'Add at least one. Keys are sealed on the server.'}
       </p>
     </>
   );

@@ -447,6 +447,77 @@ export function hubCollection(prefix: string, origin: string): CollectionDoc {
   };
 }
 
+// Discovery sources for a Nuvio built-in Usenet setup: no library rows, only
+// TMDB-backed catalogues carrying tt: ids. Nuvio fills the streams from its
+// on-device Usenet source.
+export const NUVIO_USENET_HOME_SOURCES = [
+  'new_latest_releases_movies',
+  'trending_imdb_top100_movies',
+  'genre_action_movies',
+  'decade_2020s_movies',
+  'language_japanese_movies',
+  'genre_family_movies',
+] as const;
+
+export function nuvioUsenetSpecials(origin: string): CollectionDoc {
+  const abs = (path: string) => absoluteUrl(origin, path);
+  const source = (id: string, type: 'movie' | 'series'): CatalogSourceRef => ({
+    addonId: '', addonUrl: '', catalogId: `lib-${id}`, type, genre: '',
+  });
+  const folder = (id: string, title: string, cover: string, sources: CatalogSourceRef[]): FolderDoc => ({
+    id,
+    title,
+    tileShape: 'LANDSCAPE',
+    hideTitle: false,
+    coverImageUrl: abs(cover),
+    focusGifEnabled: false,
+    focusGifUrl: '',
+    heroBackdropUrl: abs(cover),
+    catalogSources: sources,
+  });
+  return {
+    id: 'collection-lelibrary-specials',
+    title: 'LeLibrary Specials',
+    tileShape: 'LANDSCAPE',
+    pinToTop: false,
+    focusGlowEnabled: true,
+    showAllTab: true,
+    viewMode: 'TABBED_GRID',
+    backdropUrl: abs(HUB_COVER),
+    hideTitle: false,
+    folders: [
+      folder('folder-lelibrary-specials-new', 'New Releases', HUB_NEW_COVER, [
+        source('new_latest_releases_movies', 'movie'),
+        source('new_latest_airing_shows_series', 'series'),
+      ]),
+      folder('folder-lelibrary-specials-top', 'Top Rated', hubCover('top'), [
+        source('trending_imdb_top100_movies', 'movie'),
+        source('chart_imdb_top_shows_series', 'series'),
+      ]),
+      folder('folder-lelibrary-specials-genres', 'Genres', HUB_GENRES_COVER, [
+        source('genre_action_movies', 'movie'), source('genre_action_series', 'series'),
+        source('genre_comedy_movies', 'movie'), source('genre_comedy_series', 'series'),
+        source('genre_drama_movies', 'movie'), source('genre_drama_series', 'series'),
+        source('genre_horror_movies', 'movie'), source('genre_horror_series', 'series'),
+      ]),
+      folder('folder-lelibrary-specials-decades', 'By Decade', hubCover('decades'),
+        ['decade_1980s_movies', 'decade_1990s_movies', 'decade_2000s_movies', 'decade_2010s_movies', 'decade_2020s_movies']
+          .map((id) => source(id, 'movie'))),
+      folder('folder-lelibrary-specials-world', 'World Cinema', hubCover('world'),
+        ['language_japanese_movies', 'language_korean_movies', 'language_french_movies', 'language_spanish_movies', 'language_hindi_movies']
+          .map((id) => source(id, 'movie'))),
+      folder('folder-lelibrary-specials-family', 'Family Friendly', hubCover('family'), [
+        source('genre_family_movies', 'movie'),
+        source('genre_family_series', 'series'),
+      ]),
+      folder('folder-lelibrary-specials-favourites', 'Favourites', HUB_FAVOURITES_COVER, [
+        source('lelibrary-user-favourites-movie', 'movie'),
+        source('lelibrary-user-favourites-series', 'series'),
+      ]),
+    ],
+  };
+}
+
 // The image behind a collection: its own backdrop, else its first folder's
 // backdrop or cover, so no collection is ever blank (the push sends the same
 // as Nuvio's backdropImageUrl).

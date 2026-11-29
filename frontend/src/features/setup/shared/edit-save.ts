@@ -175,6 +175,8 @@ export function buildEditSaveBody(input: EditSaveInput): Record<string, unknown>
     config.lang = input.meta.lang;
     config.sortBy = input.meta.sortBy;
     config.libraryIdMode = input.meta.mainMetadata ? 'tt' : 'torbox';
+    if (input.meta.nuvioUsenet === true) config.nuvioUsenet = true;
+    else clearConfig.push('nuvioUsenet');
     config.hideAnime = input.meta.hideAnime;
     config.hideAdultContent = input.meta.hideAdult === true;
     // No category picked is the default: clear a stored list, never store [].

@@ -111,6 +111,10 @@ function getConfiguredManifest(baseUrl: string, config: LooseConfig = {}, { watc
   // Content filters (5.9.7): hideAnime also covers the Anime exclude category.
   const hideAnime = require('../catalog/content-filters.ts').hideAnime(config);
   const active  = providers.activeProviders(config);
+  // Catalogue-only mode: Nuvio's built-in Usenet answers the streams from
+  // tt: ids, so no LeLibrary library row may be advertised even when provider
+  // keys are still stored on the setup.
+  const usenetMode = (config as LooseConfig).nuvioUsenet === true;
   const separate = rdCatalog === 'separate';
   const selectedHomeCatalogs = new Set((Array.isArray(homeRows) ? homeRows : []).filter(row => row?.enabled !== false).map(row => row?.source?.id || row?.source?.catalogId).filter(Boolean));
   // Setups that choose their own Home rows: account-era wizard setups and the
@@ -155,6 +159,7 @@ function getConfiguredManifest(baseUrl: string, config: LooseConfig = {}, { watc
   // reordered or hidden independently in the Edit Catalogues tab.
   const qualityWanted = new Set(Array.isArray(qualityRefs) ? qualityRefs : []);
   function buildLibrary(type: any) {
+    if (usenetMode) return;
     const selected = type === 'movies'
       ? active.some((provider: any) => selectedHomeCatalogs.has(`${providers.PROVIDER_META[provider].cat}-movies`))
       : type === 'series'
@@ -209,6 +214,7 @@ function getConfiguredManifest(baseUrl: string, config: LooseConfig = {}, { watc
   // Declared only when picked as a Home row or used by a folder (the Hub's
   // 4K and HDR folders), so nobody else's manifest grows.
   function buildQualityRows(type: 'movies' | 'series') {
+    if (usenetMode) return;
     const groups = active.length > 1 && separate
       ? active.map((id: any) => providers.PROVIDER_META[id].cat)
       : active.length ? [active.length > 1 && active.includes('torbox') ? 'torbox' : providers.PROVIDER_META[active[0]].cat] : [];
@@ -310,7 +316,7 @@ function getConfiguredManifest(baseUrl: string, config: LooseConfig = {}, { watc
   // build runs. Hidden from Nuvio Home via `showInHome: false`; Stremio
   // ignores that field so rows still appear in Discover.
   function buildCollectionsRow() {
-    if (active.length === 0) return;
+    if (usenetMode || active.length === 0) return;
     if (config.catalogFranchises === false && !selectedHomeCatalogs.has('torbox-collections')) return;
     const userKey = providers.getUserKey(config);
     const collLang = config.lang || 'en-US';
@@ -384,7 +390,7 @@ function getConfiguredManifest(baseUrl: string, config: LooseConfig = {}, { watc
         searchRow('lelibrary-search-people-series', 'series', `${names.people || 'People'} · Series`);
       }
     }
-    if (scope !== 'tmdb' && active.length) {
+    if (scope !== 'tmdb' && active.length && !usenetMode) {
       // These are separate Search sections, so their labels must mirror the
       // labels the person chose for the matching Home rows, emojis included.
       if (config.catalogMovies !== false) searchRow('lelibrary-search-my-movies', 'movie', catName('🎬 My Movies', catNameMovies));

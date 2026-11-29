@@ -191,6 +191,16 @@
     "Done": "Listo",
     "New to {{service}}?": "¿Nuevo en {{service}}?",
     "Create an account": "Crear una cuenta",
+    "Use Nuvio’s built-in Usenet source for this setup. LeLibrary provides the catalogues and metadata; Nuvio searches your indexers and streams from your NNTP providers on your device.": "Usa la fuente Usenet integrada de Nuvio para esta configuración. LeLibrary aporta los catálogos y los metadatos; Nuvio busca en tus indexadores y reproduce desde tus proveedores NNTP en tu dispositivo.",
+    "Requires Nuvio version": "Requiere la versión de Nuvio",
+    " or newer": " o posterior",
+    "Use Nuvio Builtin Usenet": "Usar Usenet integrado de Nuvio",
+    "No My Movies or My Shows. Discovery rows, Favourites and the Specials collection only.": "Sin Mis películas ni Mis series. Solo filas de descubrimiento, Favoritos y la colección Especiales.",
+    "Turn it on in Nuvio under Settings → Integrations → Usenet streaming, then add your NNTP provider and Newznab indexer there. Those credentials stay on your device and are never sent to LeLibrary. Indexers and providers see your device’s IP address. LeLibrary never proxies the video.": "Actívalo en Nuvio en Ajustes → Integraciones → Streaming Usenet y añade allí tu proveedor NNTP y tu indexador Newznab. Esas credenciales se quedan en tu dispositivo y nunca se envían a LeLibrary. Los indexadores y proveedores ven la IP de tu dispositivo. LeLibrary nunca hace de proxy del vídeo.",
+    "Nuvio will search its built-in indexers from the tt IDs in these catalogues. If you also have a LeLibrary library, leave this off and use the normal provider setup.": "Nuvio buscará en sus indexadores integrados a partir de los IDs tt de estos catálogos. Si también tienes una biblioteca de LeLibrary, deja esto desactivado y usa la configuración normal de proveedor.",
+    "Nuvio Builtin Usenet is on: catalogues and metadata only.": "Usenet integrado de Nuvio está activado: solo catálogos y metadatos.",
+    "No My Movies or My Shows. Discovery rows and Favourites only; Move In can save the Specials collection.": "Sin Mis películas ni Mis series. Solo filas de descubrimiento y Favoritos; Instálate puede guardar la colección Especiales.",
+    "Nuvio only. Stremio has no built-in Usenet source.": "Solo Nuvio. Stremio no tiene una fuente Usenet integrada.",
     "Done choosing packs": "Listo, ya elegí los paquetes",
     "Download profile JSON": "Descargar JSON del perfil",
     "Drag to reorder. Artwork and sources stay attached.": "Arrastra para cambiar el orden. Las ilustraciones y fuentes se mantienen vinculadas.",
@@ -2100,6 +2110,11 @@
     "Searched from your server": "Se busca desde tu servidor",
     "Third-party addons": "Complementos de terceros",
     "Switch sources on, order them, or connect your own.": "Activa fuentes, ordénalas o conecta las tuyas.",
-    "No links yet": "Sin enlaces todavía"
+    "No links yet": "Sin enlaces todavía",
+    "Common groups": "Grupos habituales",
+    "How many external results to keep per quality. Owned copies are never capped.": "Cuántos resultados externos conservar por calidad. Las copias propias nunca se limitan.",
+    "Type a group, or pick one below": "Escribe un grupo o elige uno abajo",
+    "Unlimited": "Ilimitado",
+    "{{value}} Max per resolution": "{{value}} máximo por resolución"
   }
 }

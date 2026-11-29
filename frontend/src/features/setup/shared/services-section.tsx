@@ -5,7 +5,7 @@ import { Modal } from '@/features/setup/shared/Modal';
 import { setupCopy } from '@/features/setup/shared/setup-copy';
 import { checkWebdav, webdavErrorMessage } from '@/features/setup/shared/webdav-card';
 import { checkDavService, davServiceFields, davServiceFieldsFor, davServiceRemoval, type DavServiceKind, type FieldSet } from '@/features/setup/shared/dav-service-card';
-import type { SetupKeysDraft } from '@/features/setup/shared/config-contract';
+import { NUVIO_USENET_MIN_VERSION, type SetupKeysDraft } from '@/features/setup/shared/config-contract';
 
 // The Services section: one tile per service, a modal for its details.
 // Clicking a tile opens the form; a configured service shows "Added" (new
@@ -23,7 +23,7 @@ type KeyFieldDef = {
   placeholder?: string;
 };
 
-type ServiceKind = 'debrid' | 'usenet' | 'both' | 'library';
+type ServiceKind = 'debrid' | 'usenet' | 'both' | 'library' | 'streams';
 type ServiceDef = {
   id: string;
   name: string;
@@ -37,6 +37,8 @@ type ServiceDef = {
   // Signup link. Kept apart from the key page: "Get key" goes to the field a
   // person needs, "Create an account" is the referral.
   referral?: string;
+  // A source mode rather than a credential: Nuvio's built-in Usenet.
+  sourceMode?: 'nuvio-usenet';
 };
 
 const SERVICES: ServiceDef[] = [
@@ -50,6 +52,7 @@ const SERVICES: ServiceDef[] = [
   { id: 'nzbdav', name: 'NZBDav', blurb: 'Usenet streaming server', kind: 'usenet', logo: '/provider-logos/nzbdav.svg', brand: '251, 191, 36', dav: 'nzbdav' },
   { id: 'stremthru', name: 'StremThru Newz', blurb: 'Usenet streaming server', kind: 'usenet', logo: '/provider-logos/stremthru-newz.png', brand: '167, 139, 250', dav: 'stremthru' },
   { id: 'webdav', name: 'WebDAV', blurb: 'Your own NAS or rclone share', kind: 'library', logo: '/provider-logos/webdav.svg', brand: '148, 163, 184', webdav: true },
+  { id: 'nuvio-usenet', name: 'Nuvio Builtin Usenet', blurb: 'Catalogues and metadata only', kind: 'streams', logo: '/nuvio.png', brand: '139, 92, 246', sourceMode: 'nuvio-usenet' },
 ];
 
 const KIND_LABEL: Record<ServiceKind, string> = {
@@ -57,6 +60,7 @@ const KIND_LABEL: Record<ServiceKind, string> = {
   usenet: 'Usenet',
   both: 'Debrid + Usenet',
   library: 'Library',
+  streams: 'Streams',
 };
 
 // Brand tint for a service: the tile, the modal header and the key focus ring
@@ -80,13 +84,15 @@ function brandStyle(brand: string): CSSProperties {
 const WEBDAV_FIELDS = { url: 'webdavUrl', user: 'webdavUser', password: 'webdavPassword' } as const;
 
 function serviceFields(def: ServiceDef): (keyof SetupKeysDraft)[] {
+  if (def.sourceMode) return [];
   if (def.key) return [def.key.field];
   if (def.dav) return Object.values(davServiceFieldsFor(def.dav));
   if (def.webdav) return Object.values(WEBDAV_FIELDS);
   return [];
 }
 
-function serviceStatus(def: ServiceDef, keys: SetupKeysDraft, savedServices: readonly string[]): 'added' | 'saved' | 'off' {
+function serviceStatus(def: ServiceDef, keys: SetupKeysDraft, savedServices: readonly string[], nuvioUsenet = false): 'added' | 'saved' | 'off' {
+  if (def.sourceMode) return nuvioUsenet ? 'added' : 'off';
   if (def.key) {
     if ((keys[def.key.field] ?? '').trim()) return 'added';
     return savedServices.includes(def.key.field) ? 'saved' : 'off';
@@ -223,12 +229,45 @@ function DavForm({ def, keys, onChange, savedServices, onRemove, onRemoved, reve
   );
 }
 
-export function ServicesSection({ values, onChange, onRemove, savedServices = [], revealSaved }: {
+function NuvioUsenetForm({ enabled, onChange }: { enabled: boolean; onChange: (next: boolean) => void }) {
+  return (
+    <>
+      <p className="setup-hint service-modal-note">
+        {setupCopy('Use Nuvio’s built-in Usenet source for this setup. LeLibrary provides the catalogues and metadata; Nuvio searches your indexers and streams from your NNTP providers on your device.', 'Use Nuvio’s built-in Usenet source for this setup. LeLibrary provides the catalogues and metadata; Nuvio searches your indexers and streams from your NNTP providers on your device.')}
+      </p>
+      <div className="nuvio-usenet-version">
+        <span>{setupCopy('Requires Nuvio version', 'Requires Nuvio version')}</span>
+        <strong>{NUVIO_USENET_MIN_VERSION}{setupCopy(' or newer', ' or newer')}</strong>
+      </div>
+      <label className="switch-row">
+        <span>
+          <strong>{setupCopy('Use Nuvio Builtin Usenet', 'Use Nuvio Builtin Usenet')}</strong>
+          <small>{setupCopy('No My Movies or My Shows. Discovery rows and Favourites only; Move In can save the Specials collection.', 'No My Movies or My Shows. Discovery rows and Favourites only; Move In can save the Specials collection.')}</small>
+        </span>
+        <input type="checkbox" checked={enabled} onChange={(event) => onChange(event.target.checked)} />
+        <i aria-hidden="true" />
+      </label>
+      <p className="cf-disclosure">
+        {setupCopy('Turn it on in Nuvio under Settings → Integrations → Usenet streaming, then add your NNTP provider and Newznab indexer there. Those credentials stay on your device and are never sent to LeLibrary. Indexers and providers see your device’s IP address. LeLibrary never proxies the video.', 'Turn it on in Nuvio under Settings → Integrations → Usenet streaming, then add your NNTP provider and Newznab indexer there. Those credentials stay on your device and are never sent to LeLibrary. Indexers and providers see your device’s IP address. LeLibrary never proxies the video.')}
+      </p>
+      <p className="setup-hint">
+        {setupCopy('Nuvio will search its built-in indexers from the tt IDs in these catalogues. If you also have a LeLibrary library, leave this off and use the normal provider setup.', 'Nuvio will search its built-in indexers from the tt IDs in these catalogues. If you also have a LeLibrary library, leave this off and use the normal provider setup.')}
+      </p>
+      <p className="setup-hint">
+        {setupCopy('Nuvio only. Stremio has no built-in Usenet source.', 'Nuvio only. Stremio has no built-in Usenet source.')}
+      </p>
+    </>
+  );
+}
+
+export function ServicesSection({ values, onChange, onRemove, savedServices = [], revealSaved, nuvioUsenet = false, onNuvioUsenet }: {
   values: SetupKeysDraft;
   onChange: (next: SetupKeysDraft) => void;
   onRemove?: ((field: keyof SetupKeysDraft) => void) | undefined;
   savedServices?: readonly string[] | undefined;
   revealSaved?: ((field: keyof SetupKeysDraft) => Promise<string | null>) | undefined;
+  nuvioUsenet?: boolean | undefined;
+  onNuvioUsenet?: ((next: boolean) => void) | undefined;
 }) {
   const [openId, setOpenId] = useState<string | null>(null);
   const [prefill, setPrefill] = useState<Partial<Record<keyof SetupKeysDraft, string>>>({});
@@ -279,7 +318,7 @@ export function ServicesSection({ values, onChange, onRemove, savedServices = []
     <>
       <div className="service-tiles">
         {visible.map((service) => {
-          const status = serviceStatus(service, values, savedServices);
+          const status = serviceStatus(service, values, savedServices, nuvioUsenet);
           return (
             <button
               type="button"
@@ -289,7 +328,7 @@ export function ServicesSection({ values, onChange, onRemove, savedServices = []
               data-status={status}
               style={brandStyle(service.brand)}
               onClick={() => setOpenId(service.id)}
-              aria-label={`${service.name}${status === 'added' ? ' - added' : status === 'saved' ? ' - saved' : ''}`}
+              aria-label={`${service.name}${service.sourceMode ? (status === 'added' ? ' - on' : ' - off') : status === 'added' ? ' - added' : status === 'saved' ? ' - saved' : ''}`}
             >
               <img src={service.logo} alt="" />
               <span className="service-tile-text">
@@ -300,7 +339,9 @@ export function ServicesSection({ values, onChange, onRemove, savedServices = []
                 <small>{service.blurb}</small>
               </span>
               <span className={`service-pill is-${status}`}>
-                {status === 'added' ? 'Added' : status === 'saved' ? 'Saved' : 'Add'}
+                {service.sourceMode
+                  ? (status === 'added' ? 'On' : 'Off')
+                  : status === 'added' ? 'Added' : status === 'saved' ? 'Saved' : 'Add'}
               </span>
             </button>
           );
@@ -315,7 +356,12 @@ export function ServicesSection({ values, onChange, onRemove, savedServices = []
       >
         {def && (
           <div className="service-modal-body">
-            {keyDef ? (
+            {def.sourceMode === 'nuvio-usenet' ? (
+              <NuvioUsenetForm
+                enabled={nuvioUsenet}
+                onChange={(next) => onNuvioUsenet?.(next)}
+              />
+            ) : keyDef ? (
               <>
                 <KeyInput
                   label={keyDef.label}

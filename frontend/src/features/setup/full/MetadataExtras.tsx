@@ -11,6 +11,9 @@ export interface MetadataExtrasDraft {
   lang: string;
   sortBy: string;
   mainMetadata: boolean;
+  // Nuvio's built-in Usenet source mode: catalogues and metadata only, no
+  // LeLibrary library, no debrid key required.
+  nuvioUsenet: boolean;
   hideAnime: boolean;
   // Content filters (5.9.7).
   hideAdult: boolean;
@@ -31,6 +34,7 @@ export const EMPTY_METADATA_EXTRAS: MetadataExtrasDraft = {
   lang: 'en-US',
   sortBy: 'data_adicao',
   mainMetadata: false,
+  nuvioUsenet: false,
   hideAnime: false,
   hideAdult: false,
   excludeCategories: [],
@@ -154,6 +158,8 @@ export function NoticeDropdown({ notices, noticeTypes, onNotices, onToggleType }
 export interface QuickExtras {
   // Use IMDb ids for the library rows instead of LeLibrary's torbox: ids.
   mainMetadata: boolean;
+  // Nuvio built-in Usenet mode: discovery catalogues only.
+  nuvioUsenet: boolean;
   lang: string;
   notices: boolean;
   noticeTypes: string[];
@@ -164,6 +170,7 @@ export interface QuickExtras {
 
 export const EMPTY_QUICK_EXTRAS: QuickExtras = {
   mainMetadata: false,
+  nuvioUsenet: false,
   lang: 'en-US',
   notices: true,
   noticeTypes: [...DEFAULT_NOTICE_TYPES],
@@ -178,6 +185,7 @@ export function quickExtrasChips(draft: QuickExtras): { key: string; text: strin
   const lang = LANGS.find((option) => option.id === draft.lang)?.name ?? draft.lang;
   return [
     { key: 'main-meta', icon: '🆔', text: draft.mainMetadata ? 'Main metadata on' : 'Main metadata off', changed: draft.mainMetadata },
+    { key: 'nuvio-usenet', icon: '🧲', text: draft.nuvioUsenet ? 'Nuvio Usenet on' : 'Nuvio Usenet off', changed: draft.nuvioUsenet },
     { key: 'lang', icon: '🌐', text: lang, changed: draft.lang !== EMPTY_QUICK_EXTRAS.lang, verbatim: true },
     { key: 'search', icon: '🔎', text: SEARCH_SHORT[draft.searchScope] ?? 'Search everything', changed: draft.searchScope !== EMPTY_QUICK_EXTRAS.searchScope },
     { key: 'notices', icon: '💬', text: draft.notices ? 'Stream notices on' : 'Stream notices off', changed: !draft.notices },

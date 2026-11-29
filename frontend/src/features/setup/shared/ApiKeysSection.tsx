@@ -234,6 +234,7 @@ export function apiKeysSummary(options: {
   keys: SetupKeysDraft;
   savedServices?: readonly string[] | undefined;
   mdblistName?: string | null | undefined;
+  nuvioUsenet?: boolean | undefined;
 }): string[] {
   const { keys, savedServices = [] } = options;
   const has = (field: keyof SetupKeysDraft) => Boolean((keys[field] ?? '').trim()) || savedServices.includes(field);
@@ -244,7 +245,7 @@ export function apiKeysSummary(options: {
     if (has(field)) providers.push(label);
   }
   const parts = [
-    providers.length ? providers.join(' + ') : 'No library yet',
+    options.nuvioUsenet ? 'Nuvio Builtin Usenet' : (providers.length ? providers.join(' + ') : 'No library yet'),
     has('tmdbApiKey') ? 'TMDB key added' : 'TMDB key needed',
   ];
   if (options.mdblistName && has('mdblistKey')) parts.push(`MDBList · ${options.mdblistName}`);
@@ -290,21 +291,23 @@ export function useSetupConnections(edit: EditMode | undefined, watchlist: Watch
 
 // Settle In and Move In's "API keys" accordion. `children` sits under the
 // provider cards (Move In's catalogue organization).
-export function ApiKeysAccordion({ keys, onKeys, edit, revealSaved, children }: {
+export function ApiKeysAccordion({ keys, onKeys, edit, revealSaved, children, nuvioUsenet = false, onNuvioUsenet }: {
   keys: SetupKeysDraft;
   onKeys: (next: SetupKeysDraft) => void;
   edit?: EditMode | undefined;
   revealSaved?: ((field: keyof SetupKeysDraft) => Promise<string | null>) | undefined;
   children?: ReactNode;
+  nuvioUsenet?: boolean | undefined;
+  onNuvioUsenet?: ((next: boolean) => void) | undefined;
 }) {
   // The MDBList name a verify returned this session (undefined: none yet).
   const [mdblistSession, setMdblistSession] = useState<string | null | undefined>(undefined);
   const mdblistName = resolveMdblistIdentity(mdblistSession, edit?.identities?.mdblist);
   const reveal = edit ? { savedServices: edit.savedServices, revealSaved, onRemove: edit.onRemoveKey } : {};
-  const summary = apiKeysSummary({ keys, savedServices: edit?.savedServices, mdblistName });
+  const summary = apiKeysSummary({ keys, savedServices: edit?.savedServices, mdblistName, nuvioUsenet });
   return (
     <Accordion title="Services" icon="🧩" summary={summary}>
-      <ProviderKeys values={keys} onChange={onKeys} {...reveal} />
+      <ProviderKeys values={keys} onChange={onKeys} {...reveal} nuvioUsenet={nuvioUsenet} onNuvioUsenet={onNuvioUsenet} />
       {children}
       <h3 className="qs-sub"><strong>Metadata and lists</strong><span>TMDB required</span></h3>
       <MetadataKeyCards

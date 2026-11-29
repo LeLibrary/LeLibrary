@@ -26,6 +26,8 @@ export interface ShellKeyState {
   keys: SetupKeysDraft;
   // Key names the server already holds (edit mode); never values.
   savedServices?: readonly string[] | undefined;
+  // Nuvio built-in Usenet mode replaces the library provider requirement.
+  nuvioUsenet?: boolean | undefined;
 }
 
 function hasKey(state: ShellKeyState, field: keyof SetupKeysDraft): boolean {
@@ -33,13 +35,13 @@ function hasKey(state: ShellKeyState, field: keyof SetupKeysDraft): boolean {
 }
 
 export function hasLibraryProvider(state: ShellKeyState): boolean {
-  return providerSelectionWithSaved(state.keys, state.savedServices ?? []) !== '';
+  return state.nuvioUsenet === true || providerSelectionWithSaved(state.keys, state.savedServices ?? []) !== '';
 }
 
 // Required on every tier: one library provider and the TMDB key.
 export function requiredChecks(state: ShellKeyState): ShellCheck[] {
   return [
-    { id: 'provider', label: 'Library provider', done: hasLibraryProvider(state) },
+    { id: 'provider', label: state.nuvioUsenet ? 'Nuvio Builtin Usenet' : 'Library provider', done: hasLibraryProvider(state) },
     { id: 'tmdb', label: 'TMDB', done: hasKey(state, 'tmdbApiKey') },
   ];
 }
@@ -98,12 +100,13 @@ export function posterFacts(provider: string, streamStyle: string, badgePack: st
 
 // The sidebar's Preferences group. Quick Look has no adult or category
 // filters, so those lines only show when the page has them.
-export function preferenceFacts(meta: { lang: string; hideAnime: boolean; hideAdult?: boolean | undefined; excludeCategories?: readonly string[] | undefined }): ShellFact[] {
+export function preferenceFacts(meta: { lang: string; hideAnime: boolean; hideAdult?: boolean | undefined; excludeCategories?: readonly string[] | undefined; nuvioUsenet?: boolean | undefined }): ShellFact[] {
   const facts: ShellFact[] = [
     { label: 'Language', value: LANGS.find((option) => option.id === meta.lang)?.name ?? meta.lang, verbatim: true },
     { label: 'Anime', value: meta.hideAnime ? 'Hidden' : 'Shown' },
   ];
   if (meta.hideAdult !== undefined) facts.push({ label: 'Adult content', value: meta.hideAdult ? 'Hidden' : 'Shown' });
+  if (meta.nuvioUsenet) facts.push({ label: 'Streams', value: 'Nuvio Usenet' });
   if (meta.excludeCategories !== undefined) facts.push({ label: 'Hidden categories', value: String(meta.excludeCategories.length) });
   return facts;
 }

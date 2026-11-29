@@ -186,6 +186,8 @@ export interface SetupConfigDraft {
   lang?: string;
   sortBy?: string;
   libraryIdMode?: string;
+  // Nuvio built-in Usenet mode: discovery catalogues only, no library.
+  nuvioUsenet?: boolean;
   hideAnime?: boolean;
   // Content filters (5.9.7): adult content and the excluded category slugs.
   hideAdultContent?: boolean;
@@ -298,6 +300,8 @@ export interface SetupKeysDraft {
   stremthruUrl?: string;
   stremthruAuth?: string;
 }
+
+export const NUVIO_USENET_MIN_VERSION = '1.2.0-beta.4';
 
 export interface KeyField {
   field: keyof SetupKeysDraft;
@@ -514,6 +518,7 @@ export function pruneConfig(draft: SetupConfigDraft): Record<string, unknown> {
   if (draft.lang && draft.lang !== 'en-US') out.lang = draft.lang;
   if (draft.sortBy && draft.sortBy !== 'data_adicao') out.sortBy = draft.sortBy;
   if (draft.libraryIdMode && draft.libraryIdMode !== 'torbox') out.libraryIdMode = draft.libraryIdMode;
+  if (draft.nuvioUsenet === true) out.nuvioUsenet = true;
   if (draft.hideAnime === true) out.hideAnime = true;
   if (draft.hideAdultContent === true) out.hideAdultContent = true;
   if (draft.excludeCategories && draft.excludeCategories.length > 0) {

@@ -23,6 +23,7 @@ import {
 import '@/features/setup/shared/tier/tier.css';
 import { badgeForSnapshot, snapshotToFullDraft, useEditSnapshot, type EditMode } from '@/features/setup/shared/edit-mode';
 import { EMPTY_METADATA_EXTRAS, MetadataExtras, type MetadataExtrasDraft } from '@/features/setup/full/MetadataExtras';
+import { NUVIO_USENET_HOME_SOURCES, nuvioUsenetSpecials } from '@/features/setup/shared/collection-doc';
 import { EMPTY_FILTER_SETS, FilterSets, type FilterSetsDraft } from '@/features/setup/full/FilterSets';
 import { CustomStreamsSection } from '@/features/setup/full/CustomStreamsSection';
 import { cleanWatchlistDraft, type WatchlistDraftMap } from '@/features/setup/resolver/api';
@@ -321,13 +322,17 @@ export function FullSetupPage({ edit, previewOpen }: { edit?: EditMode; previewO
         nuvioBadgeUrl: badgeUrl,
         ...(playback ? { nuvioPlayback: playback } : {}),
         ...(hideUnreleased === null ? {} : { nuvioHideUnreleased: hideUnreleased }),
-        collections,
+        collections: meta.nuvioUsenet && collections.length === 0 ? [nuvioUsenetSpecials(typeof window === 'undefined' ? '' : window.location.origin)] : collections,
         nuvioCollectionPacks: packs,
         collectionHomeRows: homeRows,
         watchlistHomeManaged: true,
         lang: meta.lang,
         sortBy: meta.sortBy,
-        libraryIdMode: meta.mainMetadata ? 'tt' : 'torbox',
+        libraryIdMode: meta.mainMetadata || meta.nuvioUsenet ? 'tt' : 'torbox',
+        ...(meta.nuvioUsenet ? {
+          nuvioUsenet: true,
+          libraryCatalogs: [...NUVIO_USENET_HOME_SOURCES],
+        } : {}),
         hideAnime: meta.hideAnime,
         hideAdultContent: meta.hideAdult,
         excludeCategories: meta.excludeCategories,
@@ -335,7 +340,7 @@ export function FullSetupPage({ edit, previewOpen }: { edit?: EditMode; previewO
         searchScope: meta.searchScope,
         searchOptions: searchOptionsForConfig(meta.searchOptions) ?? undefined,
         watchHistory: watchHistoryForConfig(meta.watchHistory) ?? undefined,
-        streamNotices: meta.notices ? 'on' : 'off',
+        streamNotices: meta.nuvioUsenet ? 'off' : (meta.notices ? 'on' : 'off'),
         streamNoticeTypes: meta.noticeTypes,
         filterResolutions: filterSets.resolutions,
         filterResOrder: filterSets.resolutionOrder,
@@ -431,7 +436,7 @@ export function FullSetupPage({ edit, previewOpen }: { edit?: EditMode; previewO
   const folderCount = collections.reduce((total, collection) => total + (collection.folders || []).length, 0);
   const sourceCount = collections.reduce((total, collection) => total + (collection.folders || []).reduce((sum, folder) => sum + folderSourceCount(folder), 0), 0);
   // The shell's sidebar and footer, from this page's own state.
-  const keyState = { keys, savedServices: edit?.savedServices };
+  const keyState = { keys, savedServices: edit?.savedServices, nuvioUsenet: meta.nuvioUsenet };
   const required = requiredChecks(keyState);
   const optional = optionalChecks('full', keyState, (['simkl', 'anilist', 'trakt'] as const).filter((provider) => connections.linked(provider)));
   const lastStep = wizard.step === FULL_SECTIONS.length - 1;
@@ -501,7 +506,7 @@ export function FullSetupPage({ edit, previewOpen }: { edit?: EditMode; previewO
         </TierStep>
         <TierStep id="setup" title="Setup" hidden={wizard.step !== 1} lede="Everything about your library in one place. Open a section to change it; each one shows where it stands.">
           <div className="qs-accordions qs-setup-page">
-            <ApiKeysAccordion keys={keys} onKeys={setKeys} edit={edit} revealSaved={revealEdit}>
+            <ApiKeysAccordion keys={keys} onKeys={setKeys} edit={edit} revealSaved={revealEdit} nuvioUsenet={meta.nuvioUsenet} onNuvioUsenet={(next) => setMeta({ ...meta, nuvioUsenet: next })}>
               <div className="qs-catalogs"><RdCatalogSelect value={rdCatalog} onChange={setRdCatalog} /></div>
             </ApiKeysAccordion>
             <IntegrationsAccordion edit={edit} connections={connections} />
