@@ -633,6 +633,9 @@ metadata and never proxies the video.
 
 This mode is Nuvio-only; Stremio has no built-in Usenet source.
 
+---
+
+## Your own WebDAV server
 
 LeLibrary can read a WebDAV server as a library, next to (or instead of) a
 debrid service: a NAS, `rclone serve webdav`, Nextcloud or Synology. Its videos
