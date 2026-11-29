@@ -8,7 +8,7 @@ const STREAM_ADDONS: { id: string; name: string; logo: string; desc: string; kin
   { id: 'knaben', name: 'KNABEN', logo: '/addon-logos/knaben.png', desc: 'Searches public torrent indexes and resolves playback through your debrid account.', kind: 'builtin' },
   { id: 'piratebay', name: 'The Pirate Bay', logo: '/addon-logos/tpb.svg', desc: 'Large public torrent index, resolved through your debrid account.', kind: 'native' },
   { id: 'yts', name: 'YTS', logo: '/addon-logos/yts.svg', desc: 'Movie releases in many qualities, resolved through your debrid account.', kind: 'native' },
-  { id: 'nyaa', name: 'Nyaa', logo: '/addon-logos/nyaa.svg', desc: 'Anime-focused public index, resolved through your debrid account.', kind: 'native' },
+  { id: 'nyaa', name: 'Nyaa', logo: '/addon-logos/nyaa.png', desc: 'Anime-focused public index, resolved through your debrid account.', kind: 'native' },
   { id: 'torrentio', name: 'Torrentio', logo: 'https://cdn.brandfetch.io/idmo5AU-sJ/w/204/h/185/theme/dark/logo.png?c=1dxbfHSJFAPEGdCLU4o5B', desc: 'Broad torrent and debrid coverage.', kind: 'community' },
   { id: 'comet', name: 'Comet', logo: '/addon-logos/comet.png', desc: 'Fast curated debrid results.', kind: 'community' },
   { id: 'meteor', name: 'Meteor', logo: '/addon-logos/meteor.png', desc: 'Torrent and debrid streams, plus Usenet with TorBox Pro.', kind: 'community' },

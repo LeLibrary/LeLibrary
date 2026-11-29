@@ -275,7 +275,7 @@ const ADDON_LIST = [
   { id: 'knaben',       name: 'KNABEN',       logo: '/addon-logos/knaben.png', desc: 'Public torrent index search, resolved through your debrid account.', kind: 'builtin' },
   { id: 'piratebay',    name: 'The Pirate Bay', logo: '/addon-logos/tpb.svg', desc: 'Large public torrent index, resolved through your debrid account.', kind: 'native' },
   { id: 'yts',          name: 'YTS',          logo: '/addon-logos/yts.svg', desc: 'Movie releases in many qualities, resolved through your debrid account.', kind: 'native' },
-  { id: 'nyaa',         name: 'Nyaa',         logo: '/addon-logos/nyaa.svg', desc: 'Anime-focused public index, resolved through your debrid account.', kind: 'native' },
+  { id: 'nyaa',         name: 'Nyaa',         logo: '/addon-logos/nyaa.png', desc: 'Anime-focused public index, resolved through your debrid account.', kind: 'native' },
   { id: 'torrentio',    name: 'Torrentio',    logo: ADDONS.torrentio.logo,    desc: 'Torrent + debrid streams from a wide provider network.', kind: 'community' },
   { id: 'comet',        name: 'Comet',        logo: ADDONS.comet.logo,        desc: "Stremio's fast torrent/debrid stream addon.", kind: 'community' },
   { id: 'meteor',       name: 'Meteor',       logo: ADDONS.meteor.logo,       desc: 'Torrent and debrid streams, plus Usenet with TorBox Pro.', kind: 'community' },
