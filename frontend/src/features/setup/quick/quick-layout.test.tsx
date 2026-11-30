@@ -210,10 +210,7 @@ describe('Quick Look Use Main Metadata', () => {
     expect(config.libraryIdMode).toBe('tt');
     expect(config.streamNotices).toBe('off');
     expect(config.libraryCatalogs).toContain('new_latest_releases_movies');
-    const collections = config.collections as { id: string; folders: { title: string }[] }[];
-    expect(collections[0]?.id).toBe('collection-lelibrary-specials');
-    expect(collections[0]?.folders.map((folder) => folder.title)).toEqual([
-      'New Releases', 'Top Rated', 'Genres', 'By Decade', 'World Cinema', 'Family Friendly', 'Favourites',
-    ]);
+    // Collections belong to Move In; Quick Look never publishes one.
+    expect(config.collections).toBeUndefined();
   });
 });

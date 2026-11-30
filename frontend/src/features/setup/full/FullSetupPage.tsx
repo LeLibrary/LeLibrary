@@ -141,6 +141,17 @@ export function fullDraftHasContent(draft: FullDraft): boolean {
   return isFullDirty(draft);
 }
 
+// Nuvio built-in Usenet mode always carries the LeLibrary Specials collection,
+// so it is a visible, editable card in the Collections studio and gets pushed
+// with the rest. One copy only: toggling the mode twice never duplicates it.
+const USENET_SPECIALS_ID = 'collection-lelibrary-specials';
+
+export function withUsenetSpecials(list: CollectionDoc[], on: boolean): CollectionDoc[] {
+  if (!on || list.some((collection) => collection.id === USENET_SPECIALS_ID)) return list;
+  const origin = typeof window === 'undefined' ? '' : window.location.origin;
+  return [...list, nuvioUsenetSpecials(origin)];
+}
+
 // One page, two modes: create (draft kept in this browser, ends in Review) and
 // edit (seeded from the saved setup at /{uuid}, ends in Save and publish).
 // `previewOpen` starts with the Preview open (tests only).
@@ -174,7 +185,9 @@ export function FullSetupPage({ edit, previewOpen }: { edit?: EditMode; previewO
   // own" always opens a blank field, never the last pack's URL.
   const [customBadgeUrl, setCustomBadgeUrl] = useState(restored?.customBadgeUrl ?? '');
   const badgeUrl = badgePack === 'custom' ? customBadgeUrl : '';
-  const [collections, setCollections] = useState<CollectionDoc[]>(restored?.collections ?? []);
+  const [collections, setCollections] = useState<CollectionDoc[]>(
+    () => withUsenetSpecials(restored?.collections ?? [], restored?.meta?.nuvioUsenet === true),
+  );
   const [packs, setPacks] = useState<string[]>(restored?.packs ?? []);
   const [meta, setMeta] = useState<MetadataExtrasDraft>(restored?.meta ? { ...EMPTY_METADATA_EXTRAS, ...restored.meta } : EMPTY_METADATA_EXTRAS);
   const [filterSets, setFilterSets] = useState(restored?.filterSets ?? EMPTY_FILTER_SETS);
@@ -322,7 +335,7 @@ export function FullSetupPage({ edit, previewOpen }: { edit?: EditMode; previewO
         nuvioBadgeUrl: badgeUrl,
         ...(playback ? { nuvioPlayback: playback } : {}),
         ...(hideUnreleased === null ? {} : { nuvioHideUnreleased: hideUnreleased }),
-        collections: meta.nuvioUsenet && collections.length === 0 ? [nuvioUsenetSpecials(typeof window === 'undefined' ? '' : window.location.origin)] : collections,
+        collections: withUsenetSpecials(collections, meta.nuvioUsenet),
         nuvioCollectionPacks: packs,
         collectionHomeRows: homeRows,
         watchlistHomeManaged: true,
@@ -506,7 +519,10 @@ export function FullSetupPage({ edit, previewOpen }: { edit?: EditMode; previewO
         </TierStep>
         <TierStep id="setup" title="Setup" hidden={wizard.step !== 1} lede="Everything about your library in one place. Open a section to change it; each one shows where it stands.">
           <div className="qs-accordions qs-setup-page">
-            <ApiKeysAccordion keys={keys} onKeys={setKeys} edit={edit} revealSaved={revealEdit} nuvioUsenet={meta.nuvioUsenet} onNuvioUsenet={(next) => setMeta({ ...meta, nuvioUsenet: next })}>
+            <ApiKeysAccordion keys={keys} onKeys={setKeys} edit={edit} revealSaved={revealEdit} nuvioUsenet={meta.nuvioUsenet} onNuvioUsenet={(next) => {
+              setMeta({ ...meta, nuvioUsenet: next });
+              setCollections((prev) => withUsenetSpecials(prev, next));
+            }}>
               <div className="qs-catalogs"><RdCatalogSelect value={rdCatalog} onChange={setRdCatalog} /></div>
             </ApiKeysAccordion>
             <IntegrationsAccordion edit={edit} connections={connections} />
@@ -621,6 +637,7 @@ export function FullSetupPage({ edit, previewOpen }: { edit?: EditMode; previewO
             turnstile={creation.turnstile} active={lastStep}
             name={name}
             platform={platform} pushConn={pushConn}
+            onPlatform={setPlatform} onPushConn={setPushConn}
             counts={{
               homeRows: homeRows.filter((row) => row.enabled !== false).length,
               collections: collections.length,

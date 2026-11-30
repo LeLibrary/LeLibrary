@@ -3,6 +3,7 @@ import { ConfirmModal } from '@/features/setup/shared/Modal';
 import { ManifestResult } from '@/features/setup/shared/ManifestResult';
 import { ApiKeysAccordion } from '@/features/setup/shared/ApiKeysSection';
 import { Accordion } from '@/features/setup/shared/Accordion';
+import { UsenetSpecialsCard } from '@/features/setup/shared/usenet-specials-card';
 import {
   EMPTY_FORMATTING,
   FormattingSection,
@@ -29,7 +30,7 @@ import { LibraryRowsCard } from '@/features/setup/shared/LibraryRowsSection';
 import { LazyFavouritesSection } from '@/features/setup/shared/LazyFavouritesSection';
 import { OptionsCard } from '@/features/setup/shared/OptionsCard';
 import { EMPTY_LIBRARY_ROWS, libraryRowsToConfig, type LibraryRowsDraft } from '@/features/setup/shared/library-rows';
-import { NUVIO_USENET_HOME_SOURCES, nuvioUsenetSpecials } from '@/features/setup/shared/collection-doc';
+import { NUVIO_USENET_HOME_SOURCES } from '@/features/setup/shared/collection-doc';
 import { useRestoreToast } from '@/features/setup/shared/Toast';
 import { clearQuickDraft, loadQuickDraft, saveQuickDraft, type QuickDraft } from '@/features/setup/quick/quick-draft';
 import {
@@ -116,7 +117,6 @@ export function quickCreateConfig(input: {
   libraryRows: LibraryRowsDraft;
 }): Record<string, unknown> {
   const { keys, formatting, posters, badgePack, extras, libraryRows } = input;
-  const origin = typeof window === 'undefined' ? '' : window.location.origin;
   return {
     ...pruneConfig({
       provider: providerSelection(keys),
@@ -134,7 +134,6 @@ export function quickCreateConfig(input: {
         ? {
           nuvioUsenet: true,
           libraryCatalogs: [...NUVIO_USENET_HOME_SOURCES],
-          collections: [nuvioUsenetSpecials(origin)],
         }
         : {}),
       hideAnime: extras.hideAnime,
@@ -285,6 +284,7 @@ export function QuickSetupPage({ edit, previewOpen }: { edit?: EditMode; preview
                 <LibraryRowsCard value={libraryRows} onChange={setLibraryRows} hideAnime={extras.hideAnime} />
               </Accordion>
             )}
+            {extras.nuvioUsenet && <UsenetSpecialsCard tier="quick" edit={Boolean(edit)} />}
           </div>
         </TierStep>
 

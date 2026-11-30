@@ -8,6 +8,7 @@ import { NUVIO_HOME_ORDER_HINT, usePlatformPush } from '@/features/setup/shared/
 import { saveSetup } from '@/features/setup/resolver/api';
 import { ReadyConnections } from '@/features/setup/shared/ApiKeysSection';
 import { NuvioPublicModal } from '@/features/setup/full/NuvioPublicModal';
+import { setupCopy } from '@/features/setup/shared/setup-copy';
 import type { CollectionDoc } from '@/features/setup/shared/collection-doc';
 import type { PlatformConnection } from '@/features/setup/full/platform-login';
 import type { TurnstileControl } from '@/features/setup/shared/turnstile';
@@ -64,7 +65,7 @@ export function ReviewStep({ password, confirmation, error, onPassword, onConfir
           onSubmit={onSubmit} turnstile={turnstile} active={active}
         >
           {activeConn && (
-            <p className="setup-note">Push to {platformName} is armed - creating the setup pushes straight after.</p>
+            <p className="setup-note">{setupCopy('Nuvio is connected. The next screen has the push button; nothing is sent until you press it.', 'Nuvio is connected. The next screen has the push button; nothing is sent until you press it.')}</p>
           )}
         </TierInstall>
       </>

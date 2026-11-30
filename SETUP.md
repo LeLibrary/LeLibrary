@@ -615,8 +615,11 @@ the catalogues and metadata only.
    indexer there. Those credentials stay on that device.
 2. In the LeLibrary setup, open **Services**, click **Nuvio Builtin Usenet**
    and turn it on. You still need a TMDB key for the catalogues.
-3. Create the setup. Nuvio will use the tt IDs in the LeLibrary rows and
-   collections to search its built-in indexers and play from your provider.
+3. Create the setup in **Move In** and push the collections to Nuvio. Move In
+   adds the **LeLibrary Specials** collection to the Collections step, where
+   you can rename it, edit any folder and see it before the push. Quick Look
+   and Settle In serve the discovery rows but do not publish collections, so
+   the Specials card there links to Move In.
 
 What you get: the discovery rows and a **LeLibrary Specials** collection with
 New Releases, Top Rated, Genres, By Decade, World Cinema, Family Friendly and

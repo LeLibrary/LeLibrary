@@ -235,6 +235,9 @@ function NuvioUsenetForm({ enabled, onChange }: { enabled: boolean; onChange: (n
       <p className="setup-hint service-modal-note">
         {setupCopy('Use Nuvio’s built-in Usenet source for this setup. LeLibrary provides the catalogues and metadata; Nuvio searches your indexers and streams from your NNTP providers on your device.', 'Use Nuvio’s built-in Usenet source for this setup. LeLibrary provides the catalogues and metadata; Nuvio searches your indexers and streams from your NNTP providers on your device.')}
       </p>
+      <p className="setup-hint service-modal-note">
+        {setupCopy('This switch is LeLibrary’s mode for this setup. It does not turn Usenet on or off in your Nuvio account.', 'This switch is LeLibrary’s mode for this setup. It does not turn Usenet on or off in your Nuvio account.')}
+      </p>
       <div className="nuvio-usenet-version">
         <span>{setupCopy('Requires Nuvio version', 'Requires Nuvio version')}</span>
         <strong>{NUVIO_USENET_MIN_VERSION}{setupCopy(' or newer', ' or newer')}</strong>
@@ -249,6 +252,9 @@ function NuvioUsenetForm({ enabled, onChange }: { enabled: boolean; onChange: (n
       </label>
       <p className="cf-disclosure">
         {setupCopy('Turn it on in Nuvio under Settings → Integrations → Usenet streaming, then add your NNTP provider and Newznab indexer there. Those credentials stay on your device and are never sent to LeLibrary. Indexers and providers see your device’s IP address. LeLibrary never proxies the video.', 'Turn it on in Nuvio under Settings → Integrations → Usenet streaming, then add your NNTP provider and Newznab indexer there. Those credentials stay on your device and are never sent to LeLibrary. Indexers and providers see your device’s IP address. LeLibrary never proxies the video.')}
+      </p>
+      <p className="cf-disclosure">
+        {setupCopy('LeLibrary cannot see whether Usenet is already on in Nuvio, or how many indexers and NNTP providers you have. Nuvio keeps those settings on each device, encrypted, and never syncs them to your account.', 'LeLibrary cannot see whether Usenet is already on in Nuvio, or how many indexers and NNTP providers you have. Nuvio keeps those settings on each device, encrypted, and never syncs them to your account.')}
       </p>
       <p className="setup-hint">
         {setupCopy('Nuvio will search its built-in indexers from the tt IDs in these catalogues. If you also have a LeLibrary library, leave this off and use the normal provider setup.', 'Nuvio will search its built-in indexers from the tt IDs in these catalogues. If you also have a LeLibrary library, leave this off and use the normal provider setup.')}

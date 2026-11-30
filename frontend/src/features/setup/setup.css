@@ -1077,6 +1077,14 @@ details.source-group[open] .source-group-items { max-height: 340px; overflow-y: 
   background: var(--service-brand-soft); color: var(--muted); font-size: 0.78rem;
 }
 .nuvio-usenet-version strong { color: var(--service-brand-ink); font-weight: 700; }
+.usenet-specials-folders {
+  display: flex; flex-wrap: wrap; gap: 6px; margin: 10px 0;
+}
+.usenet-specials-folders span {
+  padding: 4px 9px; border-radius: 999px; font-size: 0.76rem;
+  border: 1px solid var(--line); background: rgba(148, 163, 184, 0.08); color: var(--text);
+}
+.usenet-specials-open { display: inline-flex; margin-top: 8px; text-decoration: none; }
 .service-modal-box .setup-primary {
   border-color: var(--service-brand-ink); background: var(--service-brand-ink); color: #08110f;
 }

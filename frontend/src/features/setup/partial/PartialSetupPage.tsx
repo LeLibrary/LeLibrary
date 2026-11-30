@@ -4,6 +4,7 @@ import { SearchOptionsSection } from '@/features/setup/shared/SearchOptionsSecti
 import { useNuvioCreatePrefill } from '@/features/setup/nuvio/prefill';
 import { Link } from 'react-router-dom';
 import { Accordion } from '@/features/setup/shared/Accordion';
+import { UsenetSpecialsCard } from '@/features/setup/shared/usenet-specials-card';
 import { useRestoreToast } from '@/features/setup/shared/Toast';
 import { CreatingSetup } from '@/features/setup/shared/CreatingSetup';
 import { PublishPanel } from '@/features/setup/shared/PublishPanel';
@@ -512,6 +513,7 @@ export function PartialSetupPage({ edit, previewOpen }: { edit?: EditMode; previ
         <TierStep id="setup" title="Setup" hidden={wizard.step !== 1} lede="Everything about your library in one place. Open a section to change it; each one shows where it stands.">
           <div className="qs-accordions qs-setup-page">
             <ApiKeysAccordion keys={keys} onKeys={setKeys} edit={edit} revealSaved={revealEdit} nuvioUsenet={meta.nuvioUsenet} onNuvioUsenet={(next) => setMeta({ ...meta, nuvioUsenet: next })} />
+            {meta.nuvioUsenet && <UsenetSpecialsCard tier="partial" edit={Boolean(edit)} />}
             <IntegrationsAccordion edit={edit} connections={connections} />
             <WatchHistorySection
               value={meta.watchHistory} onChange={(watchHistory) => setMeta({ ...meta, watchHistory })}

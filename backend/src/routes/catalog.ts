@@ -533,7 +533,7 @@ async function searchOwnedLibrary({ config, tmdbApiKey, type, query, sortBy, lan
             enhance: posterEnhance(config), posterFp: posterFp(config),
           })
           : libraryEngine.buildFavouritesCatalog({
-            token, config, type, sortBy, skip: pageSkip, libraryIdMode, lang,
+            token: req.params.token, config, type, sortBy, skip: pageSkip, libraryIdMode, lang,
             enhance: posterEnhance(config),
             // Every active provider: a personal list is the whole library, not
             // one provider's slice of it.
