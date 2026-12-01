@@ -756,6 +756,9 @@
 .custom-addon-add { display: grid; gap: 10px; margin-top: 14px; padding: 16px; border: 1px dashed rgba(245, 158, 11, 0.35); border-radius: 14px; background: rgba(245, 158, 11, 0.03); }
 .custom-addon-add strong { display: block; font-size: 0.92rem; }
 .custom-addon-add small { display: block; margin-top: 4px; color: var(--muted); font-size: 0.78rem; line-height: 1.5; }
+.timeout-early-return { cursor: pointer; }
+.timeout-early-return-row { display: flex; gap: 10px; align-items: flex-start; }
+.timeout-early-return-row input { flex: none; width: 16px; height: 16px; margin-top: 3px; accent-color: var(--amber); cursor: pointer; }
 .custom-addon-row { display: flex; gap: 8px; }
 .custom-addon-row input { box-sizing: border-box; flex: 1; min-width: 0; padding: 10px 12px; border: 1px solid rgba(255, 255, 255, 0.14); border-radius: 10px; background: #09090b; color: var(--text); font: 0.82rem var(--mono, monospace); }
 .custom-addon-row input:focus { outline: none; border-color: rgba(245, 158, 11, 0.55); }

@@ -78,6 +78,8 @@ export interface EditSaveInput {
   preferredGroupsTouched?: boolean;
   maxPerResolution?: Record<string, number>;
   maxPerResolutionTouched?: boolean;
+  earlyReturnOnOwned?: boolean;
+  earlyReturnOnOwnedTouched?: boolean;
   // Simkl / AniList / Trakt connects and disconnects made on the page (v6):
   // the server commits them inside this save.
   connections?: StagedConnections;
@@ -257,6 +259,10 @@ export function buildEditSaveBody(input: EditSaveInput): Record<string, unknown>
   if (input.maxPerResolutionTouched) {
     Object.assign(config, pruneConfig({ maxPerResolution: input.maxPerResolution ?? undefined }));
     if (!input.maxPerResolution || Object.keys(input.maxPerResolution).length === 0) clearConfig.push('maxPerResolution');
+  }
+  if (input.earlyReturnOnOwnedTouched) {
+    if (input.earlyReturnOnOwned === true) config.earlyReturnOnOwned = true;
+    else clearConfig.push('earlyReturnOnOwned');
   }
 
   if (Object.keys(config).length > 0) body.config = config;

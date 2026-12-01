@@ -2,14 +2,15 @@
 
 Notes for the current version. Every earlier version is on [GitHub Releases](https://github.com/LeLibrary/LeLibrary/releases).
 
-## [6.2.0]
+## [6.2.1]
 
 ### Fixes
 
-- External streams no longer disappear when the owned-library lookup fails. A Real-Debrid "Unexpected response format from /torrents" failure used to abort the whole stream request, so only cloud copies showed. The owned lookup now falls back to no owned rows instead of throwing, and Torrentio, Comet and the rest still run.
-- Knaben search returns matching releases again. Its v1 scored search answered unrelated software rows for every query; results now come from Knaben v2 with a media category, so a film returns its releases and a series episode returns its episode.
-- Strictly cached hides sources that never report a cache status (Knaben, indexer boxes). That is the switch working as designed: with only those sources on, the list is empty. Keep it off and use Cached only to keep Knaben results alongside cached-only community addons.
+- Strictly cached no longer hides every Torrentio, Meteor, Jackettio and AIOStreams row. Those addons write the cache state in their name line ("[PM+] " cached, "[PM download] " not), which was never read, so with Strict on the list could come back empty even though the sources were answering.
+- "Not Cached" no longer counts as cached. The uncached markers are checked first, so the word inside them cannot win.
+- Cached only and Strictly cached now work on the sources LeLibrary searches itself. Knaben, the public indexes and your own indexer boxes used to report no cache state at all, so Strict hid them; LeLibrary now asks your debrid provider in one batch (TorBox, Real-Debrid and Premiumize) and marks each result cached or not. AllDebrid, Debrid-Link and Offcloud have no batch check, so their rows stay unknown.
 
 ### Improvements
 
-- The Stream sources sheet is rebuilt around one Your priority list: cloud copies first, then the enabled sources in the shown order with up, down and off controls. Every source is simply on or off on its own card, Knaben included. The Search built-in indexers master switch and the All/On tabs are gone.
+- Knaben is listed with the other public indexes in Stream sources. There is no separate built-in search section or master switch any more: every source is just a source.
+- Streams has a new "Return as soon as your cloud copy is ready" option, built for autoplay. The list goes out the moment your owned copy is found, with only the extra sources that answered by then, so a slow site can never delay it. Off by default; with it on you may see fewer extra sources.

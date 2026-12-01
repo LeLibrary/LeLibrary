@@ -221,6 +221,9 @@ export interface SetupConfigDraft {
   // Max external results per resolution bucket (issue #25 follow-up).
   // Absent/empty = unlimited. Owned copies are never capped.
   maxPerResolution?: Record<string, number> | undefined;
+  // Answer the moment the owned copy is ready (issue #25). Absent/false waits
+  // for the extra sources up to the search time limit.
+  earlyReturnOnOwned?: boolean | undefined;
   customStreams?: CustomStreamRow[];
   // Settle In home model (7-step Content Builder): the library browser
   // selection plus the eight legacy toggle rows. All backend-live except
@@ -252,7 +255,6 @@ export interface SetupConfigDraft {
   // Self-host indexer boxes: display name, box type and the two search
   // options live here; the URL and API key are sealed in keys.
   customIndexers?: { id: string; name: string; type: string; fallbackOnly?: boolean; hideRepeated?: boolean }[];
-  // Search LeLibrary's built-in indexers. Absent/true = on (default).
 }
 
 // Key field names match the legacy token fields so the resolver can reuse
@@ -567,6 +569,7 @@ export function pruneConfig(draft: SetupConfigDraft): Record<string, unknown> {
   if (draft.preferredGroups && draft.preferredGroups.length > 0) {
     out.preferredGroups = draft.preferredGroups.map((g) => String(g)).filter((g) => g.trim()).slice(0, 20);
   }
+  if (draft.earlyReturnOnOwned === true) out.earlyReturnOnOwned = true;
   if (draft.maxPerResolution && typeof draft.maxPerResolution === 'object') {
     const caps: Record<string, number> = {};
     for (const [k, v] of Object.entries(draft.maxPerResolution)) {

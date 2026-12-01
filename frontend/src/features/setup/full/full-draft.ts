@@ -74,6 +74,8 @@ export interface FullDraft {
   preferredGroups?: string[];
   // Max external results per resolution bucket (absent = unlimited).
   maxPerResolution?: Record<string, number>;
+  // Answer as soon as the owned copy is ready (absent = off).
+  earlyReturnOnOwned?: boolean | undefined;
   pushConn: PlatformConnection | null;
 }
 

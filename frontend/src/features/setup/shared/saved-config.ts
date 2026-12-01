@@ -62,6 +62,8 @@ export interface SavedDrafts {
   preferredGroups: string[];
   // Max external results per resolution bucket (absent/empty = unlimited).
   maxPerResolution: Record<string, number>;
+  // Answer as soon as the owned copy is ready (issue #25).
+  earlyReturnOnOwned: boolean;
   nuvioPlayback: NuvioPlaybackDraft;
   nuvioHideUnreleased: NuvioHideUnreleased;
   libraryRows: LibraryRowsDraft;
@@ -182,6 +184,7 @@ export function applySavedConfig(saved: unknown): SavedDrafts {
     externalTimeoutMs: cleanTimeoutMs(config.externalTimeoutMs),
     preferredGroups: cleanGroupList(config.preferredGroups),
     maxPerResolution: cleanResCaps(config.maxPerResolution),
+    earlyReturnOnOwned: config.earlyReturnOnOwned === true,
     meta: {
       lang,
       sortBy,

@@ -213,6 +213,7 @@ export function FullSetupPage({ edit, previewOpen }: { edit?: EditMode; previewO
     onRemoveKey: edit?.onRemoveKey,
   });
   const [externalTimeoutMs, setExternalTimeoutMs] = useState<number | undefined>(restored?.externalTimeoutMs);
+  const [earlyReturnOnOwned, setEarlyReturnOnOwned] = useState(restored?.earlyReturnOnOwned === true);
   const [marketplaceOpen, setMarketplaceOpen] = useState(false);
   const [preferredGroups, setPreferredGroups] = useState<string[]>(restored?.preferredGroups ?? []);
   const [maxPerResolution, setMaxPerResolution] = useState<Record<string, number>>(restored?.maxPerResolution ?? {});
@@ -258,9 +259,9 @@ export function FullSetupPage({ edit, previewOpen }: { edit?: EditMode; previewO
     saveFullDraft({
       platform, rdCatalog, name, keys, formatting, posters, homeRows,
       badgePack, customBadgeUrl, collections, packs, meta, filterSets,
-      addons, customStreams, nuvioPlayback, nuvioHideUnreleased, libraryRows, customAddons, customIndexers, externalTimeoutMs, preferredGroups, maxPerResolution, watchlist, pushConn,
+      addons, customStreams, nuvioPlayback, nuvioHideUnreleased, libraryRows, customAddons, customIndexers, externalTimeoutMs, earlyReturnOnOwned, preferredGroups, maxPerResolution, watchlist, pushConn,
     });
-  }, [edit, platform, rdCatalog, name, keys, formatting, posters, homeRows, badgePack, customBadgeUrl, collections, packs, meta, filterSets, addons, customStreams, nuvioPlayback, nuvioHideUnreleased, libraryRows, customAddons, customIndexers, externalTimeoutMs, preferredGroups, maxPerResolution, watchlist, pushConn]);
+  }, [edit, platform, rdCatalog, name, keys, formatting, posters, homeRows, badgePack, customBadgeUrl, collections, packs, meta, filterSets, addons, customStreams, nuvioPlayback, nuvioHideUnreleased, libraryRows, customAddons, customIndexers, externalTimeoutMs, earlyReturnOnOwned, preferredGroups, maxPerResolution, watchlist, pushConn]);
 
   useRestoreToast(!edit && restored !== null && fullDraftHasContent(restored));
 
@@ -268,7 +269,7 @@ export function FullSetupPage({ edit, previewOpen }: { edit?: EditMode; previewO
   useEditSnapshot(edit, seed ? {
     ...seed, name, keys, platform, rdCatalog, connection: pushConn, posters, formatting,
     badgePack: badgeForSnapshot(seed, badgePack, customBadgeUrl, (id) => BADGE_PACKS.find((entry) => entry.id === id)?.url ?? ''),
-    meta, filterSets, homeRows, homeOrder, collections, packs, addons, customStreams, nuvioPlayback, nuvioHideUnreleased, libraryRows, customAddons, customIndexers, externalTimeoutMs, preferredGroups, maxPerResolution,
+    meta, filterSets, homeRows, homeOrder, collections, packs, addons, customStreams, nuvioPlayback, nuvioHideUnreleased, libraryRows, customAddons, customIndexers, externalTimeoutMs, earlyReturnOnOwned, preferredGroups, maxPerResolution,
   } : (null as never));
 
   // Revealing a saved key fills this page's own field (the eye on an empty
@@ -302,6 +303,7 @@ export function FullSetupPage({ edit, previewOpen }: { edit?: EditMode; previewO
     setCustomAddons([]);
     setCustomIndexers([]);
     setExternalTimeoutMs(undefined);
+    setEarlyReturnOnOwned(false);
     setPreferredGroups([]);
     setMaxPerResolution({});
     setWatchlist({});
@@ -364,6 +366,7 @@ export function FullSetupPage({ edit, previewOpen }: { edit?: EditMode; previewO
         customAddons,
         customIndexers,
         ...(externalTimeoutMs ? { externalTimeoutMs } : {}),
+        ...(earlyReturnOnOwned ? { earlyReturnOnOwned: true } : {}),
         ...(preferredGroups.length > 0 ? { preferredGroups } : {}),
         ...(Object.keys(maxPerResolution).length > 0 ? { maxPerResolution } : {}),
         customStreams,
@@ -547,7 +550,10 @@ export function FullSetupPage({ edit, previewOpen }: { edit?: EditMode; previewO
                   Browse sources
                 </button>
               </div>
-              <TimeoutPresetSection value={externalTimeoutMs} onChange={setExternalTimeoutMs} />
+              <TimeoutPresetSection
+                value={externalTimeoutMs} onChange={setExternalTimeoutMs}
+                earlyReturnOnOwned={earlyReturnOnOwned} onEarlyReturnOnOwned={setEarlyReturnOnOwned}
+              />
               <PreferredGroupsSection groups={preferredGroups} onGroups={setPreferredGroups} caps={maxPerResolution} onCaps={setMaxPerResolution} />
             </Accordion>
             <Accordion title="Custom streams" icon="🔗" desc="A direct link for one title or episode."

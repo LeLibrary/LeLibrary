@@ -224,6 +224,78 @@ test('an owned provider failure never discards external results', async () => {
   assert.ok(result.streams.some((stream) => stream.name === 'External fallback'));
 });
 
+test('with early return on, a slow source never delays the owned copy', async () => {
+  const started = Date.now();
+  let fetched = false;
+  const result = await buildDiscoveryStreams({
+    config: { provider: 'premiumize', pmApiKey: 'synthetic-key', earlyReturnOnOwned: true },
+    tmdbApiKey: 'synthetic-tmdb', type: 'movie', id: 'tt0133093', lang: 'en-US',
+    customStreams: [], userKey: 'synthetic-user', externalAddons: ['torrentio', 'comet'],
+    runtime: {
+      imdbToTmdbCached: async () => ({ tmdbId: 603 }),
+      cache: { makeKey: (...parts) => parts.join(':'), get: async () => null, set: async () => true },
+      buildStreams: async () => [{ name: 'Owned copy', url: 'https://cdn.example.invalid/m.mkv' }],
+      startExternalStreams: () => ({
+        promise: new Promise(() => {}),
+        snapshot: () => { fetched = true; return [{ name: 'Fast external', url: 'https://external.invalid/fast.mp4', _externalPriority: 0 }]; },
+      }),
+      earlyReturnGraceMs: 10,
+      applyStreamNotices: async streams => streams,
+    },
+  });
+  assert.equal(result.earlyReturned, true);
+  assert.ok(fetched, 'the snapshot of sources that already answered is used');
+  assert.ok(result.streams.some((stream) => stream.name === 'Owned copy'));
+  assert.ok(result.streams.some((stream) => stream.name === 'Fast external'));
+  assert.ok(Date.now() - started < 2000, 'the slow source did not hold the response');
+});
+
+test('without early return the full external list is still awaited', async () => {
+  let resolved = false;
+  const result = await buildDiscoveryStreams({
+    config: { provider: 'premiumize', pmApiKey: 'synthetic-key' },
+    tmdbApiKey: 'synthetic-tmdb', type: 'movie', id: 'tt0133093', lang: 'en-US',
+    customStreams: [], userKey: 'synthetic-user', externalAddons: ['torrentio'],
+    runtime: {
+      imdbToTmdbCached: async () => ({ tmdbId: 603 }),
+      cache: { makeKey: (...parts) => parts.join(':'), get: async () => null, set: async () => true },
+      buildStreams: async () => [{ name: 'Owned copy', url: 'https://cdn.example.invalid/m.mkv' }],
+      startExternalStreams: () => ({
+        promise: new Promise((resolve) => setTimeout(() => { resolved = true; resolve([{ name: 'Slow external', url: 'https://external.invalid/slow.mp4', _externalPriority: 0 }]); }, 20)),
+        snapshot: () => [],
+      }),
+      earlyReturnGraceMs: 5,
+      applyStreamNotices: async streams => streams,
+    },
+  });
+  assert.equal(result.earlyReturned, false);
+  assert.equal(resolved, true);
+  assert.ok(result.streams.some((stream) => stream.name === 'Slow external'));
+});
+
+test('early return still waits for the full list when there is no owned copy', async () => {
+  let resolved = false;
+  const result = await buildDiscoveryStreams({
+    config: { provider: 'premiumize', pmApiKey: 'synthetic-key', earlyReturnOnOwned: true },
+    tmdbApiKey: 'synthetic-tmdb', type: 'movie', id: 'tt0133093', lang: 'en-US',
+    customStreams: [], userKey: 'synthetic-user', externalAddons: ['torrentio'],
+    runtime: {
+      imdbToTmdbCached: async () => ({ tmdbId: 603 }),
+      cache: { makeKey: (...parts) => parts.join(':'), get: async () => null, set: async () => true },
+      buildStreams: async () => [],
+      startExternalStreams: () => ({
+        promise: new Promise((resolve) => setTimeout(() => { resolved = true; resolve([{ name: 'Slow external', url: 'https://external.invalid/slow.mp4', _externalPriority: 0 }]); }, 20)),
+        snapshot: () => [],
+      }),
+      earlyReturnGraceMs: 5,
+      applyStreamNotices: async streams => streams,
+    },
+  });
+  assert.equal(result.earlyReturned, false);
+  assert.equal(resolved, true);
+  assert.ok(result.streams.some((stream) => stream.name === 'Slow external'));
+});
+
 test('a missing owned match still returns external results within the STRMR sub-budget', async () => {
   let externalBudget;
   const result = await buildDiscoveryStreams({

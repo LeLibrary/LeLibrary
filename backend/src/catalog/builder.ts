@@ -2144,6 +2144,7 @@ function reformatExternalStream(stream, source = 'torbox', config = {}) {
     _sourceAddon: undefined,
     _sourceAddonId: undefined,
     _debridProviderId: undefined,
+    _infoHash: undefined,
     name: formatStreamName(fn, src, size, config, addonName, { library: isOwned }),
     description: formatStreamDesc(fn, size, src, config, addonName, { library: isOwned }),
   };

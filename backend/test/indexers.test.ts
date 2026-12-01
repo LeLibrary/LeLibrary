@@ -84,10 +84,12 @@ test('Native indexer rows carry the generic play URL and provider copies', () =>
 });
 
 test('Marketplace lists the native sources with kinds', () => {
-  for (const id of ['piratebay', 'yts', 'nyaa']) {
+  // Knaben is a public index like the others: no separate "built-in" kind,
+  // so the sheet never singles it out (issue #29 feedback).
+  for (const id of ['piratebay', 'yts', 'nyaa', 'knaben']) {
     assert.ok(streamAddons.ADDON_LIST.some((a) => a.id === id && a.kind === 'native'), id);
   }
-  assert.ok(streamAddons.ADDON_LIST.some((a) => a.id === 'knaben' && a.kind === 'builtin'));
+  assert.ok(streamAddons.ADDON_LIST.every((a) => a.kind !== 'builtin'));
   assert.ok(streamAddons.ADDON_LIST.some((a) => a.id === 'torrentio' && a.kind === 'community'));
   assert.deepEqual(streamAddons.NATIVE_INDEXER_IDS, ['piratebay', 'yts', 'nyaa', 'therarbg', 'limetorrents', 'bitdig', 'torrentdownloads']);
   assert.equal(streamAddons.indexerBoxSlot('indexer-2'), 2);

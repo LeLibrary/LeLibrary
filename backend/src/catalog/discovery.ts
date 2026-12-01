@@ -16,7 +16,7 @@ const { matchVersion } = require('../matching/resolve.ts');
 const providers = require('../providers/index.ts');
 const { getMetadata, getTrending, getPopular, imdbToTmdbCached } = require('../media/tmdb.ts');
 const { buildStreams, reformatExternalStream, enhanceMeta, buildErdbUrl, erdbProxyUrl, buildRpdbUrl, buildBetterPosterUrl, getFanartArt, applyStreamNotices } = require('./builder.ts');
-const { fetchExternalStreams, compareExternalProviderPriority } = require('../streams/streamAddons.ts');
+const { fetchExternalStreams, startExternalStreams, compareExternalProviderPriority } = require('../streams/streamAddons.ts');
 const { normalizeImdbId } = require('../media/identity.ts');
 const { matchCustomStreams } = require('../media/custom-streams.ts');
 
@@ -33,6 +33,12 @@ const DISCOVERY_PAGES = 3;
 // movie), which is slow for TV clients to download and render. Owned copies are
 // always kept; the cap only trims the external tail.
 const MAX_DISCOVERY_STREAMS = Math.max(50, parseInt(process.env.MAX_DISCOVERY_STREAMS, 10) || 300);
+
+// How long extra sources get after the owned copy is ready when a setup turns
+// on "Return as soon as your cloud copy is ready" (issue #25). Everything that
+// answered inside this window still ships; the rest keeps scraping for the
+// cache but no longer holds the player.
+const OWNED_EARLY_GRACE_MS = Math.max(0, Math.min(3000, parseInt(process.env.STREAM_OWNED_GRACE_MS ?? '', 10) || 900));
 
 // Cache key fingerprints: the one shared SHA-256 helper, never a local copy.
 const { hashShort } = require('../runtime/cache-fingerprint.ts');
@@ -194,12 +200,20 @@ function streamIsCached(stream) {
   if (stream && stream._owned === true) return true;
   if (stream && stream.isCached === true) return true;
   if (stream && stream.isCached === false) return false;
-  const n = String(streamFilename(stream) || '').toUpperCase();
+  // Look at the release filename AND the addon's own name line: Torrentio,
+  // Meteor, Jackettio and the AIOStreams family carry the cache state in the
+  // NAME ("[PM+] " cached, "[PM download] " not) while the filename wins
+  // streamFilename(), which hid it. Without this, Strictly cached dropped
+  // every row from those addons (issue #29).
+  const n = `${streamFilename(stream)} ${String((stream && stream.name) || '')}`.toUpperCase();
+  // Negative markers first: "NOT CACHED"/"UNCACHED" contains "CACHED", so the
+  // positive test must never see those names first.
+  if (/\[[A-Z]{2,3}\s+DOWNLOAD\]/.test(n)) return false;
+  if (/(⏳|⬇|\bUNCACHED\b|NOT.*CACHED\b)/.test(n)) return false;
   // No \b around the emoji/word alternations: \b requires a word↔non-word
   // transition, which can never occur between two non-word characters, so
   // "⚡" and "⏳" could never match. Word-boundary forms kept for the words.
-  if (/(⚡|✅|\bINSTANT\b|\bCACHED\b)/.test(n)) return true;
-  if (/(⏳|⬇|\bUNCACHED\b|NOT.*CACHED\b)/.test(n)) return false;
+  if (/(⚡|✅|\[[A-Z]{2,3}\+\]|\bINSTANT\b|\bCACHED\b)/.test(n)) return true;
   return null;
 }
 
@@ -475,10 +489,45 @@ async function buildDiscoveryStreams({ config, tmdbApiKey, type, id, lang, custo
         return { title: meta?.name || meta?.title || null, year: date ? String(date).slice(0, 4) : null };
       }).catch(() => null);
   }
-  const externalPromise = externalAddons.length > 0
-    ? time('external:all', () => fetchExternal(externalAddons, config, type, id, requestPolicy?.externalMs, { aioStreams: runtime.aioStreams, trace, knabenMetadata, season, episode, token: runtime.token, origin: runtime.origin }))
-    : Promise.resolve([]);
-  const [ownedStreams, allExternal] = await Promise.all([ownedPromise, externalPromise]);
+  const externalRuntime = { aioStreams: runtime.aioStreams, trace, knabenMetadata, season, episode, token: runtime.token, origin: runtime.origin };
+  // A tracked fan-out exposes a snapshot of the sources that already answered,
+  // so the owned gate below can answer without waiting for slow scrapers.
+  const externalRun = externalAddons.length === 0
+    ? null
+    : typeof runtime.startExternalStreams === 'function'
+      ? runtime.startExternalStreams(externalAddons, config, type, id, requestPolicy?.externalMs, externalRuntime)
+      : { promise: fetchExternal(externalAddons, config, type, id, requestPolicy?.externalMs, externalRuntime), snapshot: null };
+  const externalPromise = externalRun ? time('external:all', () => externalRun.promise) : Promise.resolve([]);
+
+  // Cloud copy first, and do not make the player wait for it (issue #25).
+  // With earlyReturnOnOwned on, the moment the owned bridge produces a real
+  // stream the answer goes out with the sources that already arrived; the
+  // remaining scrapes keep running only for the response cache. Without an
+  // owned copy the full budget still applies, so the external list is complete.
+  const ownedStreams = await ownedPromise;
+  const hasOwnedCopy = (ownedStreams || []).some((stream: any) => stream && !stream._notice && !stream._transientNotice);
+  let earlyReturned = false;
+  let allExternal: any[] = [];
+  if (externalRun) {
+    if (config?.earlyReturnOnOwned === true && hasOwnedCopy) {
+      const graceMs = Math.max(0, Number(runtime.earlyReturnGraceMs) || OWNED_EARLY_GRACE_MS);
+      const settled = await new Promise<any>(resolve => {
+        const timer = setTimeout(() => resolve(null), graceMs);
+        if (typeof timer.unref === 'function') timer.unref();
+        externalRun.promise.then((rows: any) => { clearTimeout(timer); resolve(rows); }, () => { clearTimeout(timer); resolve([]); });
+      });
+      if (settled === null) {
+        earlyReturned = true;
+        allExternal = typeof externalRun.snapshot === 'function' ? externalRun.snapshot() : [];
+        // The fan-out finishes on its own; never leave a rejection unhandled.
+        Promise.resolve(externalRun.promise).catch(() => {});
+      } else {
+        allExternal = settled;
+      }
+    } else {
+      allExternal = await externalPromise;
+    }
+  }
 
   // No external addons configured: owned copies stay first, followed by exact
   // personal mappings and then backward-compatible global rows.
@@ -486,7 +535,7 @@ async function buildDiscoveryStreams({ config, tmdbApiKey, type, id, lang, custo
     const owned = sortKey ? applyStreamSort(ownedStreams, sortKey, preferredGroups) : ownedStreams;
     const streams = [...owned, ...customMatch.exact, ...customMatch.global];
     const noticed = await addNotices(streams, { config: noticeConfig, tmdbApiKey, tmdbId, type });
-    return { streams: noticed, ownedCount: owned.length, externalCount: 0, customCount: customMatch.streams.length };
+    return { streams: noticed, ownedCount: owned.length, externalCount: 0, customCount: customMatch.streams.length, earlyReturned: false };
   }
 
   // Tag owned streams so dedup prefers them and they're always "cached".
@@ -530,7 +579,7 @@ async function buildDiscoveryStreams({ config, tmdbApiKey, type, id, lang, custo
   streams.push(...personal);
   streams = await addNotices(streams, { config: noticeConfig, tmdbApiKey, tmdbId, type });
 
-  return { streams, ownedCount: ownedStreams.length, externalCount: allExternal.length, customCount: personal.length };
+  return { streams, ownedCount: ownedStreams.length, externalCount: allExternal.length, customCount: personal.length, earlyReturned };
 }
 
 export interface DiscoveryApi {

@@ -63,6 +63,7 @@ function buildRows(sourceId: string, hits: any[], providers: string[], token: st
         _sourceAddon: source.name,
         _sourceAddonId: sourceId,
         _debridProviderId: provider,
+        _infoHash: hash,
         _indexerSeeders: Number(hit?.seeders) || 0,
       });
     }
@@ -116,6 +117,7 @@ async function fetchBoxStreams(box: any, boxSecrets: any, media: any, providers:
           _sourceAddon: name,
           _sourceAddonId: `box-${id}`,
           _debridProviderId: provider,
+          _infoHash: hash,
           _indexerSeeders: Number(hit?.seeders) || 0,
         });
       }

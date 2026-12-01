@@ -56,6 +56,8 @@ function publicStreamCacheKey({ config, type, id, userKey, externalAddons, custo
     // A setup timeout only joins the key when set, so default setups keep
     // their existing cached rows instead of missing once after this ships.
     ...(Number(config?.externalTimeoutMs) > 0 ? [`timeout:${config.externalTimeoutMs}`] : []),
+    // Toggling the owned-first early return changes the rows on purpose.
+    ...(config?.earlyReturnOnOwned === true ? ['early-owned'] : []),
   ].join('|'));
   return cache.makeKey('stream', type, id, '', '', userKey + addonFp + discoveryStreamKeyParts(config).fmtFp, matchVersion());
 }
@@ -74,12 +76,15 @@ async function getPublicStreams({ config, tmdbApiKey, type, id, lang, customStre
       const { resolveExternalBudget } = require('../streams/streamAddons.ts');
       const budget = resolveExternalBudget(config?.externalTimeoutMs, requestPolicy?.externalMs);
       const policy = budget == null ? requestPolicy : { ...(requestPolicy || {}), externalMs: budget };
-      const { streams, ownedCount, externalCount } = await buildDiscoveryStreams({
+      const { streams, ownedCount, externalCount, earlyReturned } = await buildDiscoveryStreams({
         config, tmdbApiKey, type, id, lang, customStreams, userKey, externalAddons, requestPolicy: policy,
         runtime: { aioStreams, trace, token, origin },
       });
       const result = { streams };
-      await cache.set(discKey, result, streamResponseTtl(result));
+      // An owned-first early return is deliberately short: cache it just long
+      // enough for duplicate opens to share one fan-out, never for the full
+      // stream TTL, so a later browse still gets the complete list.
+      await cache.set(discKey, result, earlyReturned === true ? 20 : streamResponseTtl(result));
       console.log(`[Stream] ${id} → ${streams.length} streams (${ownedCount} owned, ${externalCount} external)`);
       return result;
     })();

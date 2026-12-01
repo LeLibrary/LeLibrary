@@ -75,6 +75,8 @@ export interface PartialDraft {
   preferredGroups?: string[];
   // Max external results per resolution bucket (absent = unlimited).
   maxPerResolution?: Record<string, number>;
+  // Answer as soon as the owned copy is ready (absent = off).
+  earlyReturnOnOwned?: boolean | undefined;
   // The player chosen on the publish desk, and the login that push uses.
   platform?: 'nuvio' | 'stremio';
   pushConn?: PlatformConnection | null;

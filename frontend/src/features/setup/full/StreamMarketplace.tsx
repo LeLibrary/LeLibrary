@@ -12,11 +12,10 @@ export interface MarketplaceSource {
   name: string;
   logo: string;
   desc: string;
-  kind: 'builtin' | 'native' | 'community';
+  kind: 'native' | 'community';
 }
 
 export const MARKETPLACE_SOURCES: MarketplaceSource[] = [
-  { id: 'knaben', name: 'KNABEN', logo: '/addon-logos/knaben.png', desc: 'Public torrent index search, resolved through your debrid account.', kind: 'builtin' },
   { id: 'piratebay', name: 'The Pirate Bay', logo: '/addon-logos/tpb.svg', desc: 'The largest public torrent index.', kind: 'native' },
   { id: 'therarbg', name: 'TheRARBG', logo: '/addon-logos/therarbg.png', desc: 'Movies and series from the RARBG successor index.', kind: 'native' },
   { id: 'yts', name: 'YTS', logo: '/addon-logos/yts.svg', desc: 'Movie releases in many qualities.', kind: 'native' },
@@ -24,6 +23,7 @@ export const MARKETPLACE_SOURCES: MarketplaceSource[] = [
   { id: 'bitdig', name: 'BitTorrent DHT', logo: '/addon-logos/btdig.png', desc: 'Searches the DHT itself for releases smaller trackers miss.', kind: 'native' },
   { id: 'torrentdownloads', name: 'TorrentDownloads', logo: '/addon-logos/torrentdownloads.png', desc: 'Public index with older and niche releases.', kind: 'native' },
   { id: 'nyaa', name: 'Nyaa', logo: '/addon-logos/nyaa.png', desc: 'Anime-focused public index.', kind: 'native' },
+  { id: 'knaben', name: 'KNABEN', logo: '/addon-logos/knaben.png', desc: 'Public torrent index, resolved through your debrid account.', kind: 'native' },
   { id: 'torrentio', name: 'Torrentio', logo: 'https://cdn.brandfetch.io/idmo5AU-sJ/w/204/h/185/theme/dark/logo.png?c=1dxbfHSJFAPEGdCLU4o5B', desc: 'Broad torrent and debrid coverage.', kind: 'community' },
   { id: 'comet', name: 'Comet', logo: '/addon-logos/comet.png', desc: 'Fast curated debrid results.', kind: 'community' },
   { id: 'meteor', name: 'Meteor', logo: '/addon-logos/meteor.png', desc: 'Torrent and debrid streams, plus Usenet with TorBox Pro.', kind: 'community' },
@@ -32,13 +32,11 @@ export const MARKETPLACE_SOURCES: MarketplaceSource[] = [
 ];
 
 const KIND_LABEL: Record<MarketplaceSource['kind'], string> = {
-  builtin: 'Search',
   native: 'Public index',
   community: 'Community',
 };
 
 const GROUPS: { kind: MarketplaceSource['kind']; title: string; note: string }[] = [
-  { kind: 'builtin', title: 'LeLibrary search', note: 'Runs on your server' },
   { kind: 'native', title: 'Public indexes', note: 'No account needed' },
   { kind: 'community', title: 'Community addons', note: 'Third-party addons' },
 ];

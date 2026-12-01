@@ -276,7 +276,6 @@ const ADDONS = {
 };
 
 const ADDON_LIST = [
-  { id: 'knaben',       name: 'KNABEN',       logo: '/addon-logos/knaben.png', desc: 'Public torrent index search, resolved through your debrid account.', kind: 'builtin' },
   { id: 'piratebay',    name: 'The Pirate Bay', logo: '/addon-logos/tpb.svg', desc: 'The largest public torrent index, resolved through your debrid account.', kind: 'native' },
   { id: 'therarbg',     name: 'TheRARBG',     logo: '/addon-logos/therarbg.png', desc: 'Movies and series from the RARBG successor index.', kind: 'native' },
   { id: 'yts',          name: 'YTS',          logo: '/addon-logos/yts.svg', desc: 'Movie releases in many qualities.', kind: 'native' },
@@ -284,6 +283,7 @@ const ADDON_LIST = [
   { id: 'bitdig',       name: 'BitTorrent DHT', logo: '/addon-logos/btdig.png', desc: 'Searches the DHT itself for releases smaller trackers miss.', kind: 'native' },
   { id: 'torrentdownloads', name: 'TorrentDownloads', logo: '/addon-logos/torrentdownloads.png', desc: 'Public index with older and niche releases.', kind: 'native' },
   { id: 'nyaa',         name: 'Nyaa',         logo: '/addon-logos/nyaa.png', desc: 'Anime-focused public index.', kind: 'native' },
+  { id: 'knaben',       name: 'KNABEN',       logo: '/addon-logos/knaben.png', desc: 'Public torrent index, resolved through your debrid account.', kind: 'native' },
   { id: 'torrentio',    name: 'Torrentio',    logo: ADDONS.torrentio.logo,    desc: 'Torrent + debrid streams from a wide provider network.', kind: 'community' },
   { id: 'comet',        name: 'Comet',        logo: ADDONS.comet.logo,        desc: "Stremio's fast torrent/debrid stream addon.", kind: 'community' },
   { id: 'meteor',       name: 'Meteor',       logo: ADDONS.meteor.logo,       desc: 'Torrent and debrid streams, plus Usenet with TorBox Pro.', kind: 'community' },
@@ -371,6 +371,7 @@ async function fetchKnabenStreams(config: any, type: any, title: any, year: any,
           url: `${origin}/${encodeURIComponent(token)}/knaben/play/${provider}/${hash}.json?name=${encodeURIComponent(name)}&season=${encodeURIComponent(season || '')}&episode=${encodeURIComponent(episode || '')}`,
           behaviorHints: { filename: name, videoSize: Number(hit.bytes) || undefined },
           _sourceAddon: 'KNABEN', _sourceAddonId: 'knaben', _debridProviderId: provider,
+          _infoHash: hash,
           _knabenSeeders: Number(hit.seeders) || 0,
         });
       }
@@ -500,6 +501,37 @@ function applyIndexerBoxOptions(ids: any[], responses: any[][], config: any): an
   return out;
 }
 
+// Our own hash-based sources (Knaben, the native public indexes and the
+// user's Torznab/Newznab boxes) report no cache state. The debrid cache check
+// fills it in when the setup asked for cached rows (issue #29).
+function isOwnIndexerSource(id: any): boolean {
+  return id === 'knaben' || (NATIVE_INDEXER_IDS as string[]).includes(String(id)) || indexerBoxSlot(id) !== null;
+}
+
+// Either "Cached only" flavour needs real cache status to filter on.
+function wantsCacheStatus(config: any): boolean {
+  const filters = (config && typeof config.streamFilters === 'object' && config.streamFilters) || {};
+  return Boolean(filters.cachedOnly || filters.cachedOnlyStrict || config?.filterCachedOnly || config?.filterCachedStrict);
+}
+
+// Ask the provider for the cache state of our own indexer rows, then mark them
+// so "Cached only" / "Strictly cached" work on Knaben, public indexes and
+// boxes exactly as they do on community addons. Best effort and bounded: any
+// failure leaves the rows unknown instead of failing the source.
+async function markRowCacheStatus(id: any, rows: any[], config: any): Promise<any[]> {
+  if (!Array.isArray(rows) || rows.length === 0 || !isOwnIndexerSource(id) || !wantsCacheStatus(config)) return rows;
+  try {
+    const { checkCacheStatus, annotateCacheStatus } = require('../providers/cache-status.ts');
+    const pairs = rows
+      .filter((row: any) => row?._infoHash && row?._debridProviderId)
+      .map((row: any) => ({ provider: String(row._debridProviderId), hash: String(row._infoHash) }));
+    const status = await checkCacheStatus(config, pairs);
+    return annotateCacheStatus(rows, status);
+  } catch {
+    return rows;
+  }
+}
+
 // Per-setup external timeout (the Streams box preset). A setup can only
 // shorten the operator budget, never exceed it: the value is clamped to
 // [2000, EXTERNAL_TIME_BUDGET_MS]. Anything else falls back to the caller's
@@ -510,15 +542,20 @@ function resolveExternalBudget(setupMs: any, fallbackMs: any): any {
   return fallbackMs;
 }
 
-async function fetchExternalStreams(addonIds: any, config: any, type: any, ttId: string | undefined, timeBudgetMs = EXTERNAL_TIME_BUDGET_MS, runtime: any = {}) {
+// Fan out to every enabled source. Returns the finished promise plus a
+// snapshot of what has already arrived, so the discovery bridge can answer as
+// soon as the owned copy is ready (issue #25) without waiting for sources that
+// are still scraping. The snapshot keeps the configured priority order.
+function startExternalStreams(addonIds: any, config: any, type: any, ttId: string | undefined, timeBudgetMs = EXTERNAL_TIME_BUDGET_MS, runtime: any = {}) {
   const AIOSTREAMS_ID = 'aiostreams';
-  if (!ttId) return [];
+  const empty = { promise: Promise.resolve<any[]>([]), snapshot: () => [] as any[] };
+  if (!ttId) return empty;
   const unavailable = new Set(unavailableStreamAddons());
   const ids = Array.isArray(addonIds)
     ? addonIds.filter((id: any) => !unavailable.has(String(id))
       && ((ADDONS as Record<string, any>)[id] || id === AIOSTREAMS_ID || id === 'knaben' || (NATIVE_INDEXER_IDS as string[]).includes(String(id)) || customAddonSlot(id) !== null || indexerBoxSlot(id) !== null))
     : [];
-  if (ids.length === 0) return [];
+  if (ids.length === 0) return empty;
   const normType = type === 'anime' ? 'series' : type;
   const budgetMs = Number.isFinite(timeBudgetMs)
     ? Math.max(2000, Math.min(EXTERNAL_TIME_BUDGET_MS, timeBudgetMs))
@@ -529,7 +566,14 @@ async function fetchExternalStreams(addonIds: any, config: any, type: any, ttId:
   // response as it completes made faster providers (usually Comet) jump ahead
   // of a user's first choice. `_externalPriority` is intentionally retained
   // until discovery.js has applied the final per-provider stream ordering.
-  const responses = await Promise.all(ids.map(async (id, priority) => {
+  // Rows that already arrived, kept by configured priority.
+  const settled: any[] = new Array(ids.length);
+  const snapshot = () => dedupeStreams(applyIndexerBoxOptions(
+    ids,
+    ids.map((_id: any, index: number) => (Array.isArray(settled[index]) ? settled[index] : [])),
+    config,
+  ));
+  const fetchOne = async (id: any, priority: number) => {
     let span = `external:${String(id).toLowerCase().replace(/[^a-z0-9]/g, '') || 'unknown'}`;
     let timed: <T>(name: string, fn: () => Promise<T> | T) => Promise<T>;
     try {
@@ -607,11 +651,20 @@ async function fetchExternalStreams(addonIds: any, config: any, type: any, ttId:
       console.warn(`[StreamAddons] ${id} error: ${err.message}`);
       return [];
     }
-  }));
-  const selected = applyIndexerBoxOptions(ids, responses, config);
-  const deduped = dedupeStreams(selected);
-  return deduped;
+  };
+  const promise = Promise.all(ids.map((id: any, priority: number) => fetchOne(id, priority)
+    .then((rows: any) => markRowCacheStatus(id, rows, config))
+    .then((rows: any) => {
+      settled[priority] = rows;
+      return rows;
+    }))).then((responses: any[]) => dedupeStreams(applyIndexerBoxOptions(ids, responses, config)));
+  return { promise, snapshot };
 }
+
+async function fetchExternalStreams(addonIds: any, config: any, type: any, ttId: string | undefined, timeBudgetMs = EXTERNAL_TIME_BUDGET_MS, runtime: any = {}) {
+  return startExternalStreams(addonIds, config, type, ttId, timeBudgetMs, runtime).promise;
+}
+
 
 export interface StreamAddonsApi {
   EXTERNAL_TIME_BUDGET_MS: any;
@@ -625,9 +678,12 @@ export interface StreamAddonsApi {
   NATIVE_INDEXER_IDS: any;
   releaseKey: any;
   applyIndexerBoxOptions: any;
+  markRowCacheStatus: any;
+  wantsCacheStatus: any;
   ADDON_LIST: any;
   ADDONS: any;
   buildJackettioConfigUrls: any;
+  startExternalStreams: any;
   fetchExternalStreams: any;
   unavailableStreamAddons: any;
   dedupeStreams: any;
@@ -646,10 +702,13 @@ module.exports = {
   NATIVE_INDEXER_IDS,
   releaseKey,
   applyIndexerBoxOptions,
+  markRowCacheStatus,
+  wantsCacheStatus,
   customAddonSlot,
   ADDON_LIST,
   ADDONS,
   buildJackettioConfigUrls,
+  startExternalStreams,
   fetchExternalStreams,
   dedupeStreams,
   compareExternalProviderPriority,

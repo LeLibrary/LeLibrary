@@ -2098,14 +2098,6 @@ details.source-group[open] .source-group-items { max-height: 340px; overflow-y: 
 }
 .mk-tabs button b { font-weight: 800; opacity: .75; }
 .mk-tabs button.is-on { background: rgba(245,158,11,.16); color: var(--amber); }
-.mk-builtin {
-  display: flex; align-items: center; justify-content: space-between; gap: 14px;
-  padding: 12px 14px; border: 1px solid rgba(245,158,11,.28); border-radius: 12px;
-  background: linear-gradient(100deg, rgba(245,158,11,.07), transparent 62%);
-}
-.mk-builtin-copy { display: grid; gap: 2px; min-width: 0; }
-.mk-builtin-copy strong { font-size: 0.84rem; }
-.mk-builtin-copy small { color: var(--muted); font-size: 0.72rem; line-height: 1.35; }
 
 .mk-group { display: grid; gap: 10px; }
 .mk-group-head { display: grid; gap: 2px; }

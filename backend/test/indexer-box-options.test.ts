@@ -2,7 +2,7 @@
 const test = require('node:test');
 const assert = require('node:assert/strict');
 
-const { applyIndexerBoxOptions, releaseKey } = require('../src/streams/streamAddons.ts');
+const { applyIndexerBoxOptions, releaseKey, markRowCacheStatus, wantsCacheStatus } = require('../src/streams/streamAddons.ts');
 
 const row = (filename, size = 0) => ({ name: filename, behaviorHints: { filename, videoSize: size } });
 
@@ -31,6 +31,31 @@ test('without the options every row is kept in priority order', () => {
   const ids = ['torrentio', 'indexer-1'];
   const responses = [[row('A.mkv')], [row('A.mkv'), row('B.mkv')]];
   assert.equal(applyIndexerBoxOptions(ids, responses, config).length, 3);
+});
+
+test('own indexer rows get real cache status only when a cached filter is on', async () => {
+  const hash = 'c'.repeat(40);
+  const rows = [{ name: 'Knaben row', _debridProviderId: 'premiumize', _infoHash: hash }];
+  assert.equal(wantsCacheStatus({}), false);
+  assert.equal(wantsCacheStatus({ filterCachedStrict: true }), true);
+  assert.equal(wantsCacheStatus({ streamFilters: { cachedOnly: true } }), true);
+
+  // No cached filter: no provider call, no flag.
+  const untouched = await markRowCacheStatus('knaben', [{ ...rows[0] }], { pmApiKey: 'synthetic' });
+  assert.equal('isCached' in untouched[0], false);
+
+  const cacheStatus = require('../src/providers/cache-status.ts');
+  const original = cacheStatus.checkCacheStatus;
+  cacheStatus.checkCacheStatus = async () => new Map([[`premiumize:${hash}`, true]]);
+  try {
+    const marked = await markRowCacheStatus('knaben', [{ ...rows[0] }], { pmApiKey: 'synthetic', filterCachedStrict: true });
+    assert.equal(marked[0].isCached, true);
+    // A community addon never goes through the local check.
+    const skipped = await markRowCacheStatus('torrentio', [{ ...rows[0] }], { pmApiKey: 'synthetic', filterCachedStrict: true });
+    assert.equal('isCached' in skipped[0], false);
+  } finally {
+    cacheStatus.checkCacheStatus = original;
+  }
 });
 
 test('release keys ignore the provider label and keep the size', () => {

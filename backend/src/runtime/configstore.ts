@@ -19,7 +19,7 @@ const { getUserKey } = require('../providers/index.ts');
 const { validateCustomStreamsConfig } = require('../media/custom-streams.ts');
 const crypto = require('crypto');
 
-const STREAM_FIELDS = ['streamAddons', 'streamPreset', 'streamNameTemplate', 'streamDescTemplate', 'nuvioBadgePack', 'nuvioBadgeUrl', 'customStreams', 'streamNotices', 'streamNoticeTypes', 'filterResolutions', 'filterResOrder', 'filterQualities', 'filterSources', 'filterCodecs', 'filterHdr', 'filterAudio', 'filterMinSize', 'filterMaxSize', 'filterCachedOnly', 'nuvioCollectionPacks', 'nuvioCollectionOverrides', 'importedRows', 'libraryCatalogs', 'libHomeHidden', 'posterProvider'];
+const STREAM_FIELDS = ['streamAddons', 'earlyReturnOnOwned', 'streamPreset', 'streamNameTemplate', 'streamDescTemplate', 'nuvioBadgePack', 'nuvioBadgeUrl', 'customStreams', 'streamNotices', 'streamNoticeTypes', 'filterResolutions', 'filterResOrder', 'filterQualities', 'filterSources', 'filterCodecs', 'filterHdr', 'filterAudio', 'filterMinSize', 'filterMaxSize', 'filterCachedOnly', 'nuvioCollectionPacks', 'nuvioCollectionOverrides', 'importedRows', 'libraryCatalogs', 'libHomeHidden', 'posterProvider'];
 // Object-valued fields are stored as JSON strings so the store stays a flat
 // key/value shape; they are parsed back on load.
 const OBJECT_FIELDS = new Set([]);
