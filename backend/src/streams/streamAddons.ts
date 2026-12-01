@@ -334,10 +334,24 @@ async function fetchAddonStreams(addonId: any, config: any, type: any, ttId: any
   }
 }
 
+// Knaben v2 query. A year in front of an episode tag returns nothing at all
+// (checked 2026-12-01: "Severance 2022 S01E02" -> 0 hits, "Severance S01E02"
+// -> 5), so episodes carry only the code and films keep the year to separate
+// remakes. Pure.
+function knabenQuery(type: any, title: any, year: any, season: any, episode: any): string {
+  const name = String(title || '').trim();
+  if (!name) return '';
+  if (type === 'series') {
+    const s = String(season || '').padStart(2, '0');
+    const e = String(episode || '').padStart(2, '0');
+    return `${name} S${s}E${e}`.trim();
+  }
+  return [name, String(year || '').trim()].filter(Boolean).join(' ');
+}
+
 async function fetchKnabenStreams(config: any, type: any, title: any, year: any, season: any, episode: any, token: any, requestOrigin: any) {
   if (!title || !token || !requestOrigin) return [];
-  const query = [title, year, type === 'series' ? `S${String(season || '').padStart(2, '0')}E${String(episode || '').padStart(2, '0')}` : '']
-    .filter(Boolean).join(' ');
+  const query = knabenQuery(type, title, year, season, episode);
   try {
     // Knaben v1 POST (search_type score) started returning unrelated software
     // rows for every query (issue #30). v2 GET with a media category answers
@@ -678,6 +692,7 @@ export interface StreamAddonsApi {
   NATIVE_INDEXER_IDS: any;
   releaseKey: any;
   applyIndexerBoxOptions: any;
+  knabenQuery: any;
   markRowCacheStatus: any;
   wantsCacheStatus: any;
   ADDON_LIST: any;
@@ -702,6 +717,7 @@ module.exports = {
   NATIVE_INDEXER_IDS,
   releaseKey,
   applyIndexerBoxOptions,
+  knabenQuery,
   markRowCacheStatus,
   wantsCacheStatus,
   customAddonSlot,

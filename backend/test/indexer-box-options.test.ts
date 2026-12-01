@@ -2,7 +2,7 @@
 const test = require('node:test');
 const assert = require('node:assert/strict');
 
-const { applyIndexerBoxOptions, releaseKey, markRowCacheStatus, wantsCacheStatus } = require('../src/streams/streamAddons.ts');
+const { applyIndexerBoxOptions, releaseKey, markRowCacheStatus, wantsCacheStatus, knabenQuery } = require('../src/streams/streamAddons.ts');
 
 const row = (filename, size = 0) => ({ name: filename, behaviorHints: { filename, videoSize: size } });
 
@@ -56,6 +56,15 @@ test('own indexer rows get real cache status only when a cached filter is on', a
   } finally {
     cacheStatus.checkCacheStatus = original;
   }
+});
+
+test('Knaben episode queries never carry the year', () => {
+  // v2 returns nothing for "Title 2022 S01E02"; the code alone answers.
+  assert.equal(knabenQuery('series', 'Severance', '2022', 1, 2), 'Severance S01E02');
+  assert.equal(knabenQuery('series', 'The Last of Us', '2023', 4, 10), 'The Last of Us S04E10');
+  assert.equal(knabenQuery('movie', 'The Matrix', '1999', undefined, undefined), 'The Matrix 1999');
+  assert.equal(knabenQuery('movie', 'The Matrix', '', undefined, undefined), 'The Matrix');
+  assert.equal(knabenQuery('series', '', '2008', 1, 1), '');
 });
 
 test('release keys ignore the provider label and keep the size', () => {
