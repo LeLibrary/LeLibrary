@@ -2,9 +2,8 @@
 
 Notes for the current version. Every earlier version is on [GitHub Releases](https://github.com/LeLibrary/LeLibrary/releases).
 
-## [6.2.3]
+## [6.2.4]
 
 ### Fixes
 
-- The status page no longer shows the whole service as down because of one unusable source. A source listed in STREAM_ADDONS_UNAVAILABLE is not probed or listed at all, since this instance does not offer it.
-- BitTorrent DHT is blocked on the hosted instance. btdig.com refuses connections from the server's network (the front page and the search endpoint both fail), so it could never return results there and only showed as down. Self-hosted installs keep it, since a home connection usually reaches it.
+- The status page no longer turns red because a public index missed one probe. A third-party source (Knaben, The Pirate Bay, YTS, Torrentio and the rest) is asked again before it is shown as down, and it can take the page to Degraded at most. Only LeLibrary's own components and your debrid providers can mark the service as down.

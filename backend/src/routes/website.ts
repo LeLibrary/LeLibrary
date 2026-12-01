@@ -821,6 +821,14 @@ function isCloudflareBlock(response: any): boolean {
   return server.includes('cloudflare') || !!response.headers?.['cf-mitigated'];
 }
 
+// Third-party sites LeLibrary only queries: community addons and public
+// indexes. They flap for reasons that have nothing to do with this service,
+// so they never paint the page red (see runStatusCheck).
+const THIRD_PARTY_SOURCE_IDS = new Set([
+  'torrentio', 'comet', 'meteor', 'mediafusion', 'jackettio',
+  'knaben', 'piratebay', 'yts', 'nyaa', 'therarbg', 'limetorrents', 'torrentdownloads',
+]);
+
 const STATUS_CHECKS = [
     {
       id: 'torbox',
@@ -1213,6 +1221,9 @@ const STATUS_CHECKS = [
   }
   const STATUS_RANK: Record<string, number> = { operational: 0, maintenance: 1, degraded: 2, down: 3 };
   let statusCache: any = { at: 0, data: null };
+  // Consecutive failed probes per third-party source. One miss is noise (a
+  // tracker rate-limiting us, a redirect hiccup); two in a row is real.
+  const sourceMisses = new Map<string, number>();
 
   // The backup monitor posts only the outcome of the latest Databasus event.
   // Never accept backup names, files, database details, or provider secrets.
@@ -1286,6 +1297,18 @@ const STATUS_CHECKS = [
           detail: code ? `Unavailable (HTTP ${code})` : 'Unreachable',
         };
       });
+      // One missed probe on a public index is not an outage: it asks again on
+      // the next check before it is shown as down.
+      providers.forEach((p: any) => {
+        if (!THIRD_PARTY_SOURCE_IDS.has(p.id)) return;
+        if (p.status === 'operational') { sourceMisses.delete(p.id); return; }
+        const misses = (sourceMisses.get(p.id) || 0) + 1;
+        sourceMisses.set(p.id, misses);
+        if (misses < 2) {
+          p.status = 'degraded';
+          p.detail = 'Not answering; checking again';
+        }
+      });
       await loadBackupReport();
       const backupAge = backupReport ? Date.now() - backupReport.occurredAt : Infinity;
       const backupStatus = !backupReport
@@ -1306,9 +1329,12 @@ const STATUS_CHECKS = [
       }));
 
       // A provider we could not check ('unknown') never changes the overall.
+      // A third-party index can take the page to 'degraded' at most: the
+      // service is still up when a tracker is not.
       const overall = providers.reduce((worst, p) => {
         if (p.status === 'unknown') return worst;
-        return (STATUS_RANK[p.status] ?? 2) > STATUS_RANK[worst] ? p.status : worst;
+        const status = THIRD_PARTY_SOURCE_IDS.has(p.id) && p.status === 'down' ? 'degraded' : p.status;
+        return (STATUS_RANK[status] ?? 2) > STATUS_RANK[worst] ? status : worst;
       }, 'operational');
 
       // Append this check to the rolling history and attach the cell buckets.
