@@ -65,10 +65,10 @@ test('Per-setup external timeout only shortens the operator budget', () => {
 test('KNABEN duplicate infohashes yield one stream per active debrid provider', async () => {
   const axios = require('axios');
   const cache = require('../src/runtime/cache.ts');
-  const originalPost = axios.post;
+  const originalGet = axios.get;
   const originalMset = cache.mset;
   const hash = 'a'.repeat(40);
-  axios.post = async () => ({ data: { hits: [
+  axios.get = async () => ({ data: { hits: [
     { hash, title: 'Release title one', seeders: 10, magnetUrl: `magnet:?xt=urn:btih:${hash}&dn=one` },
     { hash, title: 'Release title variant', seeders: 20, magnetUrl: `magnet:?xt=urn:btih:${hash}&dn=two` },
   ] } });
@@ -87,7 +87,7 @@ test('KNABEN duplicate infohashes yield one stream per active debrid provider', 
     assert.equal(streams[0]._debridProviderId, 'torbox');
     assert.match(streams[0].url, new RegExp(`/knaben/play/torbox/${hash}\\.json`));
   } finally {
-    axios.post = originalPost;
+    axios.get = originalGet;
     cache.mset = originalMset;
   }
 });
