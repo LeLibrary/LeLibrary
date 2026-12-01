@@ -1515,6 +1515,11 @@ details.source-group[open] .source-group-items { max-height: 340px; overflow-y: 
 .badge-open-copy strong { display: block; font-size: 0.86rem; }
 .badge-open-copy small { display: block; margin-top: 2px; color: var(--muted); font-size: 0.72rem; }
 .badge-open-preview { margin-left: auto; max-width: 55%; overflow: hidden; }
+/* Jellyfin: the provider plugins are the main path; the old setup URL stays
+   available for existing LeLibrary-connected installs. */
+.jellyfin-legacy { margin-top: 12px; border-top: 1px dashed var(--border); padding-top: 10px; }
+.jellyfin-legacy summary { cursor: pointer; color: var(--muted); font-size: 0.74rem; font-weight: 700; }
+.jellyfin-legacy .copy-row { margin-top: 8px; }
 .app-modal-box.app-modal-wide { max-width: 660px; }
 
 /* Small copy button beside a read-only link (Manual setup). */
