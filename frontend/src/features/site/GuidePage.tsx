@@ -305,7 +305,7 @@ export function GuidePage() {
             <div className="section-eyebrow">01 / start here</div>
             <h2>What LeLibrary does</h2>
             <p>
-              LeLibrary reads the downloads in your debrid account (TorBox, Real-Debrid, AllDebrid or Premiumize),
+              LeLibrary reads the downloads in your debrid account (TorBox, Real-Debrid, AllDebrid, Premiumize, Debrid-Link or Offcloud),
               groups series episodes into proper seasons, and matches everything to TMDB so each title has a
               poster, backdrop, rating and description. It also serves discovery rows, search and optional
               collection folders to Stremio and Nuvio.
