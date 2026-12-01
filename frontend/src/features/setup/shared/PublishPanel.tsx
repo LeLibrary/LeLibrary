@@ -322,6 +322,11 @@ export function PublishPanel({
             {actionsExtra}
           </div>
         )}
+        {!action && (
+          <p className="publish-hint">
+            This link ends in /manifest.json. Apps that ask for a manifest URL want exactly this; the setup address without it is not an addon link.
+          </p>
+        )}
         {action?.hint && <p className="publish-hint">{action.hint}</p>}
       </section>
 

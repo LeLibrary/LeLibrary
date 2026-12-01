@@ -604,6 +604,7 @@
     "Copied ✓": "Copiado ✓",
     "Copy": "Copiar",
     "Copy install link": "Copiar enlace de instalación",
+    "This link ends in /manifest.json. Apps that ask for a manifest URL want exactly this; the setup address without it is not an addon link.": "Este enlace termina en /manifest.json. Las apps que piden una URL de manifest quieren exactamente esto; la dirección del setup sin eso no es un enlace de addon.",
     "Copy link": "Copiar enlace",
     "Copy share link": "Copiar enlace para compartir",
     "Copy the links, or push straight into your player.": "Copia los enlaces o envíalos directamente a tu reproductor.",
