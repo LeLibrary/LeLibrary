@@ -13,6 +13,7 @@ import { nativeLibraryRows, DISCOVERY_ROWS,
 } from '@/features/setup/shared/collection-doc';
 import {
   focusGifLibrary,
+  folderArtLibrary,
   removePackFromCollections,
   useCuratedPacks,
   type CuratedPack,
@@ -78,6 +79,7 @@ export function CollectionStudio({ collections, onChange, providerPrefix, platfo
     return map;
   }, [catalogSources]);
   const gifLibrary = useMemo(() => focusGifLibrary(curated), [curated]);
+  const artLibrary = useMemo(() => folderArtLibrary(curated), [curated]);
 
   const hubOn = collections.some((collection) => collection.id === HUB_COLLECTION_ID);
   // LeLibrary's own rows lead the folder source picker. The Stremio-only
@@ -357,6 +359,7 @@ export function CollectionStudio({ collections, onChange, providerPrefix, platfo
         <FolderEditorModal
           folder={editorFolder}
           gifLibrary={gifLibrary}
+          artLibrary={artLibrary}
           names={sourceNames}
           leadingSources={folderLeadingSources}
           sourceNotice={userLists.mdblistSource

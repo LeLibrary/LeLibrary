@@ -13,7 +13,8 @@ import { type BrowserSource,
 } from '@/features/setup/shared/collection-doc';
 import { SourcePickerModal } from '@/features/setup/full/collections/SourcePickerModal';
 import { GifPickerModal } from '@/features/setup/full/collections/GifPickerModal';
-import { matchingFocusGif, type GifItem } from '@/features/setup/full/collections/curated-packs';
+import { ArtPickerModal } from '@/features/setup/full/collections/ArtPickerModal';
+import { matchingFocusGif, type FolderArtItem, type GifItem } from '@/features/setup/full/collections/curated-packs';
 
 // Quick-add emoji for folder titles.
 const EMOJI = ['🎬', '📺', '🍿', '⭐', '🔥', '💜', '✨', '🗂️'];
@@ -21,13 +22,15 @@ const EMOJI = ['🎬', '📺', '🍿', '⭐', '🔥', '💜', '✨', '🗂️'];
 // Folder editor: name + layout, artwork, catalogue sources. The focus-GIF
 // library picker arrives with the Quick Packs stage; until then the animation
 // URL is pasted by hand. Validation copies the old saveFolderModal().
-export function FolderEditorModal({ folder, gifLibrary, names = {}, onSave, onClose, leadingSources = [], sourceNotice = null }: {
+export function FolderEditorModal({ folder, gifLibrary, artLibrary = [], names = {}, onSave, onClose, leadingSources = [], sourceNotice = null }: {
   folder: FolderDoc;
   // LeLibrary's own rows, listed first in the source picker.
   leadingSources?: BrowserSource[];
   // Shown above the source picker's list (the MDBList lists status).
   sourceNotice?: ReactNode;
   gifLibrary: GifItem[];
+  // The bundled cover/hero pairs offered by the "Our images" tab.
+  artLibrary?: FolderArtItem[] | undefined;
   names?: Record<string, string>;
   onSave: (next: FolderDoc) => void;
   onClose: () => void;
@@ -46,18 +49,39 @@ export function FolderEditorModal({ folder, gifLibrary, names = {}, onSave, onCl
   // TMDB / Trakt sources from an imported Nuvio collection: kept and removable,
   // never rebuilt here (Nuvio loads them itself).
   const [native, setNative] = useState<NativeSourceRef[]>(folder.nativeSources ?? []);
+  // Empty folders start in the bundled-art tab; a folder already carrying
+  // someone else's images starts in Custom URL so its values stay editable.
+  const isOurArt = (value: string) => {
+    const url = full(value);
+    return /\/art\/(?:folder|hero|generated)\//.test(url) || url.includes('/collection-assets/');
+  };
+  const [artMode, setArtMode] = useState<'library' | 'custom'>(() => (
+    !cover.trim() && !backdrop.trim()
+      ? 'library'
+      : isOurArt(cover) && isOurArt(backdrop) ? 'library' : 'custom'
+  ));
   const [pickerOpen, setPickerOpen] = useState(false);
   const [gifPickerOpen, setGifPickerOpen] = useState(false);
+  const [artPickerOpen, setArtPickerOpen] = useState(false);
 
   const animated = gifOn && gifUrl.trim() !== '';
   const still = cover.trim() || backdrop.trim();
   const match = matchingFocusGif(sources, gifLibrary);
+  const selectedArt = artLibrary.find((item) => full(item.cover) === cover);
 
   function chooseGif(url: string, title: string) {
     setGifUrl(url);
     setGifOn(true);
     setGifPickerOpen(false);
     toast(`${title} animation selected`);
+  }
+
+  function chooseArt(item: FolderArtItem) {
+    setCover(full(item.cover));
+    setBackdrop(full(item.hero || item.cover));
+    setArtMode('library');
+    setArtPickerOpen(false);
+    toast(`${item.title} artwork selected`);
   }
 
   function insertEmoji(emoji: string) {
@@ -165,16 +189,45 @@ export function FolderEditorModal({ folder, gifLibrary, names = {}, onSave, onCl
             </section>
             <section className="folder-editor-section">
               <div className="folder-editor-section-head"><span className="folder-section-number">2</span><div><h4>Artwork</h4><p>Optional images for the folder tile and detail header.</p></div></div>
-              <label className="setup-field">
-                <span>Cover artwork URL</span>
-                <input type="url" value={cover} onChange={(event) => setCover(event.target.value)} placeholder="https://example.com/cover.jpg" />
-                <small className="setup-hint">Used for the folder tile.</small>
-              </label>
-              <label className="setup-field">
-                <span>Hero backdrop URL</span>
-                <input type="url" value={backdrop} onChange={(event) => setBackdrop(event.target.value)} placeholder="https://example.com/backdrop.jpg" />
-                <small className="setup-hint">Shown behind the folder contents.</small>
-              </label>
+              <div className="art-mode-row">
+                <div className="segmented-control" role="group" aria-label="Artwork source">
+                  <button type="button" className={artMode === 'library' ? 'active' : ''} onClick={() => setArtMode('library')}>Our images</button>
+                  <button type="button" className={artMode === 'custom' ? 'active' : ''} onClick={() => setArtMode('custom')}>Custom URL</button>
+                </div>
+              </div>
+              {artMode === 'library' ? (
+                <div className="folder-art-library">
+                  {cover.trim() || backdrop.trim() ? (
+                    <div className="folder-art-selected">
+                      <img src={cover || backdrop} alt="" />
+                      <span>
+                        <strong>{selectedArt?.title ?? 'Current artwork'}</strong>
+                        <small>{selectedArt?.pack ?? 'Your own image'}</small>
+                      </span>
+                      <button type="button" className="setup-secondary" onClick={() => setArtPickerOpen(true)}>Change artwork</button>
+                    </div>
+                  ) : (
+                    <div className="folder-art-picker-empty">
+                      <span>No artwork selected yet</span>
+                      <button type="button" className="setup-secondary" onClick={() => setArtPickerOpen(true)}>Browse our artwork</button>
+                    </div>
+                  )}
+                  <p className="setup-hint">Cover and hero are set from the same artwork. Switch to Custom URL to use separate images.</p>
+                </div>
+              ) : (
+                <>
+                  <label className="setup-field">
+                    <span>Cover artwork URL</span>
+                    <input type="url" value={cover} onChange={(event) => setCover(event.target.value)} placeholder="https://example.com/cover.jpg" />
+                    <small className="setup-hint">Used for the folder tile.</small>
+                  </label>
+                  <label className="setup-field">
+                    <span>Hero backdrop URL</span>
+                    <input type="url" value={backdrop} onChange={(event) => setBackdrop(event.target.value)} placeholder="https://example.com/backdrop.jpg" />
+                    <small className="setup-hint">Shown behind the folder contents.</small>
+                  </label>
+                </>
+              )}
               <label className="switch-row compact-switch">
                 <span><strong>Animated focus artwork</strong><small>Play an animation when this tile is selected.</small></span>
                 <input type="checkbox" checked={gifOn} onChange={(event) => setGifOn(event.target.checked)} />
@@ -256,6 +309,14 @@ export function FolderEditorModal({ folder, gifLibrary, names = {}, onSave, onCl
         library={gifLibrary}
         onChoose={chooseGif}
         onClose={() => setGifPickerOpen(false)}
+      />
+      <ArtPickerModal
+        open={artPickerOpen}
+        library={artLibrary}
+        suggestedId={folder.id}
+        selectedCover={selectedArt?.cover ?? cover}
+        onChoose={chooseArt}
+        onClose={() => setArtPickerOpen(false)}
       />
     </div>
   );

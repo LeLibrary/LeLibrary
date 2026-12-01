@@ -613,6 +613,47 @@ details.source-group[open] .source-group-items { max-height: 340px; overflow-y: 
 .gif-picker-card small { margin-top: 2px; color: var(--muted); font-size: 0.66rem; }
 .gif-picker-modal .app-modal-actions { margin: 0; padding: 14px 22px; border-top: 1px solid var(--border); }
 .gif-field-actions { display: flex; gap: 8px; flex-wrap: wrap; margin-top: 8px; }
+/* ── Folder artwork: bundled gallery vs a pasted URL ─────────────────── */
+.art-mode-row { margin-bottom: 10px; }
+.folder-art-library { display: grid; gap: 8px; }
+.folder-art-selected {
+  display: grid; grid-template-columns: 118px minmax(0, 1fr) auto; gap: 12px; align-items: center;
+  padding: 10px; border: 1px solid var(--border); border-radius: 10px; background: rgba(255, 255, 255, .015);
+}
+.folder-art-selected img { width: 118px; aspect-ratio: 16/9; object-fit: cover; border-radius: 7px; display: block; background: #14151a; }
+.folder-art-selected span { display: grid; gap: 2px; min-width: 0; }
+.folder-art-selected strong { overflow-wrap: anywhere; }
+.folder-art-selected small { color: var(--muted); font-size: 0.68rem; }
+.folder-art-picker-empty {
+  display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 10px;
+  padding: 14px; border: 1px dashed var(--border); border-radius: 10px; color: var(--muted); font-size: 0.78rem;
+}
+.art-picker-modal .art-picker { width: min(1040px, calc(100vw - 44px)); max-width: none !important; max-height: min(840px, calc(100vh - 44px)); display: flex; flex-direction: column; overflow: hidden; }
+.art-picker-modal .app-modal-head { margin: 0; padding: 20px 22px 14px; border-bottom: 1px solid var(--border); }
+.art-picker-toolbar { display: flex; flex-wrap: wrap; align-items: center; gap: 10px 14px; padding: 14px 22px; border-bottom: 1px solid var(--border); }
+.art-picker-pack { display: flex; align-items: center; gap: 6px; color: var(--muted); font-size: 0.72rem; }
+.art-picker-pack select { max-width: 220px; padding: 8px 10px; border: 1px solid var(--border); border-radius: 8px; background: var(--bg); color: var(--text); font: inherit; font-size: 0.76rem; }
+.art-picker-grid { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); grid-auto-rows: max-content; align-content: start; gap: 12px; overflow: auto; padding: 16px 22px; }
+.art-picker-card { border: 1px solid var(--border); border-radius: 10px; background: rgba(255, 255, 255, .015); color: var(--text); font: inherit; text-align: left; cursor: pointer; padding: 0 0 10px; overflow: hidden; }
+.art-picker-card:hover { border-color: var(--amber); }
+.art-picker-card.is-selected { border-color: var(--amber); background: rgba(245, 158, 11, .06); }
+.art-picker-art { position: relative; display: block; aspect-ratio: 16/9; background: #14151a; }
+.art-picker-art img { width: 100%; height: 100%; object-fit: cover; display: block; }
+.art-picker-suggested, .art-picker-selected { position: absolute; bottom: 6px; left: 6px; padding: 2px 6px; border-radius: 4px; background: rgba(0, 0, 0, .72); color: #fff; font-size: 0.58rem; font-weight: 800; }
+.art-picker-suggested { background: rgba(245, 158, 11, .9); color: #111; }
+.art-picker-card strong, .art-picker-card small { display: block; padding: 0 10px; }
+.art-picker-card strong { margin-top: 8px; font-size: 0.78rem; overflow-wrap: anywhere; }
+.art-picker-card small { margin-top: 2px; color: var(--muted); font-size: 0.66rem; overflow-wrap: anywhere; }
+.art-picker-modal .app-modal-actions { margin: 0; padding: 14px 22px; border-top: 1px solid var(--border); }
+@media (max-width: 1100px) {
+  .art-picker-grid { grid-template-columns: repeat(3, minmax(0, 1fr)); }
+}
+@media (max-width: 860px) {
+  .art-picker-grid { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+}
+@media (max-width: 560px) {
+  .art-picker-grid { grid-template-columns: 1fr; }
+}
 @media (max-width: 1120px) {
   .quick-pack-library-grid, .quick-pack-starter-grid { grid-template-columns: repeat(auto-fill, minmax(210px, 1fr)); }
 }

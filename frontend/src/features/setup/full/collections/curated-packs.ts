@@ -2,7 +2,15 @@ import { isPortraitShape } from '@/features/setup/shared/collection-doc';
 import { useEffect, useState } from 'react';
 import { apiClient } from '@/api/client';
 import {
+  HUB_ANIME_COVER,
+  HUB_4K_COVER,
   HUB_COVER,
+  HUB_FAVOURITES_COVER,
+  HUB_GENRES_COVER,
+  HUB_HDR_COVER,
+  HUB_MOVIES_COVER,
+  HUB_NEW_COVER,
+  HUB_SHOWS_COVER,
   type CollectionDoc,
   type FolderDoc,
 } from '@/features/setup/shared/collection-doc';
@@ -329,4 +337,55 @@ export function matchingFocusGif(
   return library.find((item) =>
     item.catalogSources.some((source) => ids.has(String(source.catalogId || '').replace(/^lib-/, ''))),
   ) ?? null;
+}
+
+// ── Folder artwork library ──────────────────────────────────────────────
+// One cover/hero pair per real folder, from the Quick Packs catalogue plus
+// the bundled Hub covers. The folder editor's "Our images" tab shows these
+// instead of making somebody paste a URL.
+export interface FolderArtItem {
+  id: string;
+  title: string;
+  pack: string;
+  cover: string;
+  hero: string;
+}
+
+const hubArt = (name: string) => `/collection-assets/collections/covers/lelibrary-hub-${name}-v3.jpg`;
+
+const HUB_ART_LIBRARY: FolderArtItem[] = [
+  { id: 'folder-lelibrary-hub-movies', title: 'Movies', pack: 'LeLibrary Hub', cover: HUB_MOVIES_COVER, hero: HUB_MOVIES_COVER },
+  { id: 'folder-lelibrary-hub-shows', title: 'TV Shows', pack: 'LeLibrary Hub', cover: HUB_SHOWS_COVER, hero: HUB_SHOWS_COVER },
+  { id: 'folder-lelibrary-hub-anime', title: 'Anime', pack: 'LeLibrary Hub', cover: HUB_ANIME_COVER, hero: HUB_ANIME_COVER },
+  { id: 'folder-lelibrary-hub-favourites', title: 'Favourites', pack: 'LeLibrary Hub', cover: HUB_FAVOURITES_COVER, hero: HUB_FAVOURITES_COVER },
+  { id: 'folder-lelibrary-hub-new', title: 'New Releases', pack: 'LeLibrary Hub', cover: HUB_NEW_COVER, hero: HUB_NEW_COVER },
+  { id: 'folder-lelibrary-hub-4k', title: '4K', pack: 'LeLibrary Hub', cover: HUB_4K_COVER, hero: HUB_4K_COVER },
+  { id: 'folder-lelibrary-hub-hdr', title: 'HDR & Dolby Vision', pack: 'LeLibrary Hub', cover: HUB_HDR_COVER, hero: HUB_HDR_COVER },
+  { id: 'folder-lelibrary-hub-genres', title: 'Genres', pack: 'LeLibrary Hub', cover: HUB_GENRES_COVER, hero: HUB_GENRES_COVER },
+  { id: 'folder-lelibrary-hub-added', title: 'Recently Added', pack: 'LeLibrary Hub', cover: hubArt('added'), hero: hubArt('added') },
+  { id: 'folder-lelibrary-hub-top', title: 'Top Rated', pack: 'LeLibrary Hub', cover: hubArt('top'), hero: hubArt('top') },
+  { id: 'folder-lelibrary-hub-decades', title: 'By Decade', pack: 'LeLibrary Hub', cover: hubArt('decades'), hero: hubArt('decades') },
+  { id: 'folder-lelibrary-hub-world', title: 'World Cinema', pack: 'LeLibrary Hub', cover: hubArt('world'), hero: hubArt('world') },
+  { id: 'folder-lelibrary-hub-family', title: 'Family Friendly', pack: 'LeLibrary Hub', cover: hubArt('family'), hero: hubArt('family') },
+  { id: 'folder-lelibrary-hub-length', title: 'Short or Long', pack: 'LeLibrary Hub', cover: hubArt('length'), hero: hubArt('length') },
+];
+
+export function folderArtLibrary(curated: CuratedPack[]): FolderArtItem[] {
+  const seen = new Set<string>(HUB_ART_LIBRARY.map((item) => item.cover));
+  const items: FolderArtItem[] = [...HUB_ART_LIBRARY];
+  for (const pack of curated) {
+    for (const folder of pack.folders || []) {
+      const cover = folder.coverImageUrl;
+      if (!cover || seen.has(cover)) continue;
+      seen.add(cover);
+      items.push({
+        id: folder.id,
+        title: folder.title || 'Folder artwork',
+        pack: pack.title || 'Quick Pack',
+        cover,
+        hero: folder.heroBackdropUrl || cover,
+      });
+    }
+  }
+  return items;
 }
