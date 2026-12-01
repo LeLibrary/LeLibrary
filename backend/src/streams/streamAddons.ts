@@ -518,14 +518,14 @@ function wantsCacheStatus(config: any): boolean {
 // so "Cached only" / "Strictly cached" work on Knaben, public indexes and
 // boxes exactly as they do on community addons. Best effort and bounded: any
 // failure leaves the rows unknown instead of failing the source.
-async function markRowCacheStatus(id: any, rows: any[], config: any): Promise<any[]> {
+async function markRowCacheStatus(id: any, rows: any[], config: any, remainingMs: any = undefined): Promise<any[]> {
   if (!Array.isArray(rows) || rows.length === 0 || !isOwnIndexerSource(id) || !wantsCacheStatus(config)) return rows;
   try {
     const { checkCacheStatus, annotateCacheStatus } = require('../providers/cache-status.ts');
     const pairs = rows
       .filter((row: any) => row?._infoHash && row?._debridProviderId)
       .map((row: any) => ({ provider: String(row._debridProviderId), hash: String(row._infoHash) }));
-    const status = await checkCacheStatus(config, pairs);
+    const status = await checkCacheStatus(config, pairs, { timeoutMs: remainingMs });
     return annotateCacheStatus(rows, status);
   } catch {
     return rows;
@@ -653,7 +653,7 @@ function startExternalStreams(addonIds: any, config: any, type: any, ttId: strin
     }
   };
   const promise = Promise.all(ids.map((id: any, priority: number) => fetchOne(id, priority)
-    .then((rows: any) => markRowCacheStatus(id, rows, config))
+    .then((rows: any) => markRowCacheStatus(id, rows, config, Math.max(0, deadline - Date.now())))
     .then((rows: any) => {
       settled[priority] = rows;
       return rows;

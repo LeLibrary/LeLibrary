@@ -31,7 +31,10 @@ const KEY_FIELDS: Record<string, string> = {
 // One request covers a stream list; more than this is noise, and the
 // provider endpoints cap around 100 anyway.
 const MAX_HASHES = 60;
+// The check rides on top of the source fetch, so it must never eat the whole
+// search budget. Callers pass what is left; this is the ceiling.
 const TIMEOUT_MS = 4000;
+const MIN_TIMEOUT_MS = 750;
 // A cache hit is cheap but a provider cache is re-checked hourly server-side,
 // so 15 minutes is a good balance between freshness and API calls.
 const STATUS_TTL_SEC = 15 * 60;
@@ -39,11 +42,11 @@ const STATUS_TTL_SEC = 15 * 60;
 const isHash = (hash: unknown) => /^[a-f0-9]{40}$/.test(String(hash || ''));
 
 // TorBox: GET /torrents/checkcached?hash=h1,h2&format=list
-async function checkTorbox(apiKey: string, hashes: string[]): Promise<Map<string, boolean> | null> {
+async function checkTorbox(apiKey: string, hashes: string[], timeoutMs: number): Promise<Map<string, boolean> | null> {
   const res = await axios.get('https://api.torbox.app/v1/api/torrents/checkcached', {
     params: { hash: hashes.join(','), format: 'list' },
     headers: { Authorization: `Bearer ${apiKey}` },
-    timeout: TIMEOUT_MS,
+    timeout: timeoutMs,
     validateStatus: (status: number) => status < 500,
   });
   if (res.status !== 200) return null;
@@ -62,10 +65,10 @@ async function checkTorbox(apiKey: string, hashes: string[]): Promise<Map<string
 }
 
 // Real-Debrid: GET /torrents/instantAvailability/{hash1}/{hash2}
-async function checkRealDebrid(apiKey: string, hashes: string[]): Promise<Map<string, boolean> | null> {
+async function checkRealDebrid(apiKey: string, hashes: string[], timeoutMs: number): Promise<Map<string, boolean> | null> {
   const res = await axios.get(`https://api.real-debrid.com/rest/1.0/torrents/instantAvailability/${hashes.join('/')}`, {
     headers: { Authorization: `Bearer ${apiKey}` },
-    timeout: TIMEOUT_MS,
+    timeout: timeoutMs,
     validateStatus: (status: number) => status < 500,
   });
   if (res.status !== 200) return null;
@@ -81,13 +84,13 @@ async function checkRealDebrid(apiKey: string, hashes: string[]): Promise<Map<st
 
 // Premiumize: POST /cache/check with items[]=<hash>; the response array is
 // positional, one boolean per item.
-async function checkPremiumize(apiKey: string, hashes: string[]): Promise<Map<string, boolean> | null> {
+async function checkPremiumize(apiKey: string, hashes: string[], timeoutMs: number): Promise<Map<string, boolean> | null> {
   const body = new URLSearchParams();
   for (const hash of hashes) body.append('items[]', hash);
   const res = await axios.post('https://www.premiumize.me/api/cache/check', body.toString(), {
     params: { apikey: apiKey },
     headers: { 'Content-Type': 'application/x-www-form-urlencoded' },
-    timeout: TIMEOUT_MS,
+    timeout: timeoutMs,
     validateStatus: (status: number) => status < 500,
   });
   if (res.status !== 200) return null;
@@ -98,7 +101,9 @@ async function checkPremiumize(apiKey: string, hashes: string[]): Promise<Map<st
   return out;
 }
 
-const CHECKS: Record<string, (apiKey: string, hashes: string[]) => Promise<Map<string, boolean> | null>> = {
+type CacheCheck = (apiKey: string, hashes: string[], timeoutMs: number) => Promise<Map<string, boolean> | null>;
+
+const CHECKS: Record<string, CacheCheck> = {
   torbox: checkTorbox,
   realdebrid: checkRealDebrid,
   premiumize: checkPremiumize,
@@ -112,9 +117,13 @@ function cacheCheckProviders(): string[] {
 // pairs: [{ provider, hash }] — one entry per row. Returns a Map keyed
 // "provider:hash" with true (cached) / false (not cached). Unknown pairs are
 // simply absent. Never throws: a provider failure leaves those rows unknown.
-async function checkCacheStatus(config: any, pairs: any[]): Promise<Map<string, boolean>> {
+async function checkCacheStatus(config: any, pairs: any[], options: any = {}): Promise<Map<string, boolean>> {
   const status = new Map<string, boolean>();
   if (!Array.isArray(pairs) || pairs.length === 0) return status;
+  const wanted = Number(options.timeoutMs);
+  const timeoutMs = Number.isFinite(wanted) && wanted >= 0
+    ? Math.max(MIN_TIMEOUT_MS, Math.min(TIMEOUT_MS, Math.round(wanted)))
+    : TIMEOUT_MS;
 
   const byProvider = new Map<string, string[]>();
   for (const pair of pairs) {
@@ -140,7 +149,7 @@ async function checkCacheStatus(config: any, pairs: any[]): Promise<Map<string, 
         else unknown.push({ hash, key: keys[index] });
       });
       if (unknown.length === 0) return;
-      const fresh = await CHECKS[provider](apiKey, unknown.map(entry => entry.hash));
+      const fresh = await CHECKS[provider](apiKey, unknown.map(entry => entry.hash), timeoutMs);
       if (!fresh) return;
       const writes = [];
       for (const entry of unknown) {
