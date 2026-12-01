@@ -1267,9 +1267,15 @@ const STATUS_CHECKS = [
   async function runStatusCheck() {
     try {
       const axios = require('axios');
-      const settled = await Promise.allSettled(STATUS_CHECKS.map(p => p.check(axios)));
+      // A source this instance blocks (STREAM_ADDONS_UNAVAILABLE) is not part
+      // of what it offers, so it must not be probed or shown as an outage.
+      // BitTorrent DHT is blocked on Oracle because btdig.com refuses the
+      // datacenter IP: one dead indexer used to drag the whole page to "down".
+      const blocked = new Set(require('../streams/streamAddons.ts').unavailableStreamAddons());
+      const checks = STATUS_CHECKS.filter((p: any) => !blocked.has(p.id));
+      const settled = await Promise.allSettled(checks.map((p: any) => p.check(axios)));
 
-      const providers: any[] = STATUS_CHECKS.map((p, i) => {
+      const providers: any[] = checks.map((p: any, i: number) => {
         if (settled[i].status === 'fulfilled') {
           return { id: p.id, name: p.name, url: p.url, ...settled[i].value };
         }

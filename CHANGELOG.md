@@ -2,8 +2,9 @@
 
 Notes for the current version. Every earlier version is on [GitHub Releases](https://github.com/LeLibrary/LeLibrary/releases).
 
-## [6.2.2]
+## [6.2.3]
 
 ### Fixes
 
-- Knaben returns episode results again. Knaben v2 answers nothing at all when the year sits in front of the episode tag ("Severance 2022 S01E02" returned 0 hits, "Severance S01E02" returned 5), so series searches now carry only the SxxEyy code; films keep the year.
+- The status page no longer shows the whole service as down because of one unusable source. A source listed in STREAM_ADDONS_UNAVAILABLE is not probed or listed at all, since this instance does not offer it.
+- BitTorrent DHT is blocked on the hosted instance. btdig.com refuses connections from the server's network (the front page and the search endpoint both fail), so it could never return results there and only showed as down. Self-hosted installs keep it, since a home connection usually reaches it.
