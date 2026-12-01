@@ -253,7 +253,6 @@ export interface SetupConfigDraft {
   // options live here; the URL and API key are sealed in keys.
   customIndexers?: { id: string; name: string; type: string; fallbackOnly?: boolean; hideRepeated?: boolean }[];
   // Search LeLibrary's built-in indexers. Absent/true = on (default).
-  searchBuiltInIndexers?: boolean;
 }
 
 // Key field names match the legacy token fields so the resolver can reuse
@@ -491,7 +490,6 @@ export function pruneConfig(draft: SetupConfigDraft): Record<string, unknown> {
   if (draft.homeRows && draft.homeRows.length > 0) out.homeRows = [...draft.homeRows];
   if (draft.customAddons && draft.customAddons.length > 0) out.customAddons = draft.customAddons.map((row) => ({ ...row }));
   if (draft.customIndexers && draft.customIndexers.length > 0) out.customIndexers = draft.customIndexers.map((row) => ({ ...row }));
-  if (draft.searchBuiltInIndexers === false) out.searchBuiltInIndexers = false;
   if (draft.posterProvider) out.posterProvider = draft.posterProvider;
   if (draft.customPosterTemplate && draft.customPosterTemplate.trim()) {
     out.customPosterTemplate = draft.customPosterTemplate.trim();

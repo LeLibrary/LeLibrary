@@ -207,6 +207,23 @@ test('a failing library index never blocks the owned bridge', async () => {
   assert.equal(result.ownedCount, 1);
 });
 
+test('an owned provider failure never discards external results', async () => {
+  const result = await buildDiscoveryStreams({
+    config: { provider: 'realdebrid', rdApiKey: 'synthetic-key' }, tmdbApiKey: 'synthetic-tmdb',
+    type: 'movie', id: 'tt1234567', lang: 'en-US', customStreams: [], userKey: 'synthetic-user',
+    externalAddons: ['torrentio'],
+    runtime: {
+      imdbToTmdbCached: async () => ({ tmdbId: 123 }),
+      cache: { makeKey: (...parts) => parts.join(':'), get: async () => null, set: async () => true },
+      buildStreams: async () => { throw new Error('[RD] Unexpected response format from /torrents'); },
+      fetchExternalStreams: async () => [{ name: 'External fallback', url: 'https://external.invalid/movie.mp4', _externalPriority: 0 }],
+      applyStreamNotices: async streams => streams,
+    },
+  });
+  assert.equal(result.ownedCount, 0);
+  assert.ok(result.streams.some((stream) => stream.name === 'External fallback'));
+});
+
 test('a missing owned match still returns external results within the STRMR sub-budget', async () => {
   let externalBudget;
   const result = await buildDiscoveryStreams({

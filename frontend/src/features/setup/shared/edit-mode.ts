@@ -55,7 +55,6 @@ export interface TierSnapshot {
   externalTimeoutMs: number | undefined;
   preferredGroups: string[];
   maxPerResolution: Record<string, number>;
-  searchBuiltInIndexers: boolean;
 }
 
 // What a tier page receives in edit mode. Pages stay in charge of their own
@@ -157,7 +156,6 @@ export function snapshotFromSaved(config: unknown, keys: Record<string, string>,
     externalTimeoutMs: drafts.externalTimeoutMs,
     preferredGroups: drafts.preferredGroups,
     maxPerResolution: drafts.maxPerResolution,
-    searchBuiltInIndexers: drafts.searchBuiltInIndexers,
   };
 }
 
@@ -244,8 +242,6 @@ export function editSaveBody(input: {
     preferredGroupsTouched: !same(current.preferredGroups, saved.preferredGroups),
     maxPerResolution: current.maxPerResolution,
     maxPerResolutionTouched: !same(current.maxPerResolution, saved.maxPerResolution),
-    searchBuiltInIndexers: current.searchBuiltInIndexers,
-    searchBuiltInTouched: current.searchBuiltInIndexers !== saved.searchBuiltInIndexers,
     ...(input.connections ? { connections: input.connections } : {}),
   });
   if (input.tier === input.savedTier) return body;
@@ -330,7 +326,6 @@ export function snapshotToPartialDraft(snapshot: TierSnapshot): PartialDraft {
     externalTimeoutMs: snapshot.externalTimeoutMs,
     preferredGroups: snapshot.preferredGroups,
     maxPerResolution: snapshot.maxPerResolution,
-    searchBuiltInIndexers: snapshot.searchBuiltInIndexers,
     platform: snapshot.platform,
     pushConn: snapshot.connection,
   };

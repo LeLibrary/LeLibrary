@@ -2,7 +2,7 @@
 const test = require('node:test');
 const assert = require('node:assert/strict');
 
-const { applyIndexerBoxOptions, keepsBuiltInSource, releaseKey } = require('../src/streams/streamAddons.ts');
+const { applyIndexerBoxOptions, releaseKey } = require('../src/streams/streamAddons.ts');
 
 const row = (filename, size = 0) => ({ name: filename, behaviorHints: { filename, videoSize: size } });
 
@@ -31,18 +31,6 @@ test('without the options every row is kept in priority order', () => {
   const ids = ['torrentio', 'indexer-1'];
   const responses = [[row('A.mkv')], [row('A.mkv'), row('B.mkv')]];
   assert.equal(applyIndexerBoxOptions(ids, responses, config).length, 3);
-});
-
-test('search built-in indexers off skips built-ins but keeps community and boxes', () => {
-  const off = { searchBuiltInIndexers: false };
-  for (const id of ['knaben', 'piratebay', 'therarbg', 'nyaa', 'limetorrents', 'bitdig', 'torrentdownloads', 'yts']) {
-    assert.equal(keepsBuiltInSource(off, id), false, id);
-  }
-  for (const id of ['torrentio', 'comet', 'indexer-1', 'custom-1']) {
-    assert.equal(keepsBuiltInSource(off, id), true, id);
-  }
-  const on = {};
-  assert.equal(keepsBuiltInSource(on, 'knaben'), true);
 });
 
 test('release keys ignore the provider label and keep the size', () => {

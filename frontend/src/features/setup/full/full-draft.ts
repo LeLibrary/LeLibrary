@@ -74,8 +74,6 @@ export interface FullDraft {
   preferredGroups?: string[];
   // Max external results per resolution bucket (absent = unlimited).
   maxPerResolution?: Record<string, number>;
-  // Search LeLibrary's built-in indexers (absent/true = on).
-  searchBuiltInIndexers?: boolean | undefined;
   pushConn: PlatformConnection | null;
 }
 

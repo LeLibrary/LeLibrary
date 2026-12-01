@@ -339,11 +339,14 @@ async function fetchKnabenStreams(config: any, type: any, title: any, year: any,
   const query = [title, year, type === 'series' ? `S${String(season || '').padStart(2, '0')}E${String(episode || '').padStart(2, '0')}` : '']
     .filter(Boolean).join(' ');
   try {
-    const res = await axios.post('https://api.knaben.org/v1', {
-      search_type: 'score', search_field: 'title', query,
-      order_by: 'seeders', order_direction: 'desc', size: 30,
-      hide_unsafe: true, hide_xxx: true,
-    }, { timeout: 5000, headers: { 'User-Agent': 'LeLibrary/2.0 (+https://github.com/LeLibrary/LeLibrary)', Accept: 'application/json' } });
+    // Knaben v1 POST (search_type score) started returning unrelated software
+    // rows for every query (issue #30). v2 GET with a media category answers
+    // correctly, so use that: movies -> 3000000, series -> 2000000.
+    const category = type === 'series' ? '2000000' : '3000000';
+    const res = await axios.get('https://api.knaben.org/v2/search', {
+      params: { q: query, s: 30, c: category },
+      timeout: 8000, headers: { 'User-Agent': 'LeLibrary/2.0 (+https://github.com/LeLibrary/LeLibrary)', Accept: 'application/json' },
+    });
     const hits = Array.isArray(res.data?.hits) ? res.data.hits : [];
     const providers = require('../providers/index.ts').activeProviders(config);
     const origin = String(requestOrigin).replace(/\/+$/, '');
@@ -462,15 +465,6 @@ function indexerBoxRef(config: any, id: any): any {
   return list.find((row: any) => row && row.id === id) || null;
 }
 
-// Built-in indexers are the operator's own sources (KNABEN plus the native
-// public indexes). A setup can switch them off entirely ("Search built-in
-// indexers"): community addons and the person's own boxes still run. Pure.
-const BUILT_IN_SOURCE_IDS = new Set(['knaben', ...NATIVE_INDEXER_IDS]);
-
-function keepsBuiltInSource(config: any, id: any): boolean {
-  return config?.searchBuiltInIndexers !== false || !BUILT_IN_SOURCE_IDS.has(String(id));
-}
-
 // A release's identity for "Hide repeated releases": the file name without its
 // provider label, normalised, plus its size. Pure.
 function releaseKey(stream: any): string {
@@ -522,7 +516,6 @@ async function fetchExternalStreams(addonIds: any, config: any, type: any, ttId:
   const unavailable = new Set(unavailableStreamAddons());
   const ids = Array.isArray(addonIds)
     ? addonIds.filter((id: any) => !unavailable.has(String(id))
-      && keepsBuiltInSource(config, id)
       && ((ADDONS as Record<string, any>)[id] || id === AIOSTREAMS_ID || id === 'knaben' || (NATIVE_INDEXER_IDS as string[]).includes(String(id)) || customAddonSlot(id) !== null || indexerBoxSlot(id) !== null))
     : [];
   if (ids.length === 0) return [];
@@ -630,8 +623,6 @@ export interface StreamAddonsApi {
   MAX_INDEXER_BOXES: any;
   indexerBoxSlot: any;
   NATIVE_INDEXER_IDS: any;
-  BUILT_IN_SOURCE_IDS: any;
-  keepsBuiltInSource: any;
   releaseKey: any;
   applyIndexerBoxOptions: any;
   ADDON_LIST: any;
@@ -653,8 +644,6 @@ module.exports = {
   MAX_INDEXER_BOXES,
   indexerBoxSlot,
   NATIVE_INDEXER_IDS,
-  BUILT_IN_SOURCE_IDS,
-  keepsBuiltInSource,
   releaseKey,
   applyIndexerBoxOptions,
   customAddonSlot,

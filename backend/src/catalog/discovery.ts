@@ -450,7 +450,14 @@ async function buildDiscoveryStreams({ config, tmdbApiKey, type, id, lang, custo
           await streamCache.set(ownedKey, { streams }, hasTransientNotice || !hasRealStream ? 60 : TTL_STREAM);
           return streams;
         });
-      })()
+      })().catch((err: any) => {
+        // A provider failure in the owned bridge must never take the external
+        // addons down with it. The Oracle logs showed a Real-Debrid
+        // "Unexpected response format from /torrents" aborting the whole
+        // discovery request (no [Stream] tt... line, no external rows).
+        console.warn('[Stream] owned bridge failed, keeping external streams:', err?.message || 'error');
+        return [];
+      })
     : Promise.resolve([]);
   // Start upstream fetching before the owned lookup finishes. These are fully
   // independent after IMDb→TMDB resolution, so serialising them only adds cold

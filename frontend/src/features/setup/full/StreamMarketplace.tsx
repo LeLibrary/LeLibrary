@@ -32,13 +32,13 @@ export const MARKETPLACE_SOURCES: MarketplaceSource[] = [
 ];
 
 const KIND_LABEL: Record<MarketplaceSource['kind'], string> = {
-  builtin: 'Built-in',
+  builtin: 'Search',
   native: 'Public index',
   community: 'Community',
 };
 
 const GROUPS: { kind: MarketplaceSource['kind']; title: string; note: string }[] = [
-  { kind: 'builtin', title: 'Built-in search', note: 'Searched from your server' },
+  { kind: 'builtin', title: 'LeLibrary search', note: 'Runs on your server' },
   { kind: 'native', title: 'Public indexes', note: 'No account needed' },
   { kind: 'community', title: 'Community addons', note: 'Third-party addons' },
 ];
@@ -59,14 +59,11 @@ function SourceLogo({ source }: { source: MarketplaceSource }) {
   );
 }
 
-function SourceCard({ source, on, position, total, unavailable, onToggle, onMove }: {
+function SourceCard({ source, on, unavailable, onToggle }: {
   source: MarketplaceSource;
   on: boolean;
-  position: number;
-  total: number;
   unavailable: boolean;
   onToggle: () => void;
-  onMove: (direction: -1 | 1) => void;
 }) {
   return (
     <article className={`mk-card${on ? ' is-on' : ''}${unavailable ? ' is-blocked' : ''}`}>
@@ -93,23 +90,49 @@ function SourceCard({ source, on, position, total, unavailable, onToggle, onMove
           </span>
         </button>
       </div>
-      {on && (
-        <div className="mk-card-foot">
-          <span className="mk-rank">{setupCopy('Priority', 'Priority')} {position + 1}</span>
-          <span className="mk-order">
-            <button type="button" className="mk-order-btn" aria-label={`Move ${source.name} earlier`} disabled={position === 0} onClick={() => onMove(-1)}>↑</button>
-            <button type="button" className="mk-order-btn" aria-label={`Move ${source.name} later`} disabled={position >= total - 1} onClick={() => onMove(1)}>↓</button>
-          </span>
-        </div>
-      )}
     </article>
+  );
+}
+
+interface PriorityItem {
+  id: string;
+  name: string;
+  note: string;
+  logo?: string;
+  glyph?: string;
+}
+
+function PriorityRow({ item, index, total, onMove, onOff }: {
+  item: PriorityItem;
+  index: number;
+  total: number;
+  onMove: (direction: -1 | 1) => void;
+  onOff: () => void;
+}) {
+  return (
+    <li className="mk-priority-row">
+      <span className="mk-priority-num" aria-hidden="true">{index + 1}</span>
+      <span className="mk-priority-logo">
+        {item.logo
+          ? <img src={item.logo} alt="" className={item.id === 'knaben' ? 'knaben-logo' : undefined} loading="lazy" />
+          : <span aria-hidden="true">{item.glyph || '⚡'}</span>}
+      </span>
+      <span className="mk-priority-copy">
+        <strong data-i18n-preserve>{item.name}</strong>
+        <small data-i18n-preserve>{item.note}</small>
+      </span>
+      <span className="mk-priority-actions">
+        <button type="button" className="mk-order-btn" aria-label={`Move ${item.name} earlier`} disabled={index === 0} onClick={() => onMove(-1)}>↑</button>
+        <button type="button" className="mk-order-btn" aria-label={`Move ${item.name} later`} disabled={index >= total - 1} onClick={() => onMove(1)}>↓</button>
+        <button type="button" className="mk-off-btn" aria-label={`Turn off ${item.name}`} onClick={onOff}>{setupCopy('Off', 'Off')}</button>
+      </span>
+    </li>
   );
 }
 
 export function StreamMarketplaceModal({
   open, onClose, selected, onChange, boxes, onAddBox, onRemoveBox,
-  custom = [], onAddCustom, onRemoveCustom,
-  searchBuiltIn = true, onSearchBuiltIn, onBoxOptionProp,
+  custom = [], onAddCustom, onRemoveCustom, onBoxOptionProp,
 }: {
   open: boolean;
   onClose: () => void;
@@ -121,12 +144,9 @@ export function StreamMarketplaceModal({
   custom?: { id: string; name: string }[];
   onAddCustom?: (url: string) => Promise<string | null>;
   onRemoveCustom?: (id: string) => void;
-  searchBuiltIn?: boolean;
-  onSearchBuiltIn?: (next: boolean) => void;
   onBoxOptionProp?: (id: string, patch: { fallbackOnly?: boolean; hideRepeated?: boolean }) => void;
 }) {
   const [query, setQuery] = useState('');
-  const [tab, setTab] = useState<'all' | 'on'>('all');
   const [boxOpen, setBoxOpen] = useState(false);
   const [boxType, setBoxType] = useState<string>('prowlarr');
   const [customOpen, setCustomOpen] = useState(false);
@@ -171,7 +191,16 @@ export function StreamMarketplaceModal({
     items: MARKETPLACE_SOURCES.filter((source) => source.kind === group.kind && matches(source)),
   })).filter((group) => group.items.length > 0), [needle]);
 
-  const enabled = selected.slice();
+  const itemFor = (id: string): PriorityItem | null => {
+    const source = MARKETPLACE_SOURCES.find((entry) => entry.id === id);
+    if (source) return { id, name: source.name, note: source.desc, logo: source.logo };
+    const box = boxes.find((entry) => entry.id === id);
+    if (box) return { id, name: box.name, note: `${setupCopy('Your indexer', 'Your indexer')} · ${box.type}`, glyph: '⚙' };
+    const row = custom.find((entry) => entry.id === id);
+    if (row) return { id, name: row.name, note: setupCopy('Your own addon', 'Your own addon'), glyph: '⚡' };
+    return null;
+  };
+  const priority = selected.map(itemFor).filter((item): item is PriorityItem => item !== null);
 
   return (
     <Modal
@@ -179,7 +208,7 @@ export function StreamMarketplaceModal({
       title={setupCopy('Stream sources', 'Stream sources')}
       subtitle={setupCopy('Switch sources on, order them, or connect your own.', 'Switch sources on, order them, or connect your own.')}
       onClose={onClose}
-      style={{ maxWidth: 720 }}
+      style={{ maxWidth: 760 }}
     >
       <div className="mk-sheet">
         <div className="mk-toolbar">
@@ -191,204 +220,172 @@ export function StreamMarketplaceModal({
               aria-label={setupCopy('Search sources', 'Search sources')} autoComplete="off"
             />
           </label>
-          <div className="mk-tabs" role="group">
-            <button type="button" className={tab === 'all' ? 'is-on' : ''} onClick={() => setTab('all')}>
-              {setupCopy('All', 'All')} <b>{MARKETPLACE_SOURCES.length + boxes.length + custom.length}</b>
-            </button>
-            <button type="button" className={tab === 'on' ? 'is-on' : ''} onClick={() => setTab('on')}>
-              {setupCopy('On', 'On')} <b>{selected.length}</b>
-            </button>
-          </div>
+          <span className="result-count">{MARKETPLACE_SOURCES.length + boxes.length + custom.length} {setupCopy('sources', 'sources')}</span>
         </div>
 
-        {onSearchBuiltIn && (
-          <label className="mk-builtin">
-            <span className="mk-builtin-copy">
-              <strong>{setupCopy('Search built-in indexers', 'Search built-in indexers')}</strong>
-              <small>{setupCopy('Turn off to search only your own addons and boxes.', 'Turn off to search only your own addons and boxes.')}</small>
-            </span>
-            <button
-              type="button" role="switch" aria-checked={searchBuiltIn} aria-label={setupCopy('Search built-in indexers', 'Search built-in indexers')}
-              className={`mk-switch${searchBuiltIn ? ' is-on' : ''}`}
-              onClick={() => onSearchBuiltIn(!searchBuiltIn)}
-            >
-              <span className="mk-switch-dot" />
-              <span className="mk-switch-text">{searchBuiltIn ? setupCopy('On', 'On') : setupCopy('Off', 'Off')}</span>
-            </button>
-          </label>
-        )}
+        <section className="mk-priority" aria-label={setupCopy('Your priority', 'Your priority')}>
+          <header className="mk-priority-head">
+            <span className="mk-priority-icon" aria-hidden="true">☁</span>
+            <div>
+              <strong>{setupCopy('Your priority', 'Your priority')}</strong>
+              <small>{setupCopy('Cloud copies always come first. These sources run after them, in this order.', 'Cloud copies always come first. These sources run after them, in this order.')}</small>
+            </div>
+          </header>
+          {priority.length === 0 ? (
+            <p className="mk-priority-empty">{setupCopy('No extra sources on. Only your cloud copies will appear.', 'No extra sources on. Only your cloud copies will appear.')}</p>
+          ) : (
+            <ol className="mk-priority-list">
+              {priority.map((item, index) => (
+                <PriorityRow
+                  key={item.id} item={item} index={index} total={priority.length}
+                  onMove={(direction) => move(item.id, direction)} onOff={() => toggle(item.id)}
+                />
+              ))}
+            </ol>
+          )}
+        </section>
 
-        {tab === 'all' ? (
-          <>
-            {grouped.map((group) => (
-              <section className="mk-group" key={group.kind}>
-                <header className="mk-group-head">
-                  <h4>{setupCopy(group.title, group.title)}</h4>
-                  <span>{setupCopy(group.note, group.note)}</span>
-                </header>
-                <div className="mk-grid">
-                  {group.items.map((source) => {
-                    const position = selected.indexOf(source.id);
-                    return (
-                      <SourceCard
-                        key={source.id} source={source} on={position > -1} position={position}
-                        total={selected.length} unavailable={unavailable.has(source.id)}
-                        onToggle={() => toggle(source.id)} onMove={(direction) => move(source.id, direction)}
-                      />
-                    );
-                  })}
-                </div>
-              </section>
-            ))}
-
-            <section className="mk-group">
-              <header className="mk-group-head">
-                <h4>{setupCopy('Your indexer boxes', 'Your indexer boxes')}</h4>
-                <span>{setupCopy('Jackett, Prowlarr, NZBHydra, Newznab', 'Jackett, Prowlarr, NZBHydra, Newznab')}</span>
-              </header>
-              <div className="mk-grid">
-                {boxes.map((box) => {
-                  const position = selected.indexOf(box.id);
-                  const on = position > -1;
-                  return (
-                    <article className={`mk-card mk-box-card${on ? ' is-on' : ''}`} key={box.id}>
-                      <div className="mk-card-top">
-                        <span className="mk-logo mk-logo-glyph" aria-hidden="true">⚙</span>
-                        <div className="mk-card-body">
-                          <p className="mk-card-name">
-                            <strong data-i18n-preserve>{box.name}</strong>
-                            <em className="mk-badge">{box.type}</em>
-                          </p>
-                          <p className="mk-card-desc">{setupCopy('Your own indexer', 'Your own indexer')}</p>
-                        </div>
-                        <div className="mk-box-controls">
-                          <button
-                            type="button" role="switch" aria-checked={on} aria-label={box.name}
-                            className={`mk-switch${on ? ' is-on' : ''}`} onClick={() => toggle(box.id)}
-                          >
-                            <span className="mk-switch-dot" />
-                            <span className="mk-switch-text">{on ? setupCopy('On', 'On') : setupCopy('Off', 'Off')}</span>
-                          </button>
-                          <button type="button" className="mk-icon-btn" aria-label={`Remove ${box.name}`} onClick={() => onRemoveBox(box.id)}>✕</button>
-                        </div>
-                      </div>
-                      <div className="mk-card-opts">
-                        <label className="mk-opt">
-                          <input type="checkbox" checked={box.fallbackOnly === true} onChange={(event) => onBoxOption(box.id, { fallbackOnly: event.target.checked })} />
-                          <span>{setupCopy('Search lower priorities only as a fallback', 'Search lower priorities only as a fallback')}</span>
-                        </label>
-                        <label className="mk-opt">
-                          <input type="checkbox" checked={box.hideRepeated === true} onChange={(event) => onBoxOption(box.id, { hideRepeated: event.target.checked })} />
-                          <span>{setupCopy('Hide repeated releases', 'Hide repeated releases')}</span>
-                        </label>
-                      </div>
-                    </article>
-                  );
-                })}
-                <button type="button" className="mk-add" onClick={() => { setBoxType('newznab'); setBoxOpen(true); }}>
-                  <span className="mk-add-icon" aria-hidden="true">＋</span>
-                  <span className="mk-add-copy">
-                    <strong>{setupCopy('Add newznab indexer', 'Add newznab indexer')}</strong>
-                    <small>{setupCopy('Any Newznab or Torznab endpoint, including NZBHydra', 'Any Newznab or Torznab endpoint, including NZBHydra')}</small>
-                  </span>
-                </button>
-                <button type="button" className="mk-add" onClick={() => { setBoxType('prowlarr'); setBoxOpen(true); }}>
-                  <span className="mk-add-icon" aria-hidden="true">＋</span>
-                  <span className="mk-add-copy">
-                    <strong>{setupCopy('Add your indexer', 'Add your indexer')}</strong>
-                    <small>{setupCopy('Jackett, Prowlarr, NZBHydra, Torznab, Newznab', 'Jackett, Prowlarr, NZBHydra, Torznab, Newznab')}</small>
-                  </span>
-                </button>
-              </div>
-              {boxOpen && (
-                <IndexerBoxSheet type={boxType} onType={setBoxType} onAdd={onAddBox} count={boxes.length} onDone={() => setBoxOpen(false)} />
-              )}
-            </section>
-
-            {onAddCustom && (
-              <section className="mk-group">
-                <header className="mk-group-head">
-                  <h4>{setupCopy('Your own addons', 'Your own addons')}</h4>
-                  <span>{setupCopy('Any Stremio addon link', 'Any Stremio addon link')}</span>
-                </header>
-                <div className="mk-grid">
-                  {custom.map((row) => {
-                    const position = selected.indexOf(row.id);
-                    const on = position > -1;
-                    return (
-                      <article className={`mk-card${on ? ' is-on' : ''}`} key={row.id}>
-                        <div className="mk-card-top">
-                          <span className="mk-logo mk-logo-glyph" aria-hidden="true">⚡</span>
-                          <div className="mk-card-body">
-                            <p className="mk-card-name"><strong data-i18n-preserve>{row.name}</strong></p>
-                            <p className="mk-card-desc">{setupCopy('Your own addon', 'Your own addon')}</p>
-                          </div>
-                          <div className="mk-box-controls">
-                            <button
-                              type="button" role="switch" aria-checked={on} aria-label={row.name}
-                              className={`mk-switch${on ? ' is-on' : ''}`} onClick={() => toggle(row.id)}
-                            >
-                              <span className="mk-switch-dot" />
-                              <span className="mk-switch-text">{on ? setupCopy('On', 'On') : setupCopy('Off', 'Off')}</span>
-                            </button>
-                            <button type="button" className="mk-icon-btn" aria-label={`Remove ${row.name}`} onClick={() => onRemoveCustom?.(row.id)}>✕</button>
-                          </div>
-                        </div>
-                      </article>
-                    );
-                  })}
-                  <button type="button" className="mk-add" onClick={() => setCustomOpen((value) => !value)}>
-                    <span className="mk-add-icon" aria-hidden="true">＋</span>
-                    <span className="mk-add-copy">
-                      <strong>{setupCopy('Add your own addon', 'Add your own addon')}</strong>
-                      <small>{setupCopy('Any Stremio addon link', 'Any Stremio addon link')}</small>
-                    </span>
-                  </button>
-                </div>
-                {customOpen && (
-                  <form className="mk-form" onSubmit={(event) => void addCustom(event)}>
-                    <label className="mk-field">
-                      <span>{setupCopy('Addon link', 'Addon link')}</span>
-                      <input
-                        type="url" value={customUrl} onChange={(event) => setCustomUrl(event.target.value)}
-                        placeholder="https://…/manifest.json" autoComplete="off" spellCheck={false}
-                      />
-                    </label>
-                    {customError && <p className="setup-error" role="alert">{customError}</p>}
-                    <div className="mk-form-actions">
-                      <button type="submit" className="setup-primary" disabled={customBusy || !customUrl.trim() || custom.length >= 3}>
-                        {customBusy ? setupCopy('Checking…', 'Checking…') : setupCopy('Connect', 'Connect')}
-                      </button>
-                      {custom.length >= 3 && <small>{setupCopy('Three addons is the limit.', 'Three addons is the limit.')}</small>}
-                    </div>
-                  </form>
-                )}
-              </section>
-            )}
-          </>
-        ) : (
-          <section className="mk-group">
+        {grouped.map((group) => (
+          <section className="mk-group" key={group.kind}>
             <header className="mk-group-head">
-              <h4>{setupCopy('On, in your order', 'On, in your order')}</h4>
-              <span>{setupCopy('Runs after your owned copy', 'Runs after your owned copy')}</span>
+              <h4>{setupCopy(group.title, group.title)}</h4>
+              <span>{setupCopy(group.note, group.note)}</span>
             </header>
             <div className="mk-grid">
-              {enabled.map((id) => {
-                const source = MARKETPLACE_SOURCES.find((entry) => entry.id === id);
-                if (!source) return null;
-                const position = selected.indexOf(id);
+              {group.items.map((source) => {
+                const on = selected.includes(source.id);
                 return (
                   <SourceCard
-                    key={id} source={source} on position={position} total={selected.length}
-                    unavailable={unavailable.has(id)}
-                    onToggle={() => toggle(id)} onMove={(direction) => move(id, direction)}
+                    key={source.id} source={source} on={on}
+                    unavailable={unavailable.has(source.id)}
+                    onToggle={() => toggle(source.id)}
                   />
                 );
               })}
-              {enabled.length === 0 && (
-                <p className="mk-empty">{setupCopy('Nothing on yet.', 'Nothing on yet.')}</p>
-              )}
             </div>
+          </section>
+        ))}
+
+        <section className="mk-group">
+          <header className="mk-group-head">
+            <h4>{setupCopy('Your indexer boxes', 'Your indexer boxes')}</h4>
+            <span>{setupCopy('Jackett, Prowlarr, NZBHydra, Newznab', 'Jackett, Prowlarr, NZBHydra, Newznab')}</span>
+          </header>
+          <div className="mk-grid">
+            {boxes.map((box) => {
+              const on = selected.includes(box.id);
+              return (
+                <article className={`mk-card mk-box-card${on ? ' is-on' : ''}`} key={box.id}>
+                  <div className="mk-card-top">
+                    <span className="mk-logo mk-logo-glyph" aria-hidden="true">⚙</span>
+                    <div className="mk-card-body">
+                      <p className="mk-card-name">
+                        <strong data-i18n-preserve>{box.name}</strong>
+                        <em className="mk-badge">{box.type}</em>
+                      </p>
+                      <p className="mk-card-desc">{setupCopy('Your own indexer', 'Your own indexer')}</p>
+                    </div>
+                    <div className="mk-box-controls">
+                      <button
+                        type="button" role="switch" aria-checked={on} aria-label={box.name}
+                        className={`mk-switch${on ? ' is-on' : ''}`} onClick={() => toggle(box.id)}
+                      >
+                        <span className="mk-switch-dot" />
+                        <span className="mk-switch-text">{on ? setupCopy('On', 'On') : setupCopy('Off', 'Off')}</span>
+                      </button>
+                      <button type="button" className="mk-icon-btn" aria-label={`Remove ${box.name}`} onClick={() => onRemoveBox(box.id)}>✕</button>
+                    </div>
+                  </div>
+                  <div className="mk-card-opts">
+                    <label className="mk-opt">
+                      <input type="checkbox" checked={box.fallbackOnly === true} onChange={(event) => onBoxOption(box.id, { fallbackOnly: event.target.checked })} />
+                      <span>{setupCopy('Search lower priorities only as a fallback', 'Search lower priorities only as a fallback')}</span>
+                    </label>
+                    <label className="mk-opt">
+                      <input type="checkbox" checked={box.hideRepeated === true} onChange={(event) => onBoxOption(box.id, { hideRepeated: event.target.checked })} />
+                      <span>{setupCopy('Hide repeated releases', 'Hide repeated releases')}</span>
+                    </label>
+                  </div>
+                </article>
+              );
+            })}
+            <button type="button" className="mk-add" onClick={() => { setBoxType('newznab'); setBoxOpen(true); }}>
+              <span className="mk-add-icon" aria-hidden="true">＋</span>
+              <span className="mk-add-copy">
+                <strong>{setupCopy('Add newznab indexer', 'Add newznab indexer')}</strong>
+                <small>{setupCopy('Any Newznab or Torznab endpoint, including NZBHydra', 'Any Newznab or Torznab endpoint, including NZBHydra')}</small>
+              </span>
+            </button>
+            <button type="button" className="mk-add" onClick={() => { setBoxType('prowlarr'); setBoxOpen(true); }}>
+              <span className="mk-add-icon" aria-hidden="true">＋</span>
+              <span className="mk-add-copy">
+                <strong>{setupCopy('Add your indexer', 'Add your indexer')}</strong>
+                <small>{setupCopy('Jackett, Prowlarr, NZBHydra, Torznab, Newznab', 'Jackett, Prowlarr, NZBHydra, Torznab, Newznab')}</small>
+              </span>
+            </button>
+          </div>
+          {boxOpen && (
+            <IndexerBoxSheet type={boxType} onType={setBoxType} onAdd={onAddBox} count={boxes.length} onDone={() => setBoxOpen(false)} />
+          )}
+        </section>
+
+        {onAddCustom && (
+          <section className="mk-group">
+            <header className="mk-group-head">
+              <h4>{setupCopy('Your own addons', 'Your own addons')}</h4>
+              <span>{setupCopy('Any Stremio addon link', 'Any Stremio addon link')}</span>
+            </header>
+            <div className="mk-grid">
+              {custom.map((row) => {
+                const on = selected.includes(row.id);
+                return (
+                  <article className={`mk-card${on ? ' is-on' : ''}`} key={row.id}>
+                    <div className="mk-card-top">
+                      <span className="mk-logo mk-logo-glyph" aria-hidden="true">⚡</span>
+                      <div className="mk-card-body">
+                        <p className="mk-card-name"><strong data-i18n-preserve>{row.name}</strong></p>
+                        <p className="mk-card-desc">{setupCopy('Your own addon', 'Your own addon')}</p>
+                      </div>
+                      <div className="mk-box-controls">
+                        <button
+                          type="button" role="switch" aria-checked={on} aria-label={row.name}
+                          className={`mk-switch${on ? ' is-on' : ''}`} onClick={() => toggle(row.id)}
+                        >
+                          <span className="mk-switch-dot" />
+                          <span className="mk-switch-text">{on ? setupCopy('On', 'On') : setupCopy('Off', 'Off')}</span>
+                        </button>
+                        <button type="button" className="mk-icon-btn" aria-label={`Remove ${row.name}`} onClick={() => onRemoveCustom?.(row.id)}>✕</button>
+                      </div>
+                    </div>
+                  </article>
+                );
+              })}
+              <button type="button" className="mk-add" onClick={() => setCustomOpen((value) => !value)}>
+                <span className="mk-add-icon" aria-hidden="true">＋</span>
+                <span className="mk-add-copy">
+                  <strong>{setupCopy('Add your own addon', 'Add your own addon')}</strong>
+                  <small>{setupCopy('Any Stremio addon link', 'Any Stremio addon link')}</small>
+                </span>
+              </button>
+            </div>
+            {customOpen && (
+              <form className="mk-form" onSubmit={(event) => void addCustom(event)}>
+                <label className="mk-field">
+                  <span>{setupCopy('Addon link', 'Addon link')}</span>
+                  <input
+                    type="url" value={customUrl} onChange={(event) => setCustomUrl(event.target.value)}
+                    placeholder="https://…/manifest.json" autoComplete="off" spellCheck={false}
+                  />
+                </label>
+                {customError && <p className="setup-error" role="alert">{customError}</p>}
+                <div className="mk-form-actions">
+                  <button type="submit" className="setup-primary" disabled={customBusy || !customUrl.trim() || custom.length >= 3}>
+                    {customBusy ? setupCopy('Checking…', 'Checking…') : setupCopy('Connect', 'Connect')}
+                  </button>
+                  {custom.length >= 3 && <small>{setupCopy('Three addons is the limit.', 'Three addons is the limit.')}</small>}
+                </div>
+              </form>
+            )}
           </section>
         )}
       </div>
