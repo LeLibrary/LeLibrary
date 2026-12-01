@@ -7,6 +7,9 @@ const hosted = require('../src/platform/hosted.ts');
 const { createReleasesRouter } = require('../src/routes/releases.ts');
 const { rateLimitBuckets } = require('../src/middleware/rate-limit.ts');
 
+// A release a week out stays 'upcoming' whenever this test runs.
+const FUTURE_DATE = new Date(Date.now() + 7 * 24 * 60 * 60 * 1000).toISOString().slice(0, 10);
+
 function makeStore(overrides = {}) {
           const calls = { upsertMovie: 0, upsertShow: 0, updateShowDetail: 0, upsertEpisodes: 0, markSeasonEpisodesFetched: 0, updateMovieMeta: 0 };
   const store = {
@@ -289,9 +292,9 @@ test('search falls through to TMDB, caches and coalesces concurrent lookups', as
       // Hold the upstream call open so the ten requests genuinely overlap;
       // with an instant mock the first would finish before the next arrives.
       await new Promise((resolve) => setTimeout(resolve, 60));
-      return { results: [{ media_type: 'movie', id: 101, title: 'Future Film', poster_path: '/f.jpg', release_date: '2026-12-01' }] };
+      return { results: [{ media_type: 'movie', id: 101, title: 'Future Film', poster_path: '/f.jpg', release_date: FUTURE_DATE }] };
     },
-    movieReleaseDates: async () => ({ results: [{ iso_3166_1: 'GB', release_dates: [{ type: 4, release_date: '2026-12-01T00:00:00.000Z' }] }] }),
+    movieReleaseDates: async () => ({ results: [{ iso_3166_1: 'GB', release_dates: [{ type: 4, release_date: `${FUTURE_DATE}T00:00:00.000Z` }] }] }),
     tvDetail: async () => ({ next_episode_to_air: null, last_episode_to_air: null, status: 'Returning Series' }),
   };
   const router = createReleasesRouter({
@@ -445,7 +448,7 @@ test('search returns a date and status for every result when enrichment fails', 
     cache: makeCache(),
     getClient: () => ({
       searchMulti: async () => ({ results: [
-        { media_type: 'movie', id: 1, title: 'Future Film', release_date: '2026-12-01', genre_ids: [18] },
+        { media_type: 'movie', id: 1, title: 'Future Film', release_date: FUTURE_DATE, genre_ids: [18] },
         { media_type: 'tv', id: 2, name: 'Old Show', first_air_date: '2005-03-26', genre_ids: [35] },
       ] }),
       movieReleaseDates: async () => { throw new Error('upstream down'); },
@@ -459,10 +462,10 @@ test('search returns a date and status for every result when enrichment fails', 
     assert.equal(res.body.results.length, 2);
     const movie = res.body.results[0];
     const tv = res.body.results[1];
-    assert.equal(movie.date, '2026-12-01');
+    assert.equal(movie.date, FUTURE_DATE);
     assert.equal(movie.status, 'upcoming');
     assert.equal(movie.enriched, false);
-    assert.equal(movie.releaseDate, '2026-12-01');
+    assert.equal(movie.releaseDate, FUTURE_DATE);
     assert.equal(tv.date, '2005-03-26');
     assert.equal(tv.status, 'released');
     assert.equal(tv.enriched, false);
@@ -478,12 +481,12 @@ test('one failing enrichment keeps that item and still returns the rest', async 
     cache: makeCache(),
     getClient: () => ({
       searchMulti: async () => ({ results: [
-        { media_type: 'movie', id: 1, title: 'Works', release_date: '2026-12-01' },
+        { media_type: 'movie', id: 1, title: 'Works', release_date: FUTURE_DATE },
         { media_type: 'movie', id: 2, title: 'Fails', release_date: '2026-12-02' },
       ] }),
       movieReleaseDates: async (id: number) => {
         if (id === 2) throw new Error('enrichment failed');
-        return { results: [{ iso_3166_1: 'GB', release_dates: [{ type: 4, release_date: '2026-12-01' }] }] };
+        return { results: [{ iso_3166_1: 'GB', release_dates: [{ type: 4, release_date: FUTURE_DATE }] }] };
       },
       tvDetail: async () => ({}),
     }),
@@ -493,7 +496,7 @@ test('one failing enrichment keeps that item and still returns the rest', async 
     assert.equal(res.status, 200);
     assert.equal(res.body.results.length, 2);
     assert.equal(res.body.results[0].enriched, true);
-    assert.equal(res.body.results[0].digitalDate, '2026-12-01');
+    assert.equal(res.body.results[0].digitalDate, FUTURE_DATE);
     assert.equal(res.body.results[1].enriched, false);
     assert.equal(res.body.results[1].date, '2026-12-02');
   });
@@ -510,7 +513,7 @@ test('a rejected upstream search is not cached and is retried next request', asy
       searchMulti: async () => {
         searchMultiCalls++;
         if (searchMultiCalls === 1) throw new Error('upstream down');
-        return { results: [{ media_type: 'movie', id: 1, title: 'Recovered', release_date: '2026-12-01' }] };
+        return { results: [{ media_type: 'movie', id: 1, title: 'Recovered', release_date: FUTURE_DATE }] };
       },
       movieReleaseDates: async () => ({ results: [] }),
       tvDetail: async () => ({}),
