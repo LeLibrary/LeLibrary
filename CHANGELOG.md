@@ -2,8 +2,8 @@
 
 Notes for the current version. Every earlier version is on [GitHub Releases](https://github.com/LeLibrary/LeLibrary/releases).
 
-## [6.2.4]
+## [6.2.5]
 
 ### Fixes
 
-- The status page no longer turns red because a public index missed one probe. A third-party source (Knaben, The Pirate Bay, YTS, Torrentio and the rest) is asked again before it is shown as down, and it can take the page to Degraded at most. Only LeLibrary's own components and your debrid providers can mark the service as down.
+- The status page no longer reports a provider as down after a single missed probe. Each check is retried once immediately, and any provider needs two consecutive failures before it is shown as down. On 2026-12-01 a cold probe during a deploy turned Debrid-Link and YTS red while both answered fine seconds later.

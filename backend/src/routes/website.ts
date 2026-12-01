@@ -1221,8 +1221,8 @@ const STATUS_CHECKS = [
   }
   const STATUS_RANK: Record<string, number> = { operational: 0, maintenance: 1, degraded: 2, down: 3 };
   let statusCache: any = { at: 0, data: null };
-  // Consecutive failed probes per third-party source. One miss is noise (a
-  // tracker rate-limiting us, a redirect hiccup); two in a row is real.
+  // Consecutive failed probes per provider. One miss is noise (a tracker
+  // rate-limiting us, a cold DNS handshake); two in a row is real.
   const sourceMisses = new Map<string, number>();
 
   // The backup monitor posts only the outcome of the latest Databasus event.
@@ -1284,7 +1284,17 @@ const STATUS_CHECKS = [
       // datacenter IP: one dead indexer used to drag the whole page to "down".
       const blocked = new Set(require('../streams/streamAddons.ts').unavailableStreamAddons());
       const checks = STATUS_CHECKS.filter((p: any) => !blocked.has(p.id));
-      const settled = await Promise.allSettled(checks.map((p: any) => p.check(axios)));
+      // One retry per check: a cold DNS/TLS handshake right after a deploy (or
+      // a provider having a slow second) must not read as an outage.
+      const attempt = async (fn: () => Promise<any>) => {
+        try {
+          return await fn();
+        } catch {
+          await new Promise(resolve => setTimeout(resolve, 750));
+          return fn();
+        }
+      };
+      const settled = await Promise.allSettled(checks.map((p: any) => attempt(() => p.check(axios))));
 
       const providers: any[] = checks.map((p: any, i: number) => {
         if (settled[i].status === 'fulfilled') {
@@ -1297,10 +1307,11 @@ const STATUS_CHECKS = [
           detail: code ? `Unavailable (HTTP ${code})` : 'Unreachable',
         };
       });
-      // One missed probe on a public index is not an outage: it asks again on
-      // the next check before it is shown as down.
+      // One missed probe is not an outage, for any provider: it is asked
+      // again on the next check before it is shown as down. On 2026-12-01 a
+      // cold probe during a deploy turned Debrid-Link and YTS red while both
+      // answered fine seconds later.
       providers.forEach((p: any) => {
-        if (!THIRD_PARTY_SOURCE_IDS.has(p.id)) return;
         if (p.status === 'operational') { sourceMisses.delete(p.id); return; }
         const misses = (sourceMisses.get(p.id) || 0) + 1;
         sourceMisses.set(p.id, misses);
