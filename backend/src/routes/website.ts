@@ -1222,6 +1222,9 @@ const STATUS_CHECKS = [
   }
   const STATUS_RANK: Record<string, number> = { operational: 0, maintenance: 1, degraded: 2, down: 3 };
   let statusCache: any = { at: 0, data: null };
+  // A cold /api/status burst (or the 60s timer overlapping a slow check) used
+  // to start several provider probe rounds at once. Only one runs at a time.
+  let statusCheckInFlight = false;
   // Consecutive failed probes per provider. One miss is noise (a tracker
   // rate-limiting us, a cold DNS handshake); two in a row is real.
   const sourceMisses = new Map<string, number>();
@@ -1277,6 +1280,8 @@ const STATUS_CHECKS = [
   }
 
   async function runStatusCheck() {
+    if (statusCheckInFlight) return;
+    statusCheckInFlight = true;
     try {
       const axios = require('axios');
       // A source this instance blocks (STREAM_ADDONS_UNAVAILABLE) is not part
@@ -1364,6 +1369,8 @@ const STATUS_CHECKS = [
     } catch (err) {
       const detail = err as any;
       console.error(`[Status] background check failed: ${detail.message}`);
+    } finally {
+      statusCheckInFlight = false;
     }
   }
 
@@ -1430,6 +1437,7 @@ const STATUS_CHECKS = [
       return res.json({ updatedAt: Date.now(), overall: 'unknown', providers: [] });
     }
     if (statusCache.data && Date.now() - statusCache.at < 60000) return res.json(statusCache.data);
+    if (statusCheckInFlight) return res.json(statusCache.data || { updatedAt: Date.now(), overall: 'unknown', providers: [] });
     await runStatusCheck();
     res.json(statusCache.data || { updatedAt: Date.now(), overall: 'down', providers: [] });
   });

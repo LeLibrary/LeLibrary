@@ -712,7 +712,8 @@ function startExternalStreams(addonIds: any, config: any, type: any, ttId: strin
       timed = (name, fn) => perf.timeSpan(runtime.trace, name, fn);
     } catch { timed = (_name: string, fn: () => Promise<any> | any) => fn(); }
     try {
-      const remaining = Math.max(2000, deadline - Date.now());
+      // Never let an individual source outlive the shared deadline.
+      const remaining = Math.max(1, deadline - Date.now());
       if (id === AIOSTREAMS_ID) {
         // Personal AIOStreams connector. Its configured URL is server-held, so
         // it arrives via runtime (never config/token/cache). The connector core
@@ -755,6 +756,7 @@ function startExternalStreams(addonIds: any, config: any, type: any, ttId: strin
       if (id === 'knaben') {
         const meta = await runtime.knabenMetadata;
         const streams = await timed(span, () => fetchKnabenStreams(config, normType, meta?.title, meta?.year, runtime.season, runtime.episode, runtime.token, runtime.origin));
+        recordOutcome(id, config, 'ok');
         return streams.map((stream: any) => ({ ...stream, _externalPriority: priority }));
       }
       if ((NATIVE_INDEXER_IDS as string[]).includes(id)) {
@@ -765,6 +767,7 @@ function startExternalStreams(addonIds: any, config: any, type: any, ttId: strin
         const providers = require('../providers/index.ts').activeProviders(config);
         const media = { title: meta?.title, year: meta?.year, type: normType, season: runtime.season, episode: runtime.episode, imdbId: ttId };
         const streams = await timed(span, () => require('./indexers/index.ts').fetchIndexerStreams(id, media, providers, runtime.token, runtime.origin, remaining));
+        recordOutcome(id, config, 'ok');
         return streams.map((stream: any) => ({ ...stream, _externalPriority: priority }));
       }
       const boxSlot = indexerBoxSlot(id);
@@ -776,21 +779,43 @@ function startExternalStreams(addonIds: any, config: any, type: any, ttId: strin
         const media = { title: meta?.title, year: meta?.year, type: normType, season: runtime.season, episode: runtime.episode, imdbId: ttId };
         const secrets = { url: config?.[`indexer${boxSlot}url`], apiKey: config?.[`indexer${boxSlot}key`] };
         const streams = await timed(span, () => require('./indexers/index.ts').fetchBoxStreams(ref, secrets, media, providers, runtime.token, runtime.origin, remaining));
+        recordOutcome(id, config, 'ok');
         return streams.map((stream: any) => ({ ...stream, _externalPriority: priority }));
       }
       const streams = await timed(span, () => fetchAddonStreams(id, config, normType, ttId, remaining, runtime));
       return streams.map((stream: any) => ({ ...stream, _externalPriority: priority }));
     } catch (err: any) {
+      if (id === 'knaben' || (NATIVE_INDEXER_IDS as string[]).includes(String(id)) || indexerBoxSlot(id) !== null) {
+        const status = Number(err?.response?.status);
+        recordOutcome(id, config, status === 429 ? 'ratelimit' : 'error', retryAfterMs(err?.response?.headers));
+      }
       console.warn(`[StreamAddons] ${id} error: ${err.message}`);
       return [];
     }
   };
-  const promise = Promise.all(ids.map((id: any, priority: number) => fetchOne(id, priority)
+  const all = Promise.all(ids.map((id: any, priority: number) => fetchOne(id, priority)
     .then((rows: any) => markRowCacheStatus(id, rows, config, Math.max(0, deadline - Date.now())))
     .then((rows: any) => {
       settled[priority] = rows;
       return rows;
     }))).then((responses: any[]) => dedupeStreams(applyIndexerBoxOptions(ids, responses, config)));
+
+  // One shared deadline for the whole fan-out. A hanging source used to hold
+  // the response open past its own budget; the timer returns whatever has
+  // already arrived, still in configured priority order. Late arrivals cannot
+  // reorder anything because `settled` is indexed by configured position.
+  const promise = new Promise<any>((resolve) => {
+    let finished = false;
+    const finish = (rows: any) => {
+      if (finished) return;
+      finished = true;
+      resolve(rows);
+    };
+    const timer = setTimeout(() => finish(snapshot()), Math.max(0, deadline - Date.now()));
+    if (typeof timer.unref === 'function') timer.unref();
+    all.then((rows: any) => { clearTimeout(timer); finish(rows); },
+      () => { clearTimeout(timer); finish(snapshot()); });
+  });
   return { promise, snapshot };
 }
 

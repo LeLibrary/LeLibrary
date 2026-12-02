@@ -20,6 +20,21 @@ const { fetchExternalStreams, startExternalStreams, compareExternalProviderPrior
 const { normalizeImdbId } = require('../media/identity.ts');
 const { matchCustomStreams } = require('../media/custom-streams.ts');
 
+// A slow TMDB title lookup must not become the slowest part of the stream
+// response: the native sources that need it share the same budget as the rest
+// of the fan-out. Never rejects; a timeout leaves the metadata unknown.
+function withDeadline<T>(promise: Promise<T>, ms: number, fallback: T): Promise<T> {
+  const budget = Number(ms);
+  if (!Number.isFinite(budget) || budget <= 0) return promise;
+  return new Promise<T>((resolve) => {
+    let done = false;
+    const finish = (value: T) => { if (!done) { done = true; resolve(value); } };
+    const timer = setTimeout(() => finish(fallback), budget);
+    if (typeof timer.unref === 'function') timer.unref();
+    promise.then((value) => { clearTimeout(timer); finish(value); }, () => { clearTimeout(timer); finish(fallback); });
+  });
+}
+
 const TTL_CATALOG = parseInt(process.env.CACHE_TTL_CATALOG) || 3600;
 const TTL_STREAM  = parseInt(process.env.CACHE_TTL_STREAM)  || 600;
 
@@ -483,11 +498,16 @@ async function buildDiscoveryStreams({ config, tmdbApiKey, type, id, lang, custo
   if (needsTitle && tmdbId) {
     // Start metadata lookup in parallel with all other external addons. A
     // slow TMDB response for KNABEN must not delay Torrentio, Comet, etc.
-    knabenMetadata = time('tmdb:knaben-title', () => getMetadata(tmdbApiKey, tmdbId, type === 'movie' ? 'movie' : 'tv', lang))
-      .then((meta: any) => {
-        const date = meta?.released || meta?.releaseInfo || meta?.release_date || meta?.first_air_date;
-        return { title: meta?.name || meta?.title || null, year: date ? String(date).slice(0, 4) : null };
-      }).catch(() => null);
+    const titleBudget = Math.min(5000, Math.max(750, Number(requestPolicy?.externalMs) || 5000));
+    knabenMetadata = withDeadline(
+      time('tmdb:knaben-title', () => getMetadata(tmdbApiKey, tmdbId, type === 'movie' ? 'movie' : 'tv', lang))
+        .then((meta: any) => {
+          const date = meta?.released || meta?.releaseInfo || meta?.release_date || meta?.first_air_date;
+          return { title: meta?.name || meta?.title || null, year: date ? String(date).slice(0, 4) : null };
+        }).catch(() => null),
+      titleBudget,
+      null,
+    );
   }
   const externalRuntime = { aioStreams: runtime.aioStreams, trace, knabenMetadata, season, episode, token: runtime.token, origin: runtime.origin };
   // A tracked fan-out exposes a snapshot of the sources that already answered,
