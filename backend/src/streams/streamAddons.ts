@@ -19,6 +19,24 @@ const { hitMatchesTitle } = require('./indexers/title-match.ts');
 const {
   EASYNEWS_PLUS_HOST, EASYNEWS_PLUS_PLUS_HOST, easynewsPlusUrl, easynewsPlusPlusUrl,
 } = require('./easynews.ts');
+const { recordOutcome, isCoolingDown } = require('./source-health.ts') as {
+  recordOutcome: (sourceId: string, config: unknown, outcome: 'ok' | 'error' | 'ratelimit', retryAfterMs?: number) => void;
+  isCoolingDown: (sourceId: string, config: unknown) => boolean;
+};
+
+function retryAfterMs(headers: any): number {
+  const raw = Number(headers?.['retry-after']);
+  if (Number.isFinite(raw) && raw >= 0) return raw > 1000 ? raw : raw * 1000;
+  const date = Date.parse(String(headers?.['retry-after'] || ''));
+  return Number.isFinite(date) ? Math.max(0, date - Date.now()) : 0;
+}
+
+function logOutcome(runtime: any, source: string, outcome: string, started: number, count: number): void {
+  if (typeof runtime?.logger !== 'function') return;
+  try {
+    runtime.logger({ source, outcome, durationMs: Math.max(0, Date.now() - started), count: Number(count) || 0 });
+  } catch { /* logging must never break playback */ }
+}
 
 const SERVICE_NAMES = {
   torbox: 'torbox',
@@ -355,7 +373,8 @@ function addonErrorNotice(addonName: string): any {
 
 // Fetch one addon's streams for a `tt:` id. Returns [] on any failure: one
 // slow/broken addon must never fail the whole response.
-async function fetchAddonStreams(addonId: any, config: any, type: any, ttId: any, timeoutMs = 15000) {
+async function fetchAddonStreams(addonId: any, config: any, type: any, ttId: any, timeoutMs = 15000, runtime: any = {}) {
+  const started = Date.now();
   const addon = (ADDONS as Record<string, any>)[addonId];
   if (!addon) return [];
   try {
@@ -371,9 +390,23 @@ async function fetchAddonStreams(addonId: any, config: any, type: any, ttId: any
         Accept: 'application/json',
         ...(typeof addon.buildHeaders === 'function' ? addon.buildHeaders(config) : {}),
       };
-      return axios.get(streamUrl, { headers, timeout: timeoutMs, validateStatus: (s: any) => s < 500 })
-        .then((res: any) => Array.isArray(res.data?.streams) ? res.data.streams : [])
-        .catch(() => []);
+      // 4xx used to arrive here as a "successful" empty answer. Only 2xx is
+      // success; 403/429/5xx go through the shared health map so a broken
+      // source is skipped for a cooldown instead of being called every time.
+      return axios.get(streamUrl, { headers, timeout: timeoutMs, validateStatus: (s: any) => s >= 200 && s < 300 })
+        .then((res: any) => {
+          const rows = Array.isArray(res.data?.streams) ? res.data.streams : [];
+          recordOutcome(addonId, config, 'ok');
+          logOutcome(runtime, addonId, 'ok', started, rows.length);
+          return rows;
+        })
+        .catch((err: any) => {
+          const status = Number(err?.response?.status);
+          const outcome = status === 429 ? 'ratelimit' : 'error';
+          recordOutcome(addonId, config, outcome, retryAfterMs(err?.response?.headers));
+          logOutcome(runtime, addonId, outcome, started, 0);
+          return [];
+        });
     }));
     const rawStreams = responses.flat();
     const streams = playableAddonRows(rawStreams);
@@ -665,6 +698,13 @@ function startExternalStreams(addonIds: any, config: any, type: any, ttId: strin
     config,
   ));
   const fetchOne = async (id: any, priority: number) => {
+    const started = Date.now();
+    // Every source except the AIOStreams connector shares the health map;
+    // the connector cools down on its own fingerprint.
+    if (id !== AIOSTREAMS_ID && isCoolingDown(id, config)) {
+      logOutcome(runtime, id, 'cooldown', started, 0);
+      return [];
+    }
     let span = `external:${String(id).toLowerCase().replace(/[^a-z0-9]/g, '') || 'unknown'}`;
     let timed: <T>(name: string, fn: () => Promise<T> | T) => Promise<T>;
     try {
@@ -738,7 +778,7 @@ function startExternalStreams(addonIds: any, config: any, type: any, ttId: strin
         const streams = await timed(span, () => require('./indexers/index.ts').fetchBoxStreams(ref, secrets, media, providers, runtime.token, runtime.origin, remaining));
         return streams.map((stream: any) => ({ ...stream, _externalPriority: priority }));
       }
-      const streams = await timed(span, () => fetchAddonStreams(id, config, normType, ttId, remaining));
+      const streams = await timed(span, () => fetchAddonStreams(id, config, normType, ttId, remaining, runtime));
       return streams.map((stream: any) => ({ ...stream, _externalPriority: priority }));
     } catch (err: any) {
       console.warn(`[StreamAddons] ${id} error: ${err.message}`);
