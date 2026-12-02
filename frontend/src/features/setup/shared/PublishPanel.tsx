@@ -67,22 +67,24 @@ function clientCopy(id: string): [string, string] {
 // the update path, which keeps lelibrary.uk out of other people's servers.
 export const JELLYFIN_REPO_URL = 'https://lelibrary.github.io/LeLibrary-Jellyfin/manifest.json';
 
-export function useClientIntegrations(installToken: string): { id: string; label: string; manifest: string }[] {
-  const [clients, setClients] = useState<{ id: string; label: string }[]>([]);
+export function useClientIntegrations(installToken: string): { id: string; label: string; status: string; manifest: string }[] {
+  const [clients, setClients] = useState<{ id: string; label: string; status: string }[]>([]);
   useEffect(() => {
     let cancelled = false;
-    fetch('/api/client-integrations', { cache: 'force-cache' })
+    // Revalidate rather than force-cache: a new client integration must show
+    // up on an existing setup page without a hard refresh.
+    fetch('/api/client-integrations', { cache: 'no-cache' })
       .then((response) => (response.ok ? response.json() : { clients: [] }))
-      .then((payload: { clients?: { id?: string; label?: string }[] }) => {
+      .then((payload: { clients?: { id?: string; label?: string; status?: string }[] }) => {
         if (cancelled) return;
         const list = Array.isArray(payload?.clients) ? payload.clients : [];
         setClients(list
           .filter((client) => !!client?.id && !!CLIENT_COPY[String(client.id)])
-          .map((client) => ({ id: String(client.id), label: clientCopy(String(client.id))[0] })));
+          .map((client) => ({ id: String(client.id), label: clientCopy(String(client.id))[0], status: String(client.status || 'testing') })));
       })
       .catch(() => {
         if (cancelled) return;
-        setClients(Object.keys(CLIENT_COPY).map((id) => ({ id, label: clientCopy(id)[0] })));
+        setClients(Object.keys(CLIENT_COPY).map((id) => ({ id, label: clientCopy(id)[0], status: 'testing' })));
       });
     return () => { cancelled = true; };
   }, []);
@@ -430,7 +432,7 @@ export function PublishPanel({
                   <span className="client-integration-copy">
                     <span className="client-integration-title">
                       <strong data-i18n-preserve>{client.label}</strong>
-                      <span className="client-status testing">Testing</span>
+                      {client.status === 'testing' && <span className="client-status testing">Testing</span>}
                     </span>
                     <small>{clientCopy(client.id)[1]}</small>
                   </span>

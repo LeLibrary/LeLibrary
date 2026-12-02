@@ -20,7 +20,7 @@ interface StreamupAdapter {
 const adapter: StreamupAdapter = {
   id: 'streamup',
   label: 'StreamUp',
-  status: 'testing',
+  status: 'supported',
   manifestMode: 'stremio',
   // StreamUp reads the manifest as-is, so it keeps every type and id prefix
   // (anime and kitsu included) instead of a projected subset.
