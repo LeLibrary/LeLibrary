@@ -58,6 +58,20 @@ export function cleanGroupInput(text: string): string[] {
   return out;
 }
 
+// Pure. The typed text (one group, or a comma list) appended to the chosen
+// groups, without duplicates and never past the 20-group limit.
+export function appendGroups(groups: string[], raw: string): string[] {
+  const parsed = cleanGroupInput(String(raw || ''));
+  if (parsed.length === 0) return groups;
+  const next = groups.slice();
+  for (const name of parsed) {
+    if (next.length >= 20) break;
+    if (next.some((group) => group.toUpperCase() === name.toUpperCase())) continue;
+    next.push(name);
+  }
+  return next;
+}
+
 export function PreferredGroupsSection({ groups, onGroups, caps, onCaps }: {
   groups: string[];
   onGroups: (next: string[]) => void;
@@ -66,22 +80,21 @@ export function PreferredGroupsSection({ groups, onGroups, caps, onCaps }: {
 }) {
   const [text, setText] = useState('');
 
-  function addGroup(name: string) {
-    const trimmed = name.trim();
-    if (!trimmed) return;
-    if (groups.some((group) => group.toUpperCase() === trimmed.toUpperCase())) return;
-    onGroups([...groups, ...cleanGroupInput(trimmed)].slice(0, 20));
+  // Append the typed groups, never replace: the field used to commit on every
+  // keystroke, so typing a custom group wiped every group already chosen
+  // (issue #34). One field also accepts a pasted comma list.
+  function addGroups(raw: string) {
+    const next = appendGroups(groups, raw);
+    if (next.length !== groups.length) onGroups(next);
+  }
+
+  function submitText() {
+    addGroups(text);
+    setText('');
   }
 
   function removeGroup(name: string) {
     onGroups(groups.filter((group) => group !== name));
-  }
-
-  function commitText(value: string) {
-    setText(value);
-    const parsed = cleanGroupInput(value);
-    if (parsed.length > 0) onGroups(parsed.slice(0, 20));
-    else onGroups([]);
   }
 
   function moveGroup(index: number, direction: -1 | 1) {
@@ -134,7 +147,13 @@ export function PreferredGroupsSection({ groups, onGroups, caps, onCaps }: {
 
       <div className="pg-add">
         <input
-          type="text" value={text} onChange={(event) => commitText(event.target.value)}
+          type="text" value={text}
+          onChange={(event) => setText(event.target.value)}
+          onKeyDown={(event) => {
+            if (event.key !== 'Enter') return;
+            event.preventDefault();
+            submitText();
+          }}
           list="pg-known-groups"
           placeholder={setupCopy('Type a group, or pick one below', 'Type a group, or pick one below')}
           aria-label={setupCopy('Preferred groups', 'Preferred groups')}
@@ -146,7 +165,7 @@ export function PreferredGroupsSection({ groups, onGroups, caps, onCaps }: {
         <button
           type="button" className="pg-add-btn"
           disabled={!text.trim() || groups.length >= 20}
-          onClick={() => { addGroup(text); setText(''); }}
+          onClick={submitText}
         >
           {setupCopy('Add', 'Add')}
         </button>
@@ -157,7 +176,7 @@ export function PreferredGroupsSection({ groups, onGroups, caps, onCaps }: {
           <span className="pg-suggest-label">{setupCopy('Common groups', 'Common groups')}</span>
           <div className="pg-suggest-row">
             {suggestions.map((entry) => (
-              <button key={entry.name} type="button" className="pg-suggest-chip" title={entry.note} onClick={() => addGroup(entry.name)}>
+              <button key={entry.name} type="button" className="pg-suggest-chip" title={entry.note} onClick={() => addGroups(entry.name)}>
                 {entry.name}
               </button>
             ))}
