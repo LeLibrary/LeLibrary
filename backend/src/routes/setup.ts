@@ -615,6 +615,46 @@ function mountSetupRoutes(app: Express, { basePath = '/api/setup', editSessions,
       res.json({ service: (req.body as { service?: unknown } | undefined)?.service, key: decided.key });
     });
 
+  // "Check my install" from the editor: booleans and counts only. Never a key
+  // value, a raw config, or a push to any account. It reuses the same manifest
+  // builder the player sees so an empty row list is explained here, not in a
+  // support thread. Bearer edit session required; no-store.
+  router.post('/:uuid/diagnose',
+    rateLimit({ windowMs: 60_000, max: 20 }),
+    async (req: Request, res: Response) => {
+      res.setHeader('Cache-Control', 'no-store');
+      const store = await withStore(res);
+      if (!store) return;
+      const uuid = String(req.params.uuid || '').toLowerCase();
+      if (!isUuid(uuid)) { res.status(400).json({ error: 'Invalid setup id' }); return; }
+      const opened = await store.resolveByUuid(uuid);
+      if (!opened) { res.status(404).json({ error: 'Setup not found' }); return; }
+      if (!authorizeEdit(req, uuid)) { res.status(401).json({ error: 'Unlock the setup first' }); return; }
+      let manifest: any = null;
+      try {
+        const { buildConfiguredManifest } = require('../routes/manifest.ts') as {
+          buildConfiguredManifest: (config: any, token: string, integration: string, baseUrl: string) => Promise<any>;
+        };
+        manifest = await buildConfiguredManifest(
+          store.toEngineConfig(opened), uuid, 'stremio', `${req.protocol}://${req.get('host')}`,
+        );
+      } catch { /* an unbuildable manifest is itself a diagnosis */ }
+      const config = opened.config ?? {};
+      const keys = (opened.keys ?? {}) as Record<string, unknown>;
+      const keyServices = Object.keys(keys);
+      const providerFields = ['torboxApiKey', 'rdApiKey', 'adApiKey', 'pmApiKey', 'dlApiKey', 'ocApiKey', 'stremthruAuth', 'easynewsUser'];
+      res.json({
+        manifestReachable: !!manifest,
+        catalogues: Array.isArray(manifest?.catalogs) ? manifest.catalogs.length : 0,
+        homeRows: Array.isArray((config as any).homeOrder) ? (config as any).homeOrder.length : 0,
+        keyServices,
+        tmdbKeyPresent: typeof keys.tmdbApiKey === 'string' && keys.tmdbApiKey.length > 0,
+        providerKeysPresent: providerFields.some((field) => typeof keys[field] === 'string' && keys[field].length > 0),
+        nuvioProfilePresent: Boolean((config as any).pushConn?.nuvioToken),
+        lastPushAt: null,
+      });
+    });
+
   // ── Favourites (v6.1) ────────────────────────────────────────────────
   // The person's own shortlist, stored beside their setup row and served as
   // library rows (the Hub's Favourites folder points at them). Editing needs

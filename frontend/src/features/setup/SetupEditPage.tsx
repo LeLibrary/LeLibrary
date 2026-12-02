@@ -5,7 +5,7 @@ import { useLocation, useNavigate, useParams } from 'react-router-dom';
 import { useQueryClient } from '@tanstack/react-query';
 import { useTranslation } from 'react-i18next';
 import {
-  deleteSetup, discardPendingWatchlist, fetchSetup, fetchSetupConfig, pushProfiles, pushSetup, pushStatus, revealAllSetupKeys, revealSetupKey,
+  deleteSetup, diagnoseSetup, discardPendingWatchlist, fetchSetup, fetchSetupConfig, pushProfiles, pushSetup, pushStatus, revealAllSetupKeys, revealSetupKey,
   saveSetup, sealPushConnection, setNuvioProfile, unlockSetup, type SetupIdentities, type SetupSummary,
   type StagedConnection, type StagedConnections, type WatchlistProvider,
 } from '@/features/setup/resolver/api';
@@ -180,6 +180,7 @@ export function SetupEditPage() {
   const [connectionsRevision, setConnectionsRevision] = useState(0);
 
   const [saving, setSaving] = useState(false);
+  const [diagnosing, setDiagnosing] = useState(false);
   const [pushing, setPushing] = useState<string | null>(null);
   const [saveError, setSaveError] = useState<string | null>(null);
   const [savedAccount, setSavedAccount] = useState<SavedAccount | null>(null);
@@ -406,6 +407,22 @@ export function SetupEditPage() {
   const newConnection = Boolean(current?.connection) && !same(current?.connection, saved?.connection);
   const dirty = body !== null || newConnection;
   dirtyRef.current = dirty;
+
+  async function diagnoseInstall(): Promise<void> {
+    const token = getEditToken();
+    if (!token) return;
+    setDiagnosing(true);
+    try {
+      const out = await diagnoseSetup(uuid, token);
+      if (!out.manifestReachable) toast('Manifest not reachable from here.', 'error');
+      else if (out.catalogues === 0) toast('No library rows yet: add a debrid key or Easynews login.', 'error');
+      else toast(setupCopy('Manifest OK · {{count}} catalogues', 'Manifest OK · {{count}} catalogues', { count: out.catalogues }));
+    } catch {
+      toast('Manifest not reachable from here.', 'error');
+    } finally {
+      setDiagnosing(false);
+    }
+  }
 
   async function saveAll(): Promise<boolean> {
     const token = getEditToken();
@@ -694,6 +711,9 @@ export function SetupEditPage() {
             <button type="button" className="setup-secondary" onClick={() => copyLink(manifest)}>{copied ? 'Copied ✓' : 'Copy'}</button>
           </span>
           <RegenerateLink uuid={uuid} {...regenerate} />
+          <button type="button" className="setup-secondary" disabled={diagnosing} onClick={() => void diagnoseInstall()}>
+            {diagnosing ? setupCopy('Checking your install…', 'Checking your install…') : setupCopy('Check my install', 'Check my install')}
+          </button>
         </div>
       )}
       <div className="edit-settings-block">

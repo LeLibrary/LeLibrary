@@ -159,6 +159,26 @@ export function revealAllSetupKeys(uuid: string, services: string[], editToken: 
   );
 }
 
+// Setup-scoped diagnosis: booleans and counts only, behind the edit bearer.
+export interface SetupDiagnosis {
+  manifestReachable: boolean;
+  catalogues: number;
+  homeRows: number;
+  keyServices: string[];
+  tmdbKeyPresent: boolean;
+  providerKeysPresent: boolean;
+  nuvioProfilePresent: boolean;
+  lastPushAt: string | null;
+}
+
+export function diagnoseSetup(uuid: string, editToken: string): Promise<SetupDiagnosis> {
+  return apiClient.post<SetupDiagnosis>(
+    `/api/setup/${encodeURIComponent(uuid)}/diagnose`,
+    {},
+    bearer(editToken),
+  );
+}
+
 // Platform push + watchlist connections for a setup. Every call carries the
 // bearer edit token; the server only ever returns connection metadata, never
 // secrets. Browser-to-platform logins live in full/platform-login.ts.
