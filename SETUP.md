@@ -2,7 +2,8 @@
 
 LeLibrary turns the downloads in your debrid account into a clean library for
 Stremio and Nuvio. You need one debrid account (TorBox, Real-Debrid, AllDebrid,
-Premiumize, Debrid-Link or Offcloud) and a free TMDB API key. Nothing else is required to start.
+Premiumize, Debrid-Link or Offcloud) or an Easynews account for Usenet streams,
+and a free TMDB API key. Nothing else is required to start.
 
 There are three ways in:
 
@@ -54,8 +55,12 @@ Every setup ends with one thing: an install link. Keep it.
   - **Watch history** (optional): appears once the setup has something to
     read history from. See [Watch history](#watch-history).
   - **Streams**: playback filters (presets such as Best quality or Save
-    space, resolutions you can tap and reorder, size limits), extra stream
-    sources and your own addons.
+    space, resolutions you can tap and reorder, size limits, codec, HDR and
+    audio sets) and one ordered source list. The **Stream settings** sheet has
+    Sources, Accounts and Rules tabs: sources, indexer boxes and your own
+    addons all keep a visible place in the play order. Easynews+ and Easynews++
+    are Usenet sources that need no debrid provider; enter the Easynews login
+    once under Accounts and the addon URLs are built on the server.
   - **Search**: see [Search options](#search-options).
   - **Posters**: poster style and rating badges.
   - **Formatting**: Nuvio badge pack and how streams are written.
@@ -63,8 +68,11 @@ Every setup ends with one thing: an install link. Keep it.
     TorBox sources, stream notices, library row names and Nuvio playback.
 - **Home rows** (Move In: **Home**): starts empty. Press **Add rows** to pick
   what goes on your Home screen (full screen on a phone), then drag to order.
-- **Collections** (Move In only): Quick Packs and your own folders. On Nuvio
-  your collections always sit above your Home rows, in the order of this page.
+- **Collections** (Move In only): Quick Packs, twelve themed **Presets** built
+  from TMDB, and your own folders. Presets make Nuvio Home rows, so they are
+  offered only when the setup is for Nuvio. On Nuvio your collections always sit
+  above your Home rows, in the order of this page. Folders can be reordered by
+  dragging or with the up and down buttons, which also work on a phone.
   **LeLibrary Movie Collections** (franchise folders built from the films you
   own) is a card here too: move it, rename it or remove it. Its folders are
   made for you, so they cannot be edited.
@@ -74,7 +82,9 @@ Every setup ends with one thing: an install link. Keep it.
 
 Quick Look's finish screen has **Open in Stremio** (installs in one click),
 **Copy for Nuvio** (paste it into Nuvio's addons) and copy buttons for other
-apps (STRMR, Fusion, Vidi, WuPlay).
+apps (STRMR, Fusion, Vidi, WuPlay, StreamUp). **Check my install** reads the
+manifest and one catalogue page and tells you whether the link works and how
+many catalogues it has.
 
 Settle In and Move In show a short "Creating your setup" screen, then a
 **Ready** page:

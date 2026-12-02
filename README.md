@@ -52,13 +52,23 @@ LeLibrary turns downloads from TorBox, Real-Debrid, AllDebrid, Premiumize, Debri
 - Returns standard IMDb-style `tt...` IDs for discovery and search results.
 - Keeps library content in the private `torbox:` namespace by default.
 - Plays your own copy first; optional stream sources (Torrentio, Comet, Meteor,
-  MediaFusion, Jackettio, KNABEN, or up to three addons of your own such as
-  StreamNZB) line up underneath in your order. Meteor also searches Usenet when
-  your TorBox plan is Pro.
+  MediaFusion, Jackettio, KNABEN, Easynews+ and Easynews++, or up to three
+  addons of your own such as StreamNZB) line up underneath in your order.
+  Easynews works with no debrid key: the login is sealed and the addon URLs are
+  built on the server. Meteor also searches Usenet when your TorBox plan is Pro.
+  Failed or rate-limited sources cool down, and one slow source cannot hold the
+  response open.
 - Rename your library rows, and back up a setup's settings to a file to start a
   new setup from it.
 - Supports configurable stream names and descriptions.
 - Supports optional poster, rating and artwork providers.
+- Includes twelve themed collection presets built from TMDB, with covers and
+  backdrops. They create Nuvio Home rows, so they are offered only there.
+- Stream settings use one ordered source list with Sources, Accounts and Rules
+  tabs; folders can also be reordered on touch screens.
+- **Check my install** on the finish and edit pages checks the manifest and one
+  catalogue page, so an empty row list is explained without a support thread.
+- Works in Stremio, Nuvio, STRMR, Fusion, Vidi, WuPlay, StreamUp and Jellyfin.
 
 ## Install
 

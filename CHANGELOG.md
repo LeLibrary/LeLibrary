@@ -2,8 +2,25 @@
 
 Notes for the current version. Every earlier version is on [GitHub Releases](https://github.com/LeLibrary/LeLibrary/releases).
 
-## [6.2.9]
+## [6.3.0]
+
+### Features
+
+- Easynews+ and Easynews++ are available as Usenet sources. One sealed login feeds both addons, the URLs are built on the server, and credentials never enter your config, install link or browser. A setup with no debrid key can still get TMDB rows and streams.
+- StreamUp is supported under More apps. It installs the plain manifest URL and imports catalogues through the addon.
+- Twelve collection presets build themed folders from TMDB with generated covers, backdrops and focus art. They are offered only where they work: Nuvio Home rows.
+- Stream settings now use one ordered source list with Sources, Accounts and Rules tabs. Indexer boxes and your own addons hold a visible place in that list, and the Off filter no longer empties itself.
+- "Check my install" appears on the Ready and edit pages. It checks the manifest and one catalogue page, and the edit page gets a setup-scoped diagnosis with counts only.
+- Saved playback filters are now applied: quality, source, codec, HDR, audio, minimum size and resolution order. Changing a filter invalidates cached streams once.
+- Outbound sources share failure memory and cooldown. A 403, 429 or 5xx is a failure, not an empty result, and one hanging source cannot hold the response past the shared deadline.
+- Folders in collections can be moved with drag and drop or explicit up and down buttons on touch screens.
+- Essentials cards show more detail, a section intro and the debrid lock; the Ready tick is shared across surfaces.
 
 ### Fixes
 
-- Preferred release groups no longer lose the groups you already chose. The field saved on every keystroke, so typing a custom group replaced the whole list and only one extra group could be added. Typed groups, or a comma-separated list, are now appended when you press Add or Enter, duplicates are ignored, and the 20-group limit still applies.
+- An Easynews source with no saved login no longer opens catalogue pages, and an upstream login error becomes a notice instead of a playable error URL.
+- Cached provider status is read from the cache correctly, so a fresh answer is not re-requested and strictly cached rows are not dropped.
+- Collection presets use the 16:9 backdrop for hero art and portrait tiles for portrait covers.
+- Key reveal for the editor happens in one rate-limited request instead of one per service, with saved connection logins masked.
+- Per-IP limits no longer trust a rotated X-Forwarded-For header, and the anonymous config-driven preview endpoint is gone.
+- All new preset and source copy is translated in English and Spanish; the i18n check now scans copy tables in plain TypeScript modules.
