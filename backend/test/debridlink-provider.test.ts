@@ -204,6 +204,16 @@ test('a web download plays from its CDN link and refreshes an expired one', asyn
   assert.equal(await getDebridLinkStreamLink('synthetic-key', 'web:third', 'ignored', broken), null);
 });
 
+test('a renewed link is not re-added on every play', async () => {
+  const calls = [];
+  const request = router({ links: [link({ id: 'cache-me', expired: true })] }, calls);
+  const first = await getDebridLinkStreamLink('synthetic-key-cache', 'web:cache-me', 'x', request);
+  const second = await getDebridLinkStreamLink('synthetic-key-cache', 'web:cache-me', 'x', request);
+  assert.equal(first, 'https://dl6.debrid.link/dl/refreshed');
+  assert.equal(second, first);
+  assert.equal(calls.filter((call) => call.path === '/downloader/add').length, 1);
+});
+
 test('a bare CDN host gets a scheme so the player accepts it', async () => {
   const request = router({ links: [link({ downloadUrl: 'dl6.debrid.link/dl/bare' })] });
   assert.equal(

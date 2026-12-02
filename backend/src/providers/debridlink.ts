@@ -226,6 +226,11 @@ const torrentCache = new Map<string, Promise<DlTorrent | null>>();
 // Same for one Downloader entry (files + play link come from one call).
 const webCache = new Map<string, Promise<DlLink | null>>();
 const TORRENT_CACHE_MS = 60_000;
+// A renewed Downloader link is remembered for an hour: `/downloader/add` is the
+// documented way to un-expire one, but repeating it on every play would add the
+// same hoster link to the account again and again.
+const refreshedLinks = new Map<string, { url: string; at: number }>();
+const REFRESH_TTL_MS = 60 * 60 * 1000;
 
 
 
@@ -311,10 +316,18 @@ function absoluteUrl(value: unknown): string | null {
 async function refreshDebridLinkWebLink(apiKey: string, link: DlLink, request: DlRequest): Promise<string | null> {
   const source = absoluteUrl(link.url);
   if (!source) return null;
+  const cacheKey = `${apiKey}:${String(link.id || '')}`;
+  const remembered = refreshedLinks.get(cacheKey);
+  if (remembered && Date.now() - remembered.at < REFRESH_TTL_MS) return remembered.url;
   const { data, error, status } = await request(apiKey, 'POST', '/downloader/add', { form: { url: source } });
   if (error) throw dlError('web download refresh failed', error, status);
   const value = Array.isArray(data) ? data[0] : data;
-  return absoluteUrl(value && (value as DlLink).downloadUrl);
+  const url = absoluteUrl(value && (value as DlLink).downloadUrl);
+  if (url) {
+    if (refreshedLinks.size > 500) refreshedLinks.clear();
+    refreshedLinks.set(cacheKey, { url, at: Date.now() });
+  }
+  return url;
 }
 
 // Debrid-Link hands out a direct CDN link per file; no unrestrict round trip.
