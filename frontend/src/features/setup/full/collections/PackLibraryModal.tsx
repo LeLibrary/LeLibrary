@@ -24,6 +24,7 @@ import {
   visibleFolders,
 } from '@/features/setup/full/collections/pack-picker-model';
 import { regionName } from '@/features/setup/full/collections/region';
+import { setupCopy } from '@/features/setup/shared/setup-copy';
 
 const MDBLIST_NOTE = 'Add your MDBList key in Optional list sources to use this';
 
@@ -49,7 +50,7 @@ function countLabel(count: number, one: string, many: string): string {
 // source twice. Folders can be unticked in "Peek inside" before adding.
 export function PackLibraryModal({
   open, onClose, curated, failed, aliases = {}, collections, region, hasMdblistKey, platform,
-  ownedOn, hubOn, onAddPack, onRemovePack, onToggleOwned, onToggleHub, today = new Date(),
+  ownedOn, hubOn, onAddPack, onRemovePack, onToggleOwned, onToggleHub, hasDebridKey = true, today = new Date(),
 }: {
   open: boolean;
   onClose: () => void;
@@ -59,6 +60,9 @@ export function PackLibraryModal({
   collections: CollectionDoc[];
   region: string;
   hasMdblistKey: boolean;
+  // The Hub and Movie Collections are built from the setup's own debrid
+  // library, so they lock without a provider key (same treatment as MDBList).
+  hasDebridKey?: boolean;
   platform: 'nuvio' | 'stremio';
   ownedOn: boolean;
   hubOn: boolean;
@@ -232,27 +236,52 @@ export function PackLibraryModal({
 
   function systemCard(kind: 'owned' | 'hub') {
     const on = kind === 'owned' ? ownedOn : hubOn;
+    const locked = !hasDebridKey;
     const image = kind === 'owned' ? HUB_SYSTEM_COVER : HUB_COVER;
     const title = kind === 'owned' ? 'LeLibrary Movie Collections' : 'LeLibrary Hub';
     const description = kind === 'owned'
-      ? 'Automatically groups your owned films into franchise folders.'
-      : 'My Movies, My Shows, new and recently added, top rated, 4K, HDR, genres, decades, world cinema, family picks and runtime shelves, together in one place.';
+      ? 'Automatically groups the films you already own into franchise folders, with artwork and the right viewing order.'
+      : 'Your whole library in one collection: My Movies, My Shows, New, Recently Added, Top Rated, 4K, HDR, genres, decades, world cinema, family picks and runtime shelves.';
+    const detail = kind === 'owned'
+      ? [setupCopy('One folder per franchise', 'One folder per franchise'), setupCopy('Follows your library', 'Follows your library'), setupCopy('Own artwork', 'Own artwork')]
+      : [setupCopy('One collection, every shelf', 'One collection, every shelf'), setupCopy('Built from what you own', 'Built from what you own'), setupCopy('Updates as your library changes', 'Updates as your library changes')];
     return (
-      <article className={`pp-card pp-card-system${on ? ' is-added' : ''}`} key={kind}>
+      <article className={`pp-card pp-card-system${on ? ' is-added' : ''}${locked ? ' is-locked' : ''}`} key={kind}>
         <div className="pp-card-main">
           <div className="pp-card-cover pp-card-cover-wide"><img src={image} alt="" loading="lazy" /></div>
           <div className="pp-card-copy">
             <strong className="pp-card-title" data-i18n-preserve>{title}</strong>
+            <span className="pp-card-counts">
+              {detail.map((line, index) => (
+                <span key={line}>
+                  {index > 0 && <span aria-hidden="true"> · </span>}
+                  {line}
+                </span>
+              ))}
+            </span>
             <small className="pp-card-description">{description}</small>
+            <span className="pp-card-badges">
+              {locked && <span className="pp-badge pp-badge-lock">{setupCopy('🔒 Debrid provider', '🔒 Debrid provider')}</span>}
+              {!locked && <span className="pp-badge">{setupCopy('From your library', 'From your library')}</span>}
+            </span>
           </div>
         </div>
+        {locked && (
+          <p className="pp-lock-note">
+            {setupCopy(
+              'Connect a debrid provider (TorBox, Real-Debrid, AllDebrid, Premiumize, Debrid-Link or Offcloud) to use this. The packs below and the preset collections work without one.',
+              'Connect a debrid provider (TorBox, Real-Debrid, AllDebrid, Premiumize, Debrid-Link or Offcloud) to use this. The packs below and the preset collections work without one.',
+            )}
+          </p>
+        )}
         <div className="pp-card-actions">
           <button
             type="button" className={`pp-add${on ? ' is-added' : ''}`}
-            onClick={() => { if (kind === 'owned') onToggleOwned(!on); else onToggleHub(); }}
+            disabled={locked}
+            onClick={() => { if (locked) return; if (kind === 'owned') onToggleOwned(!on); else onToggleHub(); }}
             aria-pressed={on}
           >
-            {on ? '✓ Added' : 'Add'}
+            {locked ? setupCopy('Locked', 'Locked') : on ? '✓ Added' : 'Add'}
           </button>
         </div>
       </article>
@@ -270,6 +299,12 @@ export function PackLibraryModal({
       <div className="quick-pack-results-head">
         <div><span className="setup-kicker">Your library</span><strong>LeLibrary essentials</strong></div>
       </div>
+      <p className="pp-section-lede">
+        {setupCopy(
+          'Built from the files already in your debrid account, so they follow your library automatically. They need a debrid provider; every pack below and the preset collections work without one.',
+          'Built from the files already in your debrid account, so they follow your library automatically. They need a debrid provider; every pack below and the preset collections work without one.',
+        )}
+      </p>
       <div className="pp-grid">
         {systemCard('owned')}
         {systemCard('hub')}

@@ -31,7 +31,7 @@ import { MdblistListsStatus } from '@/features/setup/shared/MdblistListsStatus';
 // Collections studio: the list of Nuvio collections, the Quick Pack launch
 // block and its library, the public Nuvio directory browser, plus the
 // LeLibrary Hub system toggle.
-export function CollectionStudio({ collections, onChange, providerPrefix, platform, packs, onPacks, ownedOn, onToggleOwned, owned = null, onOwned, nuvioToken, savedSetup, lang, hasMdblistKey = false, hideAnime = false, defaultOpenId = null, userLists = NO_USER_LISTS }: {
+export function CollectionStudio({ collections, onChange, providerPrefix, platform, packs, onPacks, ownedOn, onToggleOwned, owned = null, onOwned, nuvioToken, savedSetup, lang, hasMdblistKey = false, hideAnime = false, defaultOpenId = null, userLists = NO_USER_LISTS, hasDebridKey = true }: {
   collections: CollectionDoc[];
   onChange: (next: CollectionDoc[]) => void;
   providerPrefix: string | null;
@@ -57,6 +57,8 @@ export function CollectionStudio({ collections, onChange, providerPrefix, platfo
   hideAnime?: boolean;
   // An MDBList key is typed in or already saved ("Optional list sources").
   hasMdblistKey?: boolean;
+  // A debrid provider is connected: the Hub and Movie Collections need one.
+  hasDebridKey?: boolean;
   // Every collection starts closed; tests open one to inspect its tiles.
   defaultOpenId?: string | null;
   // "Your lists" (v6): personal rows a folder can use (shared/user-lists.ts).
@@ -337,6 +339,7 @@ export function CollectionStudio({ collections, onChange, providerPrefix, platfo
         collections={collections}
         region={region}
         hasMdblistKey={hasMdblistKey}
+        hasDebridKey={hasDebridKey}
         ownedOn={ownedOn}
         hubOn={hubOn}
         platform={platform}

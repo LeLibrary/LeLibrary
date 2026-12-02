@@ -69,6 +69,7 @@ import {
 } from '@/features/setup/shared/nuvio-library';
 import {
   POSTER_PROVIDERS,
+  PROVIDER_KEY_FIELDS,
   STREAM_PRESETS,
   cleanKeys,
   providerSelection,
@@ -404,6 +405,11 @@ export function FullSetupPage({ edit, previewOpen }: { edit?: EditMode; previewO
   }
 
   const providerPrefix = hubPrefix(providerSelectionWithSaved(keys, edit?.savedServices ?? []));
+  // The Hub and Movie Collections are built from the debrid library, so they
+  // lock when no provider key is present (typed now, or saved on the server
+  // and never revealed back to this page).
+  const hasDebridKey = PROVIDER_KEY_FIELDS.some(({ field }) => String(keys[field] ?? '').trim() !== '')
+    || Boolean(edit?.savedServices.some((saved) => PROVIDER_KEY_FIELDS.some(({ field }) => String(field) === saved)));
   const ownedMarker = homeRows.find((row) => row._nativeFranchiseCollection === true) ?? null;
   const ownedFranchiseOn = ownedMarker !== null;
 
@@ -621,6 +627,7 @@ export function FullSetupPage({ edit, previewOpen }: { edit?: EditMode; previewO
             lang={meta.lang}
             hideAnime={meta.hideAnime === true}
             hasMdblistKey={Boolean((keys.mdblistKey ?? '').trim()) || Boolean(edit?.savedServices.includes('mdblistKey'))}
+            hasDebridKey={hasDebridKey}
             userLists={userLists}
             nuvioToken={pushConn?.platform === 'nuvio' ? pushConn.nuvioToken ?? null : null}
             {...(edit && edit.savedAccount && edit.editToken ? { savedSetup: { uuid: edit.uuid, editToken: edit.editToken } } : {})}
