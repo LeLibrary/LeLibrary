@@ -573,7 +573,9 @@ export function FullSetupPage({ edit, previewOpen }: { edit?: EditMode; previewO
                   {streamNames.map((name, index) => (
                     <span className="sm-chain-pill" key={`${name}-${index}`}>{name}</span>
                   ))}
-                  {addons.length > 4 && <span className="sm-chain-pill is-more">{`+${addons.length - 4} more`}</span>}
+                  {addons.length + customAddons.length + customIndexers.length > 4 && (
+                    <span className="sm-chain-pill is-more">{`+${addons.length + customAddons.length + customIndexers.length - 4} more`}</span>
+                  )}
                 </div>
                 <div className="sm-tiles">
                   <button type="button" onClick={openStreamRules}><small>{timeLabel}</small><strong>{timeoutLabel}</strong></button>
@@ -595,7 +597,6 @@ export function FullSetupPage({ edit, previewOpen }: { edit?: EditMode; previewO
               boxes={customIndexers} onAddBox={indexerBoxActions.add} onRemoveBox={indexerBoxActions.remove}
               easynews={{
                 user: keys.easynewsUser ?? '',
-                password: keys.easynewsPass ?? '',
                 onSave: (user, pass) => setKeys((prev) => ({ ...prev, easynewsUser: user, ...(pass ? { easynewsPass: pass } : {}) })),
               }}
               custom={customAddons} onAddCustom={customAddonActions.add} onRemoveCustom={customAddonActions.remove}

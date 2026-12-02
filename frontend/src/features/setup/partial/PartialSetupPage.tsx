@@ -575,7 +575,6 @@ export function PartialSetupPage({ edit, previewOpen }: { edit?: EditMode; previ
               boxes={customIndexers} onAddBox={indexerBoxActions.add} onRemoveBox={indexerBoxActions.remove}
               easynews={{
                 user: keys.easynewsUser ?? '',
-                password: keys.easynewsPass ?? '',
                 onSave: (user, pass) => setKeys((prev) => ({ ...prev, easynewsUser: user, ...(pass ? { easynewsPass: pass } : {}) })),
               }}
               custom={customAddons} onAddCustom={customAddonActions.add} onRemoveCustom={customAddonActions.remove}

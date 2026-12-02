@@ -48,22 +48,72 @@ const FILTERS = [
   { id: 'usenet', label: 'Usenet' },
 ] as const;
 
-function SourceLogo({ source }: { source: MarketplaceSource }) {
+// A selected id can be a marketplace source, an indexer box or one of the
+// user's own addons. All three hold a real place in the play order, so every
+// one needs a row: hiding the box/addon rows used to make the arrows reorder an
+// array different from the one on screen.
+export interface DisplaySource {
+  id: string;
+  name: string;
+  logo: string;
+  desc: string;
+  kind: MarketplaceSource['kind'] | 'box' | 'custom';
+}
+
+export function sourceLookup(
+  boxes: { id: string; name: string }[],
+  custom: { id: string; name: string }[],
+): Map<string, DisplaySource> {
+  const lookup = new Map<string, DisplaySource>();
+  for (const source of MARKETPLACE_SOURCES) lookup.set(source.id, source);
+  for (const box of boxes) lookup.set(box.id, {
+    id: box.id, name: box.name, logo: '/addon-logos/jackettio.png', desc: box.name, kind: 'box',
+  });
+  for (const addon of custom) lookup.set(addon.id, {
+    id: addon.id, name: addon.name, logo: '/addon-logos/mediafusion.png', desc: addon.name, kind: 'custom',
+  });
+  return lookup;
+}
+
+export function displayRows(selected: string[], lookup: Map<string, DisplaySource>): DisplaySource[] {
+  return selected.map((id) => lookup.get(id)).filter((row): row is DisplaySource => Boolean(row));
+}
+
+export function moveId(ids: string[], id: string, direction: -1 | 1): string[] {
+  const index = ids.indexOf(id);
+  const next = index + direction;
+  if (index < 0 || next < 0 || next >= ids.length) return ids;
+  const copy = ids.slice();
+  copy.splice(index, 1);
+  copy.splice(next, 0, id);
+  return copy;
+}
+
+export function offSources(selected: string[], filter: string, needle: string): MarketplaceSource[] {
+  const query = needle.trim().toLowerCase();
+  return MARKETPLACE_SOURCES
+    .filter((source) => !selected.includes(source.id))
+    // 'On' is a filter for the ordered list only; in the Off section it would
+    // hide every row, so treat it as 'all' there.
+    .filter((source) => filter === 'all' || filter === 'enabled' || source.kind === filter)
+    .filter((source) => !query || `${source.name} ${source.desc}`.toLowerCase().includes(query));
+}
+
+function SourceLogo({ source }: { source: DisplaySource }) {
+  const [failed, setFailed] = useState(false);
   return (
     <span className="sm-logo">
-      <img src={source.logo} alt="" loading="lazy"
-        className={source.id === 'knaben' ? 'knaben-logo' : undefined}
-        onError={(event) => {
-          const parent = event.currentTarget.parentElement;
-          if (parent) parent.textContent = source.name.slice(0, 2).toUpperCase();
-        }}
-      />
+      {failed
+        ? <span aria-hidden="true">{source.name.slice(0, 2).toUpperCase()}</span>
+        : <img src={source.logo} alt="" loading="lazy"
+            className={source.id === 'knaben' ? 'knaben-logo' : undefined}
+            onError={() => setFailed(true)} />}
     </span>
   );
 }
 
 function StreamRow({ source, rank, on, blocked, onToggle, onMove, first, last, detail, onDetail }: {
-  source: MarketplaceSource;
+  source: DisplaySource;
   rank?: number;
   on: boolean;
   blocked: boolean;
@@ -121,7 +171,7 @@ export function StreamMarketplaceModal({
   onRemoveCustom?: (id: string) => void;
   onBoxOptionProp?: (id: string, patch: { fallbackOnly?: boolean; hideRepeated?: boolean }) => void;
   // The sealed Easynews login that Easynews+ / Easynews++ are built from.
-  easynews?: { user: string; password: string; onSave: (user: string, password: string) => void };
+  easynews?: { user: string; onSave: (user: string, password: string) => void };
   // Behaviour controls are rendered here instead of cluttering the accordion.
   rules?: ReactNode;
   initialTab?: 'sources' | 'accounts' | 'rules';
@@ -158,26 +208,17 @@ export function StreamMarketplaceModal({
   }, [open]);
 
   const byId = useMemo(() => new Map(MARKETPLACE_SOURCES.map((source) => [source.id, source])), []);
-  const known = [...selected.filter((id) => byId.has(id)), ...selected.filter((id) => !byId.has(id))];
-  const enabled = known.map((id) => byId.get(id)).filter((source): source is MarketplaceSource => Boolean(source));
-  const needle = query.trim().toLowerCase();
-  const off = MARKETPLACE_SOURCES
-    .filter((source) => !selected.includes(source.id))
-    .filter((source) => filter === 'all' || filter === 'enabled' ? filter !== 'enabled' : source.kind === filter)
-    .filter((source) => !needle || `${source.name} ${source.desc}`.toLowerCase().includes(needle));
+  const lookup = useMemo(() => sourceLookup(boxes, custom), [boxes, custom]);
+  const enabled = displayRows(selected, lookup);
+  const off = offSources(selected, filter, query);
 
   function toggle(id: string) {
     onChange(selected.includes(id) ? selected.filter((kept) => kept !== id) : [...selected, id]);
   }
 
   function move(id: string, direction: -1 | 1) {
-    const index = selected.indexOf(id);
-    const next = index + direction;
-    if (index < 0 || next < 0 || next >= selected.length) return;
-    const copy = selected.slice();
-    copy.splice(index, 1);
-    copy.splice(next, 0, id);
-    onChange(copy);
+    const next = moveId(selected, id, direction);
+    if (next !== selected) onChange(next);
   }
 
   function saveEasynews() {
@@ -200,7 +241,7 @@ export function StreamMarketplaceModal({
 
   if (!open) return null;
 
-  const onCount = selected.filter((id) => byId.has(id)).length + boxes.length + custom.length;
+  const onCount = selected.length;
 
   return (
     <div className="sm-backdrop" onClick={(event) => { if (event.target === event.currentTarget) onClose(); }}>
@@ -268,11 +309,12 @@ export function StreamMarketplaceModal({
                       blocked={unavailable.has(source.id)} onToggle={() => toggle(source.id)}
                       onMove={(direction) => move(source.id, direction)}
                       first={index === 0} last={index === enabled.length - 1}
-                      detail={detail === source.id} onDetail={() => setDetail(detail === source.id ? null : source.id)}
+                      detail={byId.has(source.id) && detail === source.id}
+                      {...(byId.has(source.id) ? { onDetail: () => setDetail(detail === source.id ? null : source.id) } : {})}
                     />
-                    {detail === source.id && (
+                    {byId.has(source.id) && detail === source.id && (
                       <div className="sm-detail">
-                        <strong>{source.name}</strong> · {setupCopy(KIND_LABEL[source.kind], KIND_LABEL[source.kind])}
+                        <strong>{source.name}</strong> · {setupCopy(KIND_LABEL[source.kind as MarketplaceSource['kind']], KIND_LABEL[source.kind as MarketplaceSource['kind']])}
                         <br />{source.desc}{' '}
                         {setupCopy(
                           'Streams are reformatted with your chosen preset and checked before the list is capped.',
@@ -282,11 +324,6 @@ export function StreamMarketplaceModal({
                     )}
                   </div>
                 ))}
-                {known.length > enabled.length && (
-                  <p className="sm-note">
-                    {setupCopy('Boxes and your own addons keep their place in this order.', 'Boxes and your own addons keep their place in this order.')}
-                  </p>
-                )}
               </div>
 
               <div className="sm-divider"><span>{setupCopy('Off · turn on to add to the order', 'Off · turn on to add to the order')}</span></div>
