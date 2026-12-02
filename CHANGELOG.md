@@ -2,13 +2,11 @@
 
 Notes for the current version. Every earlier version is on [GitHub Releases](https://github.com/LeLibrary/LeLibrary/releases).
 
-## [6.2.7]
+## [6.2.8]
 
 ### Fixes
 
-- Debrid-Link web downloads now appear in the library. LeLibrary only read the Debrid-Link seedbox, so unlocked downloader links were never listed: they are read now, each as its own file, played from that provider's CDN link, and an expired link is renewed when you play it. If the downloader cannot be read, your torrents still load.
-- New Debrid-Link web downloads trigger a library resync. The change check now looks at the downloader as well as the seedbox, so a fresh link does not wait for the normal sync.
-
-### Improvements
-
-- Library-id stream requests now log their result like discovery requests. A client showing no streams for a library title can now be traced from the server log.
+- A title made of numbers or short words no longer pulls in unrelated releases. TheRARBG and the other public indexes match on individual tokens, so "12 12 12" answered with anything containing "12", including anime episodes. Those titles now only keep releases that carry the whole title.
+- TheRARBG episode searches no longer send the year, which was what widened the match. Films still send it.
+- Nyaa is only searched for anime. For a normal film or show it was answering with unrelated anime episodes.
+- The Pirate Bay's "No results returned" placeholder is no longer listed as a stream.

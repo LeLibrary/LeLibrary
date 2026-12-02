@@ -7,6 +7,8 @@ const { parseMovies } = require('../src/streams/indexers/yts.ts');
 const { parseRss, parseSize } = require('../src/streams/indexers/nyaa.ts');
 const { parseResults, searchParams, normalizeBaseUrl } = require('../src/streams/indexers/torznab.ts');
 const indexers = require('../src/streams/indexers/index.ts');
+const rarbg = require('../src/streams/indexers/therarbg.ts');
+const { needsWholeTitleMatch, hitMatchesTitle } = require('../src/streams/indexers/title-match.ts');
 const streamAddons = require('../src/streams/streamAddons.ts');
 
 test('Pirate Bay parses apibay rows and drops bad hashes', () => {
@@ -26,6 +28,50 @@ test('Pirate Bay builds title/year and series episode queries', () => {
   assert.equal(buildQuery({ title: 'Dune', year: '2021' }), 'Dune 2021');
   assert.equal(buildQuery({ title: 'Show', type: 'series', season: 2, episode: 3 }), 'Show S02E03');
   assert.equal(buildQuery({}), null);
+});
+
+test('TheRARBG keeps the year out of an episode query (issue #33)', () => {
+  // "12 12 12 2026 S01E02" matched anything containing "12" (anime releases).
+  assert.equal(
+    rarbg.buildQuery({ title: '12 12 12', type: 'series', season: 1, episode: 2, year: '2026' }),
+    '12 12 12 S01E02',
+  );
+  // Films keep the year: it separates remakes.
+  assert.equal(rarbg.buildQuery({ title: 'Dune', year: '2021' }), 'Dune 2021');
+  assert.equal(rarbg.buildQuery({}), null);
+});
+
+test('the apibay empty-result sentinel never becomes a stream', () => {
+  const hits = parseHits([
+    { id: '0', name: 'No results returned', info_hash: '0'.repeat(40), size: '0', seeders: '0' },
+    { id: '5', name: 'Real Release 2024', info_hash: 'd'.repeat(40), size: '10', seeders: '2' },
+  ]);
+  assert.deepEqual(hits.map((hit) => hit.name), ['Real Release 2024']);
+});
+
+test('a numeric title only keeps releases that carry it whole', () => {
+  assert.equal(needsWholeTitleMatch('12 12 12'), true);
+  assert.equal(needsWholeTitleMatch('1923'), true);
+  assert.equal(needsWholeTitleMatch('The Matrix'), false);
+  // Unicode-only titles have nothing to compare, so they are left alone.
+  assert.equal(needsWholeTitleMatch('君の名は。'), false);
+
+  assert.equal(hitMatchesTitle('12 12 12 S01E02 1080p WEB h264-ETHEL', '12 12 12'), true);
+  assert.equal(hitMatchesTitle('12.12.12.S01E02.1080p.x265-ELiTE', '12 12 12'), true);
+  assert.equal(hitMatchesTitle('Beastars S01E01 12 2020 WEB DL 1080p', '12 12 12'), false);
+  assert.equal(hitMatchesTitle('Mashle Magic And Muscles S01E01 12 2023', '12 12 12'), false);
+  // Normal titles keep whatever the index ranked.
+  assert.equal(hitMatchesTitle('Anything at all', 'The Matrix'), true);
+});
+
+test('Nyaa is never asked for a normal film or show', async () => {
+  const started = Date.now();
+  const streams = await streamAddons.startExternalStreams(
+    ['nyaa'], { provider: 'premiumize', pmApiKey: 'synthetic' }, 'series', 'tt32375763:1:2', 5000,
+    { knabenMetadata: Promise.resolve({ title: '12 12 12', year: '2026' }), season: 1, episode: 2, token: 't', origin: 'https://qa.invalid' },
+  ).promise;
+  assert.deepEqual(streams, []);
+  assert.ok(Date.now() - started < 1000, 'no request was made');
 });
 
 test('YTS prefers the exact IMDb match and flattens torrent hashes', () => {

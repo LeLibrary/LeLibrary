@@ -7,6 +7,7 @@
 // Fetch-only: magnets are cached for playback resolution only; a picked
 // result is submitted to the user's debrid account, never streamed here.
 const streamCache = require('../../runtime/cache.ts');
+const { hitMatchesTitle } = require('./title-match.ts');
 
 const SOURCES: Record<string, { name: string; fetch: (media: any, timeoutMs: number, limit: number) => Promise<any[]> }> = {
   piratebay: { name: 'The Pirate Bay', fetch: (media: any, timeoutMs: number, limit: number) => require('./thepiratebay.ts').fetchPirateBay(media, timeoutMs, limit) },
@@ -77,8 +78,14 @@ async function fetchIndexerStreams(sourceId: string, media: any, providers: stri
   try {
     const hits = await SOURCES[sourceId].fetch(media, timeoutMs, 30);
     if (!hits.length) return [];
-    await rememberMagnets(hits);
-    return buildRows(sourceId, hits, providers, token, origin);
+    // A numeric or very short title matches unrelated releases on a keyword
+    // search; keep only hits that carry the whole title (issue #33). A title
+    // with a real word is never filtered, so anime and non-Latin titles keep
+    // whatever their index returns.
+    const usable = hits.filter((hit: any) => hitMatchesTitle(hit?.name, media?.title));
+    if (!usable.length) return [];
+    await rememberMagnets(usable);
+    return buildRows(sourceId, usable, providers, token, origin);
   } catch {
     return [];
   }
@@ -93,7 +100,8 @@ async function fetchBoxStreams(box: any, boxSecrets: any, media: any, providers:
   const apiKey = boxSecrets?.apiKey;
   if (!id || !url || !apiKey || !Array.isArray(providers) || !providers.length) return [];
   try {
-    const hits = await require('./torznab.ts').searchIndexer({ type: box?.type, url, apiKey }, media, { timeoutMs, limit: 50 });
+    const rawHits = await require('./torznab.ts').searchIndexer({ type: box?.type, url, apiKey }, media, { timeoutMs, limit: 50 });
+    const hits = rawHits.filter((hit: any) => hitMatchesTitle(hit?.name, media?.title));
     if (!hits.length) return [];
     await rememberMagnets(hits);
     const cleanOrigin = String(origin || '').replace(/\/+$/, '');

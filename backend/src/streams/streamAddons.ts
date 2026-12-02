@@ -15,6 +15,7 @@
 const axios = require('axios');
 const streamCache = require('../runtime/cache.ts');
 const { fetchAioStreams } = require('./aiostreams.ts');
+const { hitMatchesTitle } = require('./indexers/title-match.ts');
 
 const SERVICE_NAMES = {
   torbox: 'torbox',
@@ -361,7 +362,11 @@ async function fetchKnabenStreams(config: any, type: any, title: any, year: any,
       params: { q: query, s: 30, c: category },
       timeout: 8000, headers: { 'User-Agent': 'LeLibrary/2.0 (+https://github.com/LeLibrary/LeLibrary)', Accept: 'application/json' },
     });
-    const hits = Array.isArray(res.data?.hits) ? res.data.hits : [];
+    // A keyword search for a numeric title ("12 12 12") answers with anything
+    // containing those tokens, so keep only hits that carry the whole title
+    // (issue #33). Titles with a real word are left to the index's ranking.
+    const hits = (Array.isArray(res.data?.hits) ? res.data.hits : [])
+      .filter((hit: any) => hitMatchesTitle(hit?.title, title));
     const providers = require('../providers/index.ts').activeProviders(config);
     const origin = String(requestOrigin).replace(/\/+$/, '');
     const out = [];
@@ -642,7 +647,9 @@ function startExternalStreams(addonIds: any, config: any, type: any, ttId: strin
       }
       if ((NATIVE_INDEXER_IDS as string[]).includes(id)) {
         const meta = await runtime.knabenMetadata;
-        if (id === 'nyaa' && (config as any)?.hideAnime) return [];
+        // Nyaa is an anime index: searched for a normal film or show it answers
+        // with unrelated anime episodes (issue #33), so only anime asks it.
+        if (id === 'nyaa' && (type !== 'anime' || (config as any)?.hideAnime)) return [];
         const providers = require('../providers/index.ts').activeProviders(config);
         const media = { title: meta?.title, year: meta?.year, type: normType, season: runtime.season, episode: runtime.episode, imdbId: ttId };
         const streams = await timed(span, () => require('./indexers/index.ts').fetchIndexerStreams(id, media, providers, runtime.token, runtime.origin, remaining));

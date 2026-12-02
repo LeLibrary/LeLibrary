@@ -30,6 +30,10 @@ function parseHits(payload: any, limit = 30): any[] {
     const hash = String(row?.info_hash || '').trim().toLowerCase();
     const name = String(row?.name || '').slice(0, 300);
     if (!isHash(hash) || !name) continue;
+    // apibay answers "no results" with one all-zero row named
+    // "No results returned"; it is a valid hash, so it used to ship as a stream.
+    if (String(row?.id || '') === '0' || name.trim().toLowerCase() === 'no results returned') continue;
+    if (/^0+$/.test(hash)) continue;
     out.push({
       hash,
       name,

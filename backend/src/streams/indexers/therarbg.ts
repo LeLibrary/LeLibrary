@@ -13,12 +13,16 @@ function isHash(value: any): boolean {
 function buildQuery(media: any): string | null {
   const title = String(media?.title || '').trim();
   if (!title) return null;
-  const parts = [title];
-  if (media?.year) parts.push(String(media.year));
-  if (media?.type === 'series' && Number.isFinite(Number(media?.season)) && Number.isFinite(Number(media?.episode))) {
-    parts.push(`S${String(media.season).padStart(2, '0')}E${String(media.episode).padStart(2, '0')}`);
-  }
-  return parts.join(' ');
+  const isSeries = media?.type === 'series'
+    && Number.isFinite(Number(media?.season)) && Number.isFinite(Number(media?.episode));
+  // The search is a token match, not a phrase: every extra token widens it.
+  // "12 12 12 2026 S01E02" matched anything containing "12" (issue #33), so an
+  // episode query carries the title and the episode code only. Films keep the
+  // year, which is what separates remakes.
+  const parts = isSeries
+    ? [title, `S${String(media.season).padStart(2, '0')}E${String(media.episode).padStart(2, '0')}`]
+    : [title, media?.year ? String(media.year) : ''];
+  return parts.filter(Boolean).join(' ');
 }
 
 // Pure: TheRARBG JSON -> hits. Exported for tests (no network here).
