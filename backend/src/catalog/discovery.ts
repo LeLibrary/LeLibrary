@@ -236,6 +236,68 @@ function streamIsCached(stream) {
 const RES_ALIASES = { '4k': '2160p', '2160p': '2160p', '1440p': '1440p', '2k': '1440p', '1080p': '1080p', 'fhd': '1080p', '720p': '720p', 'hd': '720p', '480p': '480p', 'sd': '480p', '360p': '360p', '240p': '240p' };
 function normalizeRes(label) { return RES_ALIASES[String(label).toLowerCase().trim()] || ''; }
 
+// Include sets use the exact chip vocabulary from the Setup filters. An empty
+// set means "all included"; a row whose tag cannot be detected is dropped only
+// when the person actually picked a narrower set.
+function matchesInclude(include, detected) {
+  if (!Array.isArray(include) || include.length === 0) return true;
+  const keys = new Set(detected.map((value) => String(value).toLowerCase()));
+  return include.some((value) => keys.has(String(value).toLowerCase()));
+}
+
+function detectCodecs(fname) {
+  const out = [];
+  if (/\b(AV1)\b/i.test(fname)) out.push('AV1');
+  if (/\b(HEVC|H265|X265)\b/i.test(fname)) out.push('HEVC');
+  if (/\b(AVC|H264|X264)\b/i.test(fname)) out.push('AVC');
+  if (/\b(XVID|DIVX)\b/i.test(fname)) out.push('XviD');
+  return out;
+}
+
+function detectHdr(fname) {
+  const out = [];
+  if (/\b(DV|DOLBY.?VISION)\b/i.test(fname)) out.push('Dolby Vision');
+  if (/HDR10\+/i.test(fname)) out.push('HDR10+');
+  else if (/\bHDR10\b/i.test(fname)) out.push('HDR10');
+  else if (/\bHDR\b/i.test(fname)) out.push('HDR');
+  if (/\bSDR\b/i.test(fname)) out.push('SDR');
+  return out;
+}
+
+function detectAudio(fname) {
+  const out = [];
+  const patterns = [
+    ['TrueHD Atmos', /\bTRUEHD.?ATMOS\b/i], ['TrueHD', /\bTRUEHD\b/i],
+    ['DTS-HD MA', /\bDTS.?HD.?MA\b/i], ['DTS-HD', /\bDTS.?HD\b/i], ['DTS', /\bDTS\b/i],
+    ['Atmos', /\bATMOS\b/i], ['DD+ 5.1', /\bDD\+?\s?5\.1\b/i], ['DD 5.1', /\bDD\s?5\.1\b/i],
+    ['AAC', /\bAAC\b/i], ['FLAC', /\bFLAC\b/i],
+  ];
+  for (const [name, pattern] of patterns) if (pattern.test(fname)) out.push(name);
+  return out;
+}
+
+// Translate the saved Setup fields into the filter object the stream builder
+// already understands. Kept pure so the cache fingerprint and the filter path
+// cannot drift apart.
+function savedStreamFilters(config = {}) {
+  const filters = (config && typeof config.streamFilters === 'object' && config.streamFilters)
+    ? { ...config.streamFilters } : {};
+  if (Array.isArray(config?.filterResolutions)) filters.resolutions = config.filterResolutions;
+  if (Array.isArray(config?.filterQualities)) filters.includeQualities = config.filterQualities;
+  if (Array.isArray(config?.filterSources)) filters.includeSources = config.filterSources;
+  if (Array.isArray(config?.filterCodecs)) filters.codecs = config.filterCodecs;
+  if (Array.isArray(config?.filterHdr)) filters.hdr = config.filterHdr;
+  if (Array.isArray(config?.filterAudio)) filters.audio = config.filterAudio;
+  if (Array.isArray(config?.filterResOrder)) filters.resolutionOrder = config.filterResOrder;
+  const min = Number(config?.filterMinSize);
+  if (Number.isFinite(min) && min > 0) filters.minSizeGB = min;
+  const max = Number(config?.filterMaxSize);
+  if (Number.isFinite(max) && max > 0) filters.maxSizeGB = max;
+  if (config?.filterCachedOnly) filters.cachedOnly = true;
+  if (config?.filterCachedStrict) filters.cachedOnlyStrict = true;
+  return filters;
+}
+
 function applyStreamFilters(streams, filters = {}) {
   if (!Array.isArray(streams) || streams.length === 0) return streams;
   const minQ = String(filters.minQuality || '').toLowerCase();
@@ -265,6 +327,11 @@ function applyStreamFilters(streams, filters = {}) {
 
     const qtype = streamQualityType(fname);
     if (qtype && exclude.includes(qtype)) return false;
+    if (!matchesInclude(filters.includeQualities, qtype ? [qtype] : [])) return false;
+    if (!matchesInclude(filters.includeSources, qtype ? [qtype] : [])) return false;
+    if (!matchesInclude(filters.codecs, detectCodecs(fname))) return false;
+    if (!matchesInclude(filters.hdr, detectHdr(fname))) return false;
+    if (!matchesInclude(filters.audio, detectAudio(fname))) return false;
 
     if (cachedOnly && streamIsCached(stream) === false) return false;
     if (cachedOnlyStrict && streamIsCached(stream) !== true) return false;
@@ -364,8 +431,16 @@ function dedupeStreamsV2(streams) {
   return out;
 }
 
-function applyStreamSort(streams, sort = 'cached-quality', groups) {
+function applyStreamSort(streams, sort = 'cached-quality', groups, resolutionOrder = []) {
   const key = sort || 'cached-quality';
+  // The Setup "resolution order" chip is a tie-breaker, never a replacement
+  // for the person's chosen sort or the provider/owned grouping above.
+  const order = (Array.isArray(resolutionOrder) ? resolutionOrder : []).map(normalizeRes).filter(Boolean);
+  const resRank = (s) => {
+    const value = normalizeRes(streamQuality(streamFilename(s)));
+    const index = order.indexOf(value);
+    return index === -1 ? order.length : index;
+  };
   const q = s => QUALITY_ORDER[streamQuality(streamFilename(s)).toLowerCase()] || 0;
   const sz = s => streamSize(s);
   const cached = s => (streamIsCached(s) === true ? 1 : 0);
@@ -376,7 +451,7 @@ function applyStreamSort(streams, sort = 'cached-quality', groups) {
     const i = groups.indexOf(g);
     return i === -1 ? groups.length : i;
   };
-  return streams.slice().sort((a, b) => {
+  const compareBase = (a, b) => {
     // Provider priority is a grouping rule, not a race between upstream
     // response times or file sizes. Keep the selected providers together in
     // their configured order; the user's stream sort still orders each group.
@@ -401,6 +476,11 @@ function applyStreamSort(streams, sort = 'cached-quality', groups) {
     if (d !== 0) return d;
     const dq = q(b) - q(a);
     return dq !== 0 ? dq : sz(b) - sz(a);
+  };
+  return streams.slice().sort((a, b) => {
+    const base = compareBase(a, b);
+    if (base !== 0 || order.length === 0) return base;
+    return resRank(a) - resRank(b);
   });
 }
 
@@ -409,12 +489,9 @@ function applyStreamSort(streams, sort = 'cached-quality', groups) {
 // (changing any of them must invalidate cached streams). Shared with app.ts so
 // the cached-response key and the builder's fmtFp always agree.
 function discoveryStreamKeyParts(config = {}) {
-  const filters = (config && typeof config.streamFilters === 'object') ? { ...config.streamFilters } : {};
-  // Merge resolution + size + cache filters from the new Filters step
-  if (Array.isArray(config?.filterResolutions)) filters.resolutions = config.filterResolutions;
-  if (config?.filterMaxSize) filters.maxSizeGB = config.filterMaxSize;
-  if (config?.filterCachedOnly) filters.cachedOnly = true;
-  if (config?.filterCachedStrict) filters.cachedOnlyStrict = true;
+  // Every saved filter field, not just the four the original fingerprint saw:
+  // changing a codec/HDR/audio chip must invalidate cached streams too.
+  const filters = savedStreamFilters(config);
   const sortKey = (config && config.streamSort) || 'owned-size';
   const preferredGroups = cleanPreferredGroups(config?.preferredGroups);
   const resCaps = normalizeResCaps(config?.maxPerResolution);
@@ -552,7 +629,7 @@ async function buildDiscoveryStreams({ config, tmdbApiKey, type, id, lang, custo
   // No external addons configured: owned copies stay first, followed by exact
   // personal mappings and then backward-compatible global rows.
   if (externalAddons.length === 0) {
-    const owned = sortKey ? applyStreamSort(ownedStreams, sortKey, preferredGroups) : ownedStreams;
+    const owned = sortKey ? applyStreamSort(ownedStreams, sortKey, preferredGroups, filters.resolutionOrder) : ownedStreams;
     const streams = [...owned, ...customMatch.exact, ...customMatch.global];
     const noticed = await addNotices(streams, { config: noticeConfig, tmdbApiKey, tmdbId, type });
     return { streams: noticed, ownedCount: owned.length, externalCount: 0, customCount: customMatch.streams.length, earlyReturned: false };
@@ -574,7 +651,7 @@ async function buildDiscoveryStreams({ config, tmdbApiKey, type, id, lang, custo
   }));
 
   let streams = dedupeStreamsV2([...ownedTagged, ...externalFmt]);
-  if (sortKey) streams = applyStreamSort(streams, sortKey, preferredGroups);
+  if (sortKey) streams = applyStreamSort(streams, sortKey, preferredGroups, filters.resolutionOrder);
   // Per-resolution caps (a setup choice; absent = unlimited). Owned copies
   // and the user's own custom links are never capped; the MAX trim below
   // keeps the same guarantee.
@@ -609,10 +686,11 @@ export interface DiscoveryApi {
   discoveryStreamKeyParts: any;
   applyStreamSort: any;
   applyStreamFilters: any;
+  savedStreamFilters: any;
   parseStreamGroup: any;
   cleanPreferredGroups: any;
   normalizeResCaps: any;
   applyResolutionCaps: any;
 }
 
-module.exports = { buildDiscoveryCatalog, buildDiscoveryMeta, buildDiscoveryStreams, discoveryStreamKeyParts, applyStreamSort, applyStreamFilters, parseStreamGroup, cleanPreferredGroups, normalizeResCaps, applyResolutionCaps } satisfies DiscoveryApi;
+module.exports = { buildDiscoveryCatalog, buildDiscoveryMeta, buildDiscoveryStreams, discoveryStreamKeyParts, applyStreamSort, applyStreamFilters, savedStreamFilters, parseStreamGroup, cleanPreferredGroups, normalizeResCaps, applyResolutionCaps } satisfies DiscoveryApi;

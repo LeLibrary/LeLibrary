@@ -2,7 +2,7 @@
 const test = require('node:test');
 const assert = require('node:assert/strict');
 
-const { applyStreamFilters } = require('../src/catalog/discovery.ts');
+const { applyStreamFilters, discoveryStreamKeyParts, savedStreamFilters } = require('../src/catalog/discovery.ts');
 
 const cached = { isCached: true, behaviorHints: { filename: 'Film.2024.1080p.WEB.mkv' }, name: 'Film [TORBOX]' };
 const uncached = { isCached: false, behaviorHints: { filename: 'Film.2024.1080p.WEB.mkv' }, name: 'Film [TORBOX]' };
@@ -39,6 +39,36 @@ test('an uncached marker wins over the word CACHED inside it', () => {
 
 test('no cache flags keeps everything', () => {
   assert.equal(applyStreamFilters([cached, uncached, unknown], {}).length, 3);
+});
+
+test('saved filter fields are mapped into the filter object and fingerprint', () => {
+  const config = {
+    filterQualities: ['BluRay'], filterSources: ['WEB-DL'], filterCodecs: ['HEVC'],
+    filterHdr: ['HDR10'], filterAudio: ['Atmos'], filterMinSize: 2,
+    filterResOrder: ['1080p', '4K'],
+  };
+  const filters = savedStreamFilters(config);
+  assert.deepEqual(filters.includeQualities, ['BluRay']);
+  assert.deepEqual(filters.includeSources, ['WEB-DL']);
+  assert.deepEqual(filters.codecs, ['HEVC']);
+  assert.deepEqual(filters.hdr, ['HDR10']);
+  assert.deepEqual(filters.audio, ['Atmos']);
+  assert.equal(filters.minSizeGB, 2);
+  assert.deepEqual(filters.resolutionOrder, ['1080p', '4K']);
+  assert.notEqual(
+    discoveryStreamKeyParts(config).fmtFp,
+    discoveryStreamKeyParts({ ...config, filterCodecs: ['AV1'] }).fmtFp,
+  );
+});
+
+test('codec, HDR and audio include sets filter real filenames', () => {
+  const hevc = { name: 'Film 2024 2160p HEVC HDR10 Atmos', behaviorHints: { filename: 'Film.2024.2160p.HEVC.HDR10.Atmos.mkv' } };
+  const avc = { name: 'Film 2024 1080p AVC SDR AAC', behaviorHints: { filename: 'Film.2024.1080p.AVC.SDR.AAC.mkv' } };
+  assert.deepEqual(applyStreamFilters([hevc, avc], { codecs: ['HEVC'] }), [hevc]);
+  assert.deepEqual(applyStreamFilters([hevc, avc], { hdr: ['SDR'] }), [avc]);
+  assert.deepEqual(applyStreamFilters([hevc, avc], { audio: ['Atmos'] }), [hevc]);
+  // Empty sets mean all included, matching the filter chips.
+  assert.equal(applyStreamFilters([hevc, avc], { codecs: [], hdr: [], audio: [] }).length, 2);
 });
 
 export interface StreamFiltersCachedTestModule {};
