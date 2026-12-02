@@ -17,6 +17,9 @@ const curated = require('../src/catalog/curated-collections.ts');
 const { absoluteLocalArtwork } = require('../src/catalog/collection-artwork.ts');
 
 const HUB = /^\/collection-assets\/collections\/(covers|gifs)\/lelibrary-hub-(movies|shows|anime|favourites|new|added|top|4k|hdr|genres|decades|world|family|length)(-focus)?-v3\.(jpg|gif)(\?v=\d+)?$/;
+// Preset art is generated in-repo by promo/collection-art/presets.py from the
+// same TMDB image paths as the Hub art. It is ours, not community artwork.
+const PRESET = /^\/collection-assets\/collections\/presets\/(covers|backdrops|gifs)\/[a-z0-9-]+\.(jpg|gif)$/;
 
 async function solid(width, height, hue, format = 'jpeg') {
   const svg = `<svg xmlns="http://www.w3.org/2000/svg" width="${width}" height="${height}"><rect width="100%" height="100%" fill="hsl(${hue},60%,45%)"/><circle cx="${width / 2}" cy="${height / 3}" r="${width / 4}" fill="hsl(${(hue + 180) % 360},60%,70%)"/></svg>`;
@@ -73,7 +76,7 @@ test('no community artwork is left on disk or in any curated folder', () => {
   const left = [];
   const walk = (dir) => { for (const name of fs.readdirSync(dir)) { const p = path.join(dir, name); if (fs.statSync(p).isDirectory()) walk(p); else left.push(p.slice(path.join(ROOT, 'frontend', 'public').length)); } };
   walk(path.join(ROOT, 'frontend', 'public', 'collection-assets'));
-  for (const file of left) assert.ok(file.endsWith('ASSET_SOURCES.md') || HUB.test(file), `community file still shipped: ${file}`);
+  for (const file of left) assert.ok(file.endsWith('ASSET_SOURCES.md') || HUB.test(file) || PRESET.test(file), `community file still shipped: ${file}`);
   const urls = [];
   for (const pack of curated.listCuratedCollections()) {
     urls.push(pack.coverImageUrl, pack.backdropUrl);
@@ -85,7 +88,7 @@ test('no community artwork is left on disk or in any curated folder', () => {
     for (const folder of collection.folders) urls.push(folder.coverImageUrl, folder.focusGifUrl, folder.heroBackdropUrl);
   }
   for (const url of urls.filter(Boolean)) {
-    if (String(url).startsWith('/collection-assets/')) assert.match(url, HUB, url);
+    if (String(url).startsWith('/collection-assets/')) assert.ok(HUB.test(url) || PRESET.test(url), url);
   }
   // Every folder still has a cover (generated here: tests never read the private art).
   const index = curated.curatedCollectionsPayload({ compact: true }).folderIndex;

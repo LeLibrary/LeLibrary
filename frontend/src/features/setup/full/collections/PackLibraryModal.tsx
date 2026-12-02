@@ -24,6 +24,7 @@ import {
   visibleFolders,
 } from '@/features/setup/full/collections/pack-picker-model';
 import { regionName } from '@/features/setup/full/collections/region';
+import { PRESET_COVER, type CollectionPreset } from '@/features/setup/shared/collection-presets';
 import { setupCopy } from '@/features/setup/shared/setup-copy';
 
 const MDBLIST_NOTE = 'Add your MDBList key in Optional list sources to use this';
@@ -50,7 +51,8 @@ function countLabel(count: number, one: string, many: string): string {
 // source twice. Folders can be unticked in "Peek inside" before adding.
 export function PackLibraryModal({
   open, onClose, curated, failed, aliases = {}, collections, region, hasMdblistKey, platform,
-  ownedOn, hubOn, onAddPack, onRemovePack, onToggleOwned, onToggleHub, hasDebridKey = true, today = new Date(),
+  ownedOn, hubOn, onAddPack, onRemovePack, onToggleOwned, onToggleHub, hasDebridKey = true,
+  presets = [], onAddPreset, today = new Date(),
 }: {
   open: boolean;
   onClose: () => void;
@@ -63,6 +65,9 @@ export function PackLibraryModal({
   // The Hub and Movie Collections are built from the setup's own debrid
   // library, so they lock without a provider key (same treatment as MDBList).
   hasDebridKey?: boolean;
+  // Ready-made collection presets; applying one adds a collection doc.
+  presets?: CollectionPreset[];
+  onAddPreset?: ((preset: CollectionPreset) => void) | undefined;
   platform: 'nuvio' | 'stremio';
   ownedOn: boolean;
   hubOn: boolean;
@@ -291,10 +296,44 @@ export function PackLibraryModal({
   // Your own library leads the ready-made packs: Movie Collections and the Hub
   // sit straight after the Bundled packs row, not at the bottom of a long
   // scroll. When no bundled pack matches the search, they lead the list.
-  const renderedGroups = groups
+  const renderedGroups = filter === 'presets' ? [] : groups
     .map((group) => ({ group, packs: shown.filter((pack) => packKind(pack) === group.kind) }))
     .filter((entry) => entry.packs.length > 0);
-  const essentials = showSystemCards ? (
+  const presetSection = filter === 'presets' && presets.length > 0 ? (
+    <section className="pp-section" key="presets">
+      <div className="quick-pack-results-head">
+        <div><span className="setup-kicker">One click</span><strong>Collection presets</strong></div>
+      </div>
+      <p className="pp-section-lede">
+        {setupCopy(
+          'Themed collections built from TMDB. They work with no debrid key: your owned copies still lead, and your other sources fill the rest.',
+          'Themed collections built from TMDB. They work with no debrid key: your owned copies still lead, and your other sources fill the rest.',
+        )}
+      </p>
+      <div className="pp-grid">
+        {presets.map((preset) => (
+          <article className="pp-card pp-card-system" key={preset.id} data-preset={preset.id}>
+            <div className="pp-card-main">
+              <div className="pp-card-cover">
+                <img src={PRESET_COVER[preset.id]} alt="" loading="lazy" />
+              </div>
+              <div className="pp-card-copy">
+                <strong className="pp-card-title">{preset.icon} {preset.title}</strong>
+                <span className="pp-card-counts">{`${preset.folders.length} folders · TMDB`}</span>
+                <small className="pp-card-description">{preset.subtitle}</small>
+              </div>
+            </div>
+            <div className="pp-card-actions">
+              <button type="button" className="pp-add" disabled={!onAddPreset} onClick={() => onAddPreset?.(preset)}>
+                {setupCopy('Add collection', 'Add collection')}
+              </button>
+            </div>
+          </article>
+        ))}
+      </div>
+    </section>
+  ) : null;
+  const essentials = showSystemCards && filter !== 'presets' ? (
     <section className="pp-section" key="essentials">
       <div className="quick-pack-results-head">
         <div><span className="setup-kicker">Your library</span><strong>LeLibrary essentials</strong></div>
@@ -340,7 +379,7 @@ export function PackLibraryModal({
             />
           </div>
           <div className="pp-filters" role="group" aria-label="Filter packs">
-            {[{ id: '', label: 'All' }, ...PACK_FILTERS].map((entry) => (
+            {[{ id: '', label: 'All' }, { id: 'presets', label: 'Presets' }, ...PACK_FILTERS].map((entry) => (
               <button
                 key={entry.id || 'all'} type="button"
                 className={`pp-filter${entry.id === filter ? ' active' : ''}`}
@@ -369,6 +408,7 @@ export function PackLibraryModal({
           <p className="setup-error">Could not load Quick Packs.</p>
         ) : (
           <div className="quick-pack-library-scroll pp-scroll">
+            {presetSection}
             {renderedGroups.map(({ group, packs }, index) => (
               <Fragment key={group.kind}>
                 {index === essentialsIndex && essentials}
@@ -382,6 +422,9 @@ export function PackLibraryModal({
               </Fragment>
             ))}
             {essentialsIndex >= renderedGroups.length && essentials}
+            {filter === 'presets' && presets.length === 0 && (
+              <p className="pp-region">{setupCopy('No presets available.', 'No presets available.')}</p>
+            )}
             {shown.length === 0 && (
               <div className="quick-pack-empty">
                 <strong>No matching packs</strong>

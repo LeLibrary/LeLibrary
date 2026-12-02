@@ -23,6 +23,7 @@ import { regionForLang } from '@/features/setup/full/collections/region';
 import { CollectionCard, MovieCollectionsCard, applyCollectionField } from '@/features/setup/full/collections/CollectionCard';
 import { FolderEditorModal } from '@/features/setup/full/collections/FolderEditorModal';
 import { PackLibraryModal } from '@/features/setup/full/collections/PackLibraryModal';
+import type { CollectionPreset } from '@/features/setup/shared/collection-presets';
 import { useCatalogSources } from '@/features/setup/full/collections/catalog-sources';
 import { NuvioPublicModal } from '@/features/setup/full/NuvioPublicModal';
 import { NO_USER_LISTS, useMdblistLists, userListPickerRows, type UserListsContext } from '@/features/setup/shared/user-lists';
@@ -31,7 +32,7 @@ import { MdblistListsStatus } from '@/features/setup/shared/MdblistListsStatus';
 // Collections studio: the list of Nuvio collections, the Quick Pack launch
 // block and its library, the public Nuvio directory browser, plus the
 // LeLibrary Hub system toggle.
-export function CollectionStudio({ collections, onChange, providerPrefix, platform, packs, onPacks, ownedOn, onToggleOwned, owned = null, onOwned, nuvioToken, savedSetup, lang, hasMdblistKey = false, hideAnime = false, defaultOpenId = null, userLists = NO_USER_LISTS, hasDebridKey = true }: {
+export function CollectionStudio({ collections, onChange, providerPrefix, platform, packs, onPacks, ownedOn, onToggleOwned, owned = null, onOwned, nuvioToken, savedSetup, lang, hasMdblistKey = false, hideAnime = false, defaultOpenId = null, userLists = NO_USER_LISTS, hasDebridKey = true, presets = [], onAddPreset }: {
   collections: CollectionDoc[];
   onChange: (next: CollectionDoc[]) => void;
   providerPrefix: string | null;
@@ -59,6 +60,8 @@ export function CollectionStudio({ collections, onChange, providerPrefix, platfo
   hasMdblistKey?: boolean;
   // A debrid provider is connected: the Hub and Movie Collections need one.
   hasDebridKey?: boolean;
+  presets?: CollectionPreset[];
+  onAddPreset?: ((preset: CollectionPreset) => void) | undefined;
   // Every collection starts closed; tests open one to inspect its tiles.
   defaultOpenId?: string | null;
   // "Your lists" (v6): personal rows a folder can use (shared/user-lists.ts).
@@ -340,6 +343,8 @@ export function CollectionStudio({ collections, onChange, providerPrefix, platfo
         region={region}
         hasMdblistKey={hasMdblistKey}
         hasDebridKey={hasDebridKey}
+        presets={presets}
+        onAddPreset={onAddPreset}
         ownedOn={ownedOn}
         hubOn={hubOn}
         platform={platform}
