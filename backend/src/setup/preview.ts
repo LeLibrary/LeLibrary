@@ -382,6 +382,7 @@ async function buildPreview({ opened, platform, origin, port }: PreviewInput, de
 // ── Live draft preview ──────────────────────────────────────────────────
 
 const crypto = require('crypto') as typeof import('crypto');
+const { KEY_FIELDS } = require('../config/secret-fields.ts');
 
 // A fixed, never-issued setup id for drafts (version 4 shape, all zeros).
 const DRAFT_UUID = '00000000-0000-4000-8000-000000000000';
@@ -406,12 +407,7 @@ const DRAFT_CONNECTIONS = new Set(['simkl', 'anilist']);
 // that can hold someone's credentials (other addons' links included), plus
 // poster/badge links and custom stream links the preview has no use for.
 const SECRET_FIELDS = new Set([
-  ...DRAFT_KEY_SERVICES, 'customAddon1', 'customAddon2', 'customAddon3',
-  'indexer1url', 'indexer1key', 'indexer2url', 'indexer2key',
-  'webdavUrl', 'webdavUser', 'webdavPassword',
-  'altmountUrl', 'altmountApiKey', 'altmountUser', 'altmountPassword',
-  'nzbdavUrl', 'nzbdavApiKey', 'nzbdavUser', 'nzbdavPassword',
-  'stremthruUrl', 'stremthruAuth',
+  ...KEY_FIELDS,
   'keys', 'push', 'watchlist', 'connection', 'pushConn', 'password', 'installToken', 'editToken',
   'customPosterTemplate', 'nuvioBadgeUrl', 'customStreams', 'externalSources',
   'addonUrl', 'manifestUrl', 'transportUrl',

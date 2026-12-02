@@ -29,6 +29,7 @@ import type { ReviewApi } from '../library/review.ts';
 const editSessionsModule = require('../setup/edit-sessions.ts') as EditSessionsApi;
 const oauth = require('../setup/oauth.ts') as OAuthApi;
 const selfhostAccess = require('../platform/selfhost-access.ts') as SelfhostAccessApi;
+const { REVEALABLE_KEY_FIELDS } = require('../config/secret-fields.ts');
 const pendingConnections = require('../setup/pending-connections.ts') as PendingConnectionsApi;
 const { rateLimit } = require('../middleware/rate-limit.ts') as {
   rateLimit: (options?: { windowMs?: number; max?: number; scope?: string }) => any;
@@ -88,35 +89,7 @@ function clientIp(req: Request): string {
 // the reveal route below). This is deliberately a closed list of key-shaped
 // fields: connection objects and anything else sealed in the row can never
 // come back out through it.
-const REVEALABLE_KEY_SERVICES = new Set([
-  'torboxApiKey',
-  'rdApiKey',
-  'adApiKey',
-  'pmApiKey',
-  'dlApiKey',
-  'ocApiKey',
-  'tmdbApiKey',
-  'tvdbApiKey',
-  'omdbKey',
-  'mdblistKey',
-  'erdbToken',
-  'rpdbKey',
-  'fanartKey',
-  'postersPlusUrl',
-  // Connection fields for WebDAV-backed services. They are owner-only and
-  // password-protected like the keys; the modal uses them to open pre-filled.
-  // Their passwords stay sealed and are never revealable.
-  'webdavUrl',
-  'webdavUser',
-  'altmountUrl',
-  'altmountApiKey',
-  'altmountUser',
-  'nzbdavUrl',
-  'nzbdavApiKey',
-  'nzbdavUser',
-  'stremthruUrl',
-  'stremthruAuth',
-]);
+const REVEALABLE_KEY_SERVICES = REVEALABLE_KEY_FIELDS;
 
 // Pure decision step for key reveal, exported for unit tests. Returns the
 // value only when the setup is password-protected (on a passwordless setup

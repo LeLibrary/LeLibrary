@@ -6,6 +6,7 @@ const express = require('express');
 const fs = require('fs');
 const crypto = require('crypto');
 const { MAX_UPSTREAM_BYTES: NUVIO_COMMUNITY_MAX_BYTES, listParams: nuvioCommunityListParams, failurePayload: nuvioCommunityFailurePayload, compactListPayload: compactNuvioCommunityList } = require('../catalog/nuvio-community.ts');
+const { KEY_FIELDS } = require('../config/secret-fields.ts');
 
 const WEBSITE_DIR = path.resolve(__dirname, '..', '..', '..', 'website');
 const PUBLIC_DIR = path.join(WEBSITE_DIR, 'public');
@@ -459,7 +460,6 @@ function createWebRoutes(resolveConfig: any, options: any = {}): Router {
   // hand out debrid keys. Operators who keep their instance private can set
   // SELFHOST_CONFIGS_SECRET in .env and send it as the `x-selfhost-secret`
   // header to get full configs (including keys) back.
-  const KEY_FIELDS = ['torboxApiKey', 'rdApiKey', 'adApiKey', 'pmApiKey', 'dlApiKey', 'ocApiKey', 'tmdbApiKey', 'erdbToken', 'rpdbKey', 'fanartKey', 'omdbKey', 'mdblistKey', 'webdavUrl', 'webdavUser', 'webdavPassword', 'altmountUrl', 'altmountApiKey', 'altmountUser', 'altmountPassword', 'nzbdavUrl', 'nzbdavApiKey', 'nzbdavUser', 'nzbdavPassword', 'stremthruUrl', 'stremthruAuth'];
   function selfhostAuthorized(req: any) {
     return selfhostAccess.authorized(req);
   }

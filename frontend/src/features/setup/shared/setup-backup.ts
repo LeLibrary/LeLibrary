@@ -6,6 +6,7 @@ import { snapshotFromSaved, snapshotToFullDraft, snapshotToPartialDraft, type Ti
 import { saveQuickDraft } from '@/features/setup/quick/quick-draft';
 import { savePartialDraft } from '@/features/setup/partial/partial-draft';
 import { saveFullDraft } from '@/features/setup/full/full-draft';
+import { KEY_FIELDS } from '@/features/setup/shared/secret-fields';
 
 export const BACKUP_FORMAT = 'lelibrary-setup-backup';
 export const BACKUP_VERSION = 1;
@@ -20,6 +21,7 @@ export interface SetupBackup {
   config: Record<string, unknown>;
 }
 
+const SECRET_NAMES: ReadonlySet<string> = new Set(KEY_FIELDS);
 const SECRET_FIELD = /(?:api)?key$|token$|secret|password|session|credential/i;
 
 function stripSecrets(value: unknown): unknown {
@@ -27,7 +29,7 @@ function stripSecrets(value: unknown): unknown {
   if (!value || typeof value !== 'object') return value;
   const out: Record<string, unknown> = {};
   for (const [field, inner] of Object.entries(value as Record<string, unknown>)) {
-    if (SECRET_FIELD.test(field)) continue;
+    if (SECRET_NAMES.has(field) || SECRET_FIELD.test(field)) continue;
     out[field] = stripSecrets(inner);
   }
   return out;

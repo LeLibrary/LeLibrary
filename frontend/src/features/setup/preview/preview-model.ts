@@ -1,5 +1,6 @@
 import { apiClient } from '@/api/client';
 import { cleanExcludeCategories } from '@/features/setup/shared/content-filters';
+import { KEY_FIELDS } from '@/features/setup/shared/secret-fields';
 
 // Setup Preview data and the pure rules behind the Nuvio replica. The layout
 // (rows, order, collections, folders, covers) comes from
@@ -117,13 +118,7 @@ export function previewSourceMode(input: { saved: boolean; dirty: boolean; hasDr
 // Never sent in a draft, at any depth (mirrors the server's draftConfig):
 // keys, logins, links that can carry someone's credentials.
 const SECRET_FIELDS = new Set([
-  'torboxApiKey', 'rdApiKey', 'adApiKey', 'pmApiKey', 'dlApiKey', 'ocApiKey', 'tmdbApiKey', 'tvdbApiKey', 'omdbKey', 'mdblistKey',
-  'erdbToken', 'rpdbKey', 'fanartKey', 'postersPlusUrl', 'customAddon1', 'customAddon2', 'customAddon3',
-  'indexer1url', 'indexer1key', 'indexer2url', 'indexer2key',
-  'webdavUrl', 'webdavUser', 'webdavPassword',
-  'altmountUrl', 'altmountApiKey', 'altmountUser', 'altmountPassword',
-  'nzbdavUrl', 'nzbdavApiKey', 'nzbdavUser', 'nzbdavPassword',
-  'stremthruUrl', 'stremthruAuth',
+  ...KEY_FIELDS,
   'keys', 'push', 'watchlist', 'connection', 'pushConn', 'password',
   'installToken', 'editToken', 'customPosterTemplate', 'nuvioBadgeUrl', 'customStreams',
   'externalSources', 'addonUrl', 'manifestUrl', 'transportUrl',
