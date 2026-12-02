@@ -125,6 +125,14 @@ export const COLLECTION_PRESETS: CollectionPreset[] = [
   },
 ];
 
+// Preset folders use Nuvio's native TMDB sources. Stremio, StreamUp and
+// Jellyfin read Stremio catalogues instead: a preset saved there produces an
+// empty collection that silently shows nothing. Be honest about that instead
+// of offering a button that cannot work (2026-12-02 review, 3.4).
+export function isPresetSupported(platform: string): boolean {
+  return platform === 'nuvio';
+}
+
 export const PRESET_COVER: Record<string, string> = Object.fromEntries(COLLECTION_PRESETS.map((preset) => [preset.id, cover(preset.id)]));
 export const PRESET_GIF: Record<string, string> = Object.fromEntries(COLLECTION_PRESETS.map((preset) => [preset.id, focus(preset.id)]));
 
@@ -137,12 +145,14 @@ export function applyCollectionPreset(preset: CollectionPreset, existing: Collec
   const folders: FolderDoc[] = preset.folders.map((folder) => ({
     id: `folder-${id}-${folder.id}`,
     title: folder.title,
-    tileShape: 'LANDSCAPE',
+    tileShape: 'PORTRAIT',
     hideTitle: false,
     coverImageUrl: cover(preset.id),
     focusGifEnabled: true,
     focusGifUrl: focus(preset.id),
-    heroBackdropUrl: cover(preset.id),
+    // The cover is a 300x400 portrait; the hero is 1280x720. Stretching the
+    // cover there made every preset card look broken.
+    heroBackdropUrl: backdrop(preset.id),
     catalogSources: [],
     nativeSources: folder.sources,
   }));

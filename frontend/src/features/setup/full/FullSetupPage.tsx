@@ -41,7 +41,7 @@ import { contentFilterSummaryParts } from '@/features/setup/shared/content-filte
 import { EMPTY_LIBRARY_ROWS, withLibraryRowNames, type LibraryRowsDraft } from '@/features/setup/shared/library-rows';
 import { folderSourceCount, hubPrefix, normalizeHomeOrder, ownedFranchiseMarker, OWNED_DEFAULT_TITLE, type CollectionDoc, type HomeRowDoc } from '@/features/setup/shared/collection-doc';
 import { CollectionStudio } from '@/features/setup/full/collections/CollectionStudio';
-import { COLLECTION_PRESETS, applyCollectionPreset } from '@/features/setup/shared/collection-presets';
+import { COLLECTION_PRESETS, applyCollectionPreset, isPresetSupported } from '@/features/setup/shared/collection-presets';
 import { DestinationStep } from '@/features/setup/full/DestinationStep';
 import { ReviewStep } from '@/features/setup/full/ReviewStep';
 import { CreatingSetup } from '@/features/setup/shared/CreatingSetup';
@@ -658,8 +658,8 @@ export function FullSetupPage({ edit, previewOpen }: { edit?: EditMode; previewO
             hideAnime={meta.hideAnime === true}
             hasMdblistKey={Boolean((keys.mdblistKey ?? '').trim()) || Boolean(edit?.savedServices.includes('mdblistKey'))}
             hasDebridKey={hasDebridKey}
-            presets={COLLECTION_PRESETS}
-            onAddPreset={(preset) => setCollections((rows) => applyCollectionPreset(preset, rows))}
+            presets={isPresetSupported(platform) ? COLLECTION_PRESETS : []}
+            onAddPreset={isPresetSupported(platform) ? (preset) => setCollections((rows) => applyCollectionPreset(preset, rows)) : undefined}
             userLists={userLists}
             nuvioToken={pushConn?.platform === 'nuvio' ? pushConn.nuvioToken ?? null : null}
             {...(edit && edit.savedAccount && edit.editToken ? { savedSetup: { uuid: edit.uuid, editToken: edit.editToken } } : {})}

@@ -24,7 +24,7 @@ import {
   visibleFolders,
 } from '@/features/setup/full/collections/pack-picker-model';
 import { regionName } from '@/features/setup/full/collections/region';
-import { PRESET_COVER, type CollectionPreset } from '@/features/setup/shared/collection-presets';
+import { PRESET_COVER, isPresetSupported, type CollectionPreset } from '@/features/setup/shared/collection-presets';
 import { setupCopy } from '@/features/setup/shared/setup-copy';
 
 const MDBLIST_NOTE = 'Add your MDBList key in Optional list sources to use this';
@@ -117,6 +117,7 @@ export function PackLibraryModal({
     }
   }
 
+  const presetsSupported = isPresetSupported(platform);
   const showSystemCards = platform !== 'stremio' && (!filter) &&
     (!needle || 'lelibrary movie collections hub your library franchises movies shows'.includes(needle));
 
@@ -305,9 +306,12 @@ export function PackLibraryModal({
         <div><span className="setup-kicker">One click</span><strong>Collection presets</strong></div>
       </div>
       <p className="pp-section-lede">
-        {setupCopy(
+        {presetsSupported ? setupCopy(
           'Themed collections built from TMDB. They work with no debrid key: your owned copies still lead, and your other sources fill the rest.',
           'Themed collections built from TMDB. They work with no debrid key: your owned copies still lead, and your other sources fill the rest.',
+        ) : setupCopy(
+          'Presets build Nuvio Home rows. Other clients cannot show them, so they are not offered here.',
+          'Presets build Nuvio Home rows. Other clients cannot show them, so they are not offered here.',
         )}
       </p>
       <div className="pp-grid">
@@ -324,7 +328,7 @@ export function PackLibraryModal({
               </div>
             </div>
             <div className="pp-card-actions">
-              <button type="button" className="pp-add" disabled={!onAddPreset} onClick={() => onAddPreset?.(preset)}>
+              <button type="button" className="pp-add" disabled={!onAddPreset || !presetsSupported} onClick={() => onAddPreset?.(preset)}>
                 {setupCopy('Add collection', 'Add collection')}
               </button>
             </div>
@@ -384,6 +388,10 @@ export function PackLibraryModal({
                 key={entry.id || 'all'} type="button"
                 className={`pp-filter${entry.id === filter ? ' active' : ''}`}
                 aria-pressed={entry.id === filter}
+                disabled={entry.id === 'presets' && !presetsSupported}
+                title={entry.id === 'presets' && !presetsSupported
+                  ? setupCopy('Nuvio only', 'Nuvio only')
+                  : undefined}
                 onClick={() => setFilter(entry.id)}
               >
                 {entry.label}
@@ -423,7 +431,9 @@ export function PackLibraryModal({
             ))}
             {essentialsIndex >= renderedGroups.length && essentials}
             {filter === 'presets' && presets.length === 0 && (
-              <p className="pp-region">{setupCopy('No presets available.', 'No presets available.')}</p>
+              <p className="pp-region">{presetsSupported
+                ? setupCopy('No presets available.', 'No presets available.')
+                : setupCopy('Presets are only available on Nuvio.', 'Presets are only available on Nuvio.')}</p>
             )}
             {shown.length === 0 && (
               <div className="quick-pack-empty">

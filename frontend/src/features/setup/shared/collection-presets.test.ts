@@ -2,7 +2,7 @@ import { describe, expect, it } from 'vitest';
 import fs from 'node:fs';
 import path from 'node:path';
 import {
-  COLLECTION_PRESETS, PRESET_COVER, PRESET_GIF, applyCollectionPreset,
+  COLLECTION_PRESETS, PRESET_COVER, PRESET_GIF, applyCollectionPreset, isPresetSupported,
 } from '@/features/setup/shared/collection-presets';
 import { EMPTY_LIBRARY_ROWS } from '@/features/setup/shared/library-rows';
 
@@ -72,5 +72,17 @@ describe('collection presets', () => {
     expect(collection.backdropUrl).toBe(`/collection-assets/collections/presets/backdrops/${anime.id}.jpg`);
     expect(applyCollectionPreset(anime, next)).toBe(next);
     expect(EMPTY_LIBRARY_ROWS).toBeDefined();
+  });
+
+  it('only claims to work on Nuvio, where native TMDB sources resolve', () => {
+    expect(isPresetSupported('nuvio')).toBe(true);
+    expect(isPresetSupported('stremio')).toBe(false);
+  });
+
+  it('uses the 16:9 backdrop for folder heroes and portrait tiles for portrait art', () => {
+    const anime = COLLECTION_PRESETS.find((preset) => preset.id === 'anime-lovers')!;
+    const folder = applyCollectionPreset(anime, [])[0]!.folders[0]!;
+    expect(folder.heroBackdropUrl).toBe(`/collection-assets/collections/presets/backdrops/${anime.id}.jpg`);
+    expect(folder.tileShape).toBe('PORTRAIT');
   });
 });
