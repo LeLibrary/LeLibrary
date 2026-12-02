@@ -545,8 +545,10 @@ line back and restart.
 ## Debrid-Link
 
 Debrid-Link is a debrid service: its seedbox holds your torrents and its
-downloader generates links for supported file hosts. There is no Usenet side,
-so a Debrid-Link library is torrents only.
+downloader generates links for supported file hosts. Both are listed in your
+library: torrents as they arrive, and every unlocked downloader link as a
+single file. There is no Usenet side. A downloader link whose CDN URL expired
+is renewed automatically when you play it.
 
 1. If you do not have an account, create one at
    <https://debrid-link.com/id/bQvFn>. Then open

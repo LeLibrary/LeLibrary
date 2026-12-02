@@ -264,6 +264,9 @@ async function handleStream(req: any, res: any, deps: StreamDeps): Promise<void>
     const noticeConfig = active.length > 0 ? config : { ...config, streamNotices: 'off' };
     const noticed  = await applyStreamNotices(streams, { config: noticeConfig, tmdbApiKey, tmdbId, type: buildType });
     markClientIntegrationStage(req, 'notices');
+    // Library ids had no result line at all, which made "no streams in this
+    // client" impossible to diagnose from the logs (the tt path logs below).
+    console.log(`[Stream] ${id} → ${noticed.length} streams (${streams.length} owned)`);
 
     const result  = { streams: noticed };
     // Don't cache hollow results for the full TTL: a provider blip (e.g. TorBox

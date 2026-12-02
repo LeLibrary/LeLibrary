@@ -1,6 +1,8 @@
 // Debrid-Link API v2 (https://debrid-link.com/api/v2). It is a debrid
-// service: torrents through a seedbox plus hoster link generation. There is
-// no Usenet/NZB side, so a Debrid-Link library is torrents only.
+// service with two halves: torrents in a seedbox (`/seedbox/*`) and unlocked
+// hoster links in the Downloader (`/downloader/*`). Both belong in the
+// library: a Downloader link is the equivalent of a TorBox web download.
+// There is no Usenet/NZB side.
 //
 // Auth is `Authorization: Bearer <private API key or OAuth access token>`.
 // Responses are `{ success: true, value, pagination? }`; an error is
@@ -36,6 +38,21 @@ interface DlFile {
   size?: unknown;
   downloadUrl?: unknown;
   downloadPercent?: unknown;
+}
+
+// A Downloader entry: one unlocked hoster link. `downloadUrl` expires; the
+// original `url` is what re-adds it. `isProcessing` means Debrid-Link is still
+// working on the file, so it cannot play yet.
+interface DlLink {
+  id?: unknown;
+  name?: unknown;
+  url?: unknown;
+  downloadUrl?: unknown;
+  created?: unknown;
+  size?: unknown;
+  expired?: unknown;
+  isProcessing?: unknown;
+  host?: unknown;
 }
 
 function dlText(value: unknown): string {
@@ -93,13 +110,27 @@ function completeTorrent(torrent: DlTorrent): boolean {
   return READY_STATUS.has(Number(torrent.status));
 }
 
+// Downloader entries share the `source: 'debridlink'` tag with torrents, so
+// the item id marks which endpoint owns it. The raw provider id stays intact
+// after the prefix, so files and playback can ask for exactly that entry.
+const WEB_PREFIX = 'web:';
+function webItemId(id: unknown): string {
+  return `${WEB_PREFIX}${String(id || '')}`;
+}
+function webLinkId(itemId: unknown): string | null {
+  const raw = String(itemId || '');
+  if (!raw.startsWith(WEB_PREFIX)) return null;
+  const id = raw.slice(WEB_PREFIX.length);
+  return id || null;
+}
+
 function createdIso(value: unknown): string | undefined {
   const seconds = Number(value);
   if (!Number.isFinite(seconds) || seconds <= 0) return undefined;
   return new Date(seconds * 1000).toISOString();
 }
 
-async function getDebridLinkDownloads(apiKey: string, request: DlRequest = dlRequest): Promise<any[]> {
+async function listDebridLinkTorrents(apiKey: string, request: DlRequest): Promise<any[]> {
   const items: any[] = [];
   let page = 0;
   for (let guard = 0; guard < MAX_PAGES; guard += 1) {
@@ -129,15 +160,74 @@ async function getDebridLinkDownloads(apiKey: string, request: DlRequest = dlReq
     if (!pagination || !Number.isFinite(next) || next < 0 || rows.length === 0) break;
     page = next;
   }
-  console.log(`[DebridLink] Downloads: ${items.length} items`);
   return items;
+}
+
+// Downloader links are single files (a hoster link already resolves to one
+// file), so each entry is one library item. A link Debrid-Link is still
+// processing cannot play yet, so it waits for a later scan, exactly like a
+// torrent that has not finished downloading.
+function webLinkItem(link: DlLink): any | null {
+  const id = String(link?.id || '').trim();
+  const name = String(link?.name || '').trim();
+  if (!id || !name) return null;
+  if (link.isProcessing === true) return null;
+  return {
+    id: webItemId(id),
+    name,
+    filename: name,
+    size: Number(link.size) || 0,
+    source: 'debridlink',
+    download_state: 'completed',
+    download_finished: true,
+    created_at: createdIso(link.created),
+  };
+}
+
+async function listDebridLinkWebLinks(apiKey: string, request: DlRequest): Promise<any[]> {
+  const items: any[] = [];
+  let page = 0;
+  for (let guard = 0; guard < MAX_PAGES; guard += 1) {
+    const { data, pagination, error, status } = await request(apiKey, 'GET', '/downloader/list', {
+      params: { page, perPage: 100 },
+    });
+    if (error) throw dlError('web downloads scan failed', error, status);
+    const rows: DlLink[] = Array.isArray(data) ? data : [];
+    for (const link of rows) {
+      const item = webLinkItem(link);
+      if (item) items.push(item);
+    }
+    const next = pagination ? Number(pagination.next) : -1;
+    if (!pagination || !Number.isFinite(next) || next < 0 || rows.length === 0) break;
+    page = next;
+  }
+  return items;
+}
+
+async function getDebridLinkDownloads(apiKey: string, request: DlRequest = dlRequest): Promise<any[]> {
+  const torrents = await listDebridLinkTorrents(apiKey, request);
+  // A Downloader outage must not hide the seedbox, but a rejected key still
+  // has to propagate so the provider guard can park it.
+  let web: any[] = [];
+  try {
+    web = await listDebridLinkWebLinks(apiKey, request);
+  } catch (err: any) {
+    if (/authentication failed/i.test(String(err?.message || ''))) throw err;
+    console.warn(`[DebridLink] web downloads skipped: ${err?.message || 'failed'}`);
+  }
+  console.log(`[DebridLink] Downloads: ${torrents.length} torrents + ${web.length} web downloads`);
+  return [...torrents, ...web];
 }
 
 // One torrent's full file list. The meta prefetch and the stream request ask
 // for the same title close together, so the answer is shared for a minute:
 // Debrid-Link rate-limits, and a new file appears on the next request anyway.
 const torrentCache = new Map<string, Promise<DlTorrent | null>>();
+// Same for one Downloader entry (files + play link come from one call).
+const webCache = new Map<string, Promise<DlLink | null>>();
 const TORRENT_CACHE_MS = 60_000;
+
+
 
 async function fetchDebridLinkTorrent(apiKey: string, itemId: string, request: DlRequest = dlRequest): Promise<DlTorrent | null> {
   const cacheKey = `${apiKey}:${itemId}`;
@@ -164,10 +254,41 @@ function readyFile(file: DlFile): boolean {
   return Boolean(file && file.id && file.downloadUrl && Number(file.downloadPercent) === 100);
 }
 
+// One Downloader entry, cached for a minute like the torrent lookup.
+async function fetchDebridLinkWebLink(apiKey: string, linkId: string, request: DlRequest = dlRequest): Promise<DlLink | null> {
+  const cacheKey = `${apiKey}:${linkId}`;
+  if (request === dlRequest) {
+    const hit = webCache.get(cacheKey);
+    if (hit) return hit;
+  }
+  const pending = (async (): Promise<DlLink | null> => {
+    const { data, error, status } = await request(apiKey, 'GET', '/downloader/list', {
+      params: { ids: String(linkId), perPage: 20 },
+    });
+    if (error) throw dlError('web download lookup failed', error, status);
+    const rows: DlLink[] = Array.isArray(data) ? data : [];
+    return rows.find((row) => String(row?.id) === String(linkId)) || rows[0] || null;
+  })();
+  if (request === dlRequest) {
+    webCache.set(cacheKey, pending);
+    setTimeout(() => { if (webCache.get(cacheKey) === pending) webCache.delete(cacheKey); }, TORRENT_CACHE_MS).unref?.();
+  }
+  try { return await pending; } catch (err) { webCache.delete(cacheKey); throw err; }
+}
+
 // `/seedbox/list?ids=<id>` returns every file of the torrent even when the
 // account view would collapse a large torrent into a ZIP. Only files that are
-// themselves complete have a usable downloadUrl.
+// themselves complete have a usable downloadUrl. A Downloader entry is a
+// single ready file already.
 async function getDebridLinkFiles(apiKey: string, itemId: string, request: DlRequest = dlRequest): Promise<any[]> {
+  const linkId = webLinkId(itemId);
+  if (linkId) {
+    const link = await fetchDebridLinkWebLink(apiKey, linkId, request);
+    if (!link || link.isProcessing === true) return [];
+    const name = String(link.name || '');
+    if (!name) return [];
+    return [{ id: String(link.id), name, size: Number(link.size) || 0 }];
+  }
   const torrent = await fetchDebridLinkTorrent(apiKey, itemId, request);
   const files: DlFile[] = Array.isArray(torrent?.files) ? torrent.files as DlFile[] : [];
   return files
@@ -179,8 +300,35 @@ async function getDebridLinkFiles(apiKey: string, itemId: string, request: DlReq
     }));
 }
 
+function absoluteUrl(value: unknown): string | null {
+  const raw = String(value || '').trim();
+  if (!raw) return null;
+  return /^https?:\/\//i.test(raw) ? raw : `https://${raw}`;
+}
+
+// A Downloader link's `downloadUrl` expires; the entry keeps the hoster `url`,
+// and the documented way to get a working link again is `/downloader/add`.
+async function refreshDebridLinkWebLink(apiKey: string, link: DlLink, request: DlRequest): Promise<string | null> {
+  const source = absoluteUrl(link.url);
+  if (!source) return null;
+  const { data, error, status } = await request(apiKey, 'POST', '/downloader/add', { form: { url: source } });
+  if (error) throw dlError('web download refresh failed', error, status);
+  const value = Array.isArray(data) ? data[0] : data;
+  return absoluteUrl(value && (value as DlLink).downloadUrl);
+}
+
 // Debrid-Link hands out a direct CDN link per file; no unrestrict round trip.
 async function getDebridLinkStreamLink(apiKey: string, itemId: string, fileId: string, request: DlRequest = dlRequest): Promise<string | null> {
+  const linkId = webLinkId(itemId);
+  if (linkId) {
+    const link = await fetchDebridLinkWebLink(apiKey, linkId, request);
+    if (!link || link.isProcessing === true) return null;
+    if (link.expired !== true) {
+      const direct = absoluteUrl(link.downloadUrl);
+      if (direct) return direct;
+    }
+    return refreshDebridLinkWebLink(apiKey, link, request);
+  }
   const torrent = await fetchDebridLinkTorrent(apiKey, itemId, request);
   const files: DlFile[] = Array.isArray(torrent?.files) ? torrent.files as DlFile[] : [];
   const file = files.find((entry) => readyFile(entry) && String(entry.id) === String(fileId))
@@ -201,7 +349,18 @@ async function debridLinkProbe(apiKey: string, request: DlRequest = dlRequest): 
   const head = rows[0] ? `${rows[0].id}:${rows[0].status}:${rows[0].downloadPercent}` : '-';
   const tail = rows[rows.length - 1] ? `${rows[rows.length - 1].id}:${rows[rows.length - 1].status}:${rows[rows.length - 1].downloadPercent}` : '-';
   const pages = pagination && pagination.pages != null ? String(pagination.pages) : String(rows.length);
-  return `${pages}|${head}|${tail}`;
+  // Downloader additions must trigger a resync too, otherwise a new web
+  // download waits for the normal cadence.
+  let web = '-';
+  try {
+    const reply = await request(apiKey, 'GET', '/downloader/list', { params: { page: 0, perPage: 20 } });
+    if (reply.error) throw dlError('web downloads probe failed', reply.error, reply.status);
+    const links: DlLink[] = Array.isArray(reply.data) ? reply.data : [];
+    const webPages = reply.pagination && reply.pagination.pages != null ? String(reply.pagination.pages) : String(links.length);
+    const webHead = links[0] ? `${links[0].id}:${links[0].created}` : '-';
+    web = `${webPages}|${webHead}`;
+  } catch { /* no downloader access on this account: seedbox signature stands */ }
+  return `${pages}|${head}|${tail}|${web}`;
 }
 
 // Verification for the setup page: /account/infos answers with the account on
