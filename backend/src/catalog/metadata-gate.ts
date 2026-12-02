@@ -19,10 +19,17 @@ export interface MetadataGateApi {
   hasMetadata: (input: MetadataGateInput) => boolean;
 }
 
+// Sources that play without a debrid provider: Easynews streams come straight
+// from the user's Usenet subscription, so those setups still need catalogues
+// and title pages even though they own nothing in a debrid cloud.
+const NON_DEBRID_SOURCES = new Set(['easynewsplus', 'easynewspp']);
+
 function hasMetadata({ config, activeProviders = 0, customStreams = false }: MetadataGateInput): boolean {
   if (!config || !config.tmdbApiKey) return false;
   if (config.nuvioUsenet === true) return true;
-  return activeProviders > 0 || customStreams;
+  if (activeProviders > 0 || customStreams) return true;
+  const sources = Array.isArray(config.streamAddons) ? config.streamAddons : [];
+  return sources.some((id: unknown) => NON_DEBRID_SOURCES.has(String(id)));
 }
 
 module.exports = { hasMetadata } satisfies MetadataGateApi;

@@ -16,6 +16,9 @@ const axios = require('axios');
 const streamCache = require('../runtime/cache.ts');
 const { fetchAioStreams } = require('./aiostreams.ts');
 const { hitMatchesTitle } = require('./indexers/title-match.ts');
+const {
+  EASYNEWS_PLUS_HOST, EASYNEWS_PLUS_PLUS_HOST, easynewsPlusUrl, easynewsPlusPlusUrl,
+} = require('./easynews.ts');
 
 const SERVICE_NAMES = {
   torbox: 'torbox',
@@ -267,6 +270,37 @@ const ADDONS = {
       return { encoded_user_data: base64Url(JSON.stringify(cfg)) };
     },
   },
+  // Easynews+ / Easynews++: Usenet streaming from an Easynews account, with no
+  // debrid provider involved. The login is sealed in the keys and the whole
+  // configuration lives in the manifest URL built here (streams/easynews.ts).
+  easynewsplus: {
+    name: 'Easynews+',
+    logo: '/addon-logos/easynews.png',
+    baseUrl: EASYNEWS_PLUS_HOST,
+    supportedServices: [],
+    providerIndependent: true,
+    buildConfigUrls(config: any) {
+      const url = easynewsPlusUrl(config);
+      return url ? [url] : [];
+    },
+    buildConfigUrl(config: any) {
+      return easynewsPlusUrl(config) || `${EASYNEWS_PLUS_HOST}/manifest.json`;
+    },
+  },
+  easynewspp: {
+    name: 'Easynews++',
+    logo: '/addon-logos/easynews.png',
+    baseUrl: EASYNEWS_PLUS_PLUS_HOST,
+    supportedServices: [],
+    providerIndependent: true,
+    buildConfigUrls(config: any) {
+      const url = easynewsPlusPlusUrl(config);
+      return url ? [url] : [];
+    },
+    buildConfigUrl(config: any) {
+      return easynewsPlusPlusUrl(config) || `${EASYNEWS_PLUS_PLUS_HOST}/manifest.json`;
+    },
+  },
   jackettio: {
     name: 'Jackettio',
     logo: 'https://raw.githubusercontent.com/Jackett/Jackett/bbea5febd623f6e536e11aa1fa8d6674d8d4043f/src/Jackett.Common/Content/jacket_medium.png',
@@ -290,6 +324,8 @@ const ADDON_LIST = [
   { id: 'meteor',       name: 'Meteor',       logo: ADDONS.meteor.logo,       desc: 'Torrent and debrid streams, plus Usenet with TorBox Pro.', kind: 'community' },
   { id: 'mediafusion',  name: 'MediaFusion',  logo: ADDONS.mediafusion.logo,  desc: 'Universal streams for movies, series and anime.', kind: 'community' },
   { id: 'jackettio',    name: 'Jackettio',    logo: ADDONS.jackettio.logo,    desc: 'Extra tracker results, configured with your existing debrid account.', kind: 'community' },
+  { id: 'easynewsplus', name: 'Easynews+',    logo: '/addon-logos/easynews.png', desc: 'Usenet search and streams from your Easynews account.', kind: 'usenet' },
+  { id: 'easynewspp',   name: 'Easynews++',   logo: '/addon-logos/easynews.png', desc: 'Easynews with strict title matching, quality sorting and language tags.', kind: 'usenet' },
 ];
 
 // No hard caps: the resolution filter and total cap in discovery.js handle
@@ -326,6 +362,10 @@ async function fetchAddonStreams(addonId: any, config: any, type: any, ttId: any
       ...s,
       _sourceAddon: addon.name,
       _sourceAddonId: addonId,
+      // A provider-independent source (Easynews) is its own badge: there is no
+      // debrid account to label it with, and its links are available on demand,
+      // so "Strictly cached" must keep them.
+      ...(addon.providerIndependent ? { _debridProviderId: addonId, isCached: true } : {}),
       name: s.name ? `${s.name}` : addon.name,
       description: s.description ? `${s.description}\n⚡ ${addon.name}` : `⚡ ${addon.name}`,
     }));

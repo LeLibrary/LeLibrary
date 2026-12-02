@@ -570,6 +570,11 @@ export function FullSetupPage({ edit, previewOpen }: { edit?: EditMode; previewO
               open={marketplaceOpen} onClose={() => setMarketplaceOpen(false)}
               selected={addons} onChange={setAddons}
               boxes={customIndexers} onAddBox={indexerBoxActions.add} onRemoveBox={indexerBoxActions.remove}
+              easynews={{
+                user: keys.easynewsUser ?? '',
+                password: keys.easynewsPass ?? '',
+                onSave: (user, pass) => setKeys((prev) => ({ ...prev, easynewsUser: user, ...(pass ? { easynewsPass: pass } : {}) })),
+              }}
               custom={customAddons} onAddCustom={customAddonActions.add} onRemoveCustom={customAddonActions.remove}
               onBoxOptionProp={(id, patch) => setCustomIndexers((rows) => rows.map((row) => (row.id === id ? { ...row, ...patch } : row)))}
             />

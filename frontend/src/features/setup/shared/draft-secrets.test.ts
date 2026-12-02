@@ -46,6 +46,8 @@ const KEYS: Required<SetupKeysDraft> = {
   nzbdavPassword: 'SECRET-nzpass-oooo',
   stremthruUrl: 'https://stremthru.example/SECRET-sturl-pppp',
   stremthruAuth: 'SECRET-stauth-rrrr',
+  easynewsUser: 'SECRET-easynews-user-ssss',
+  easynewsPass: 'SECRET-easynews-pass-tttt',
 };
 
 const WATCHLIST = {

@@ -136,6 +136,10 @@ test('Marketplace lists the native sources with kinds', () => {
     assert.ok(streamAddons.ADDON_LIST.some((a) => a.id === id && a.kind === 'native'), id);
   }
   assert.ok(streamAddons.ADDON_LIST.every((a) => a.kind !== 'builtin'));
+  // Easynews is a Usenet source: it needs its own login, not a debrid key.
+  for (const id of ['easynewsplus', 'easynewspp']) {
+    assert.ok(streamAddons.ADDON_LIST.some((a) => a.id === id && a.kind === 'usenet'), id);
+  }
   assert.ok(streamAddons.ADDON_LIST.some((a) => a.id === 'torrentio' && a.kind === 'community'));
   assert.deepEqual(streamAddons.NATIVE_INDEXER_IDS, ['piratebay', 'yts', 'nyaa', 'therarbg', 'limetorrents', 'bitdig', 'torrentdownloads']);
   assert.equal(streamAddons.indexerBoxSlot('indexer-2'), 2);

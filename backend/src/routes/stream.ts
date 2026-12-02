@@ -134,7 +134,10 @@ async function handleStream(req: any, res: any, deps: StreamDeps): Promise<void>
   const { tmdbApiKey, lang = 'en-US', customStreams } = config;
   const active = providers.activeProviders(config);
   const customEnabled = hasCustomStreams(customStreams);
-  if ((!tmdbApiKey || active.length === 0) && !customEnabled) return res.json({ streams: [] });
+  // A setup with no debrid provider can still play through Easynews (Usenet),
+  // which needs no provider key, only the sealed Easynews login.
+  const easynewsEnabled = require('../streams/easynews.ts').hasEasynewsSource(config);
+  if ((!tmdbApiKey || active.length === 0) && !customEnabled && !easynewsEnabled) return res.json({ streams: [] });
 
   const { type, id } = req.params;
   if (!id.startsWith('torbox:') && !id.startsWith('tt') && !id.startsWith('kitsu:')) {

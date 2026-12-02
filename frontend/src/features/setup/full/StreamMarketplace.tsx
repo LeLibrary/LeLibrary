@@ -1,4 +1,4 @@
-import { useMemo, useState } from 'react';
+import { useEffect, useMemo, useState } from 'react';
 import { Modal } from '@/features/setup/shared/Modal';
 import { setupCopy } from '@/features/setup/shared/setup-copy';
 import { useFeatures } from '@/features/site/site-hooks';
@@ -12,7 +12,7 @@ export interface MarketplaceSource {
   name: string;
   logo: string;
   desc: string;
-  kind: 'native' | 'community';
+  kind: 'native' | 'community' | 'usenet';
 }
 
 export const MARKETPLACE_SOURCES: MarketplaceSource[] = [
@@ -29,16 +29,20 @@ export const MARKETPLACE_SOURCES: MarketplaceSource[] = [
   { id: 'meteor', name: 'Meteor', logo: '/addon-logos/meteor.png', desc: 'Torrent and debrid streams, plus Usenet with TorBox Pro.', kind: 'community' },
   { id: 'mediafusion', name: 'MediaFusion', logo: '/addon-logos/mediafusion.png', desc: 'Movies, series and anime coverage.', kind: 'community' },
   { id: 'jackettio', name: 'Jackettio', logo: '/addon-logos/jackettio.png', desc: 'Extra tracker results through debrid.', kind: 'community' },
+  { id: 'easynewsplus', name: 'Easynews+', logo: '/addon-logos/easynews.png', desc: 'Searches your Easynews account and plays its Usenet streams. No debrid needed.', kind: 'usenet' },
+  { id: 'easynewspp', name: 'Easynews++', logo: '/addon-logos/easynews.png', desc: 'Easynews with strict title matching, quality sorting and language tags.', kind: 'usenet' },
 ];
 
 const KIND_LABEL: Record<MarketplaceSource['kind'], string> = {
   native: 'Public index',
   community: 'Community',
+  usenet: 'Usenet',
 };
 
 const GROUPS: { kind: MarketplaceSource['kind']; title: string; note: string }[] = [
   { kind: 'native', title: 'Public indexes', note: 'No account needed' },
   { kind: 'community', title: 'Community addons', note: 'Third-party addons' },
+  { kind: 'usenet', title: 'Usenet sources', note: 'Your Easynews account, no debrid needed' },
 ];
 
 function SourceLogo({ source }: { source: MarketplaceSource }) {
@@ -130,7 +134,7 @@ function PriorityRow({ item, index, total, onMove, onOff }: {
 
 export function StreamMarketplaceModal({
   open, onClose, selected, onChange, boxes, onAddBox, onRemoveBox,
-  custom = [], onAddCustom, onRemoveCustom, onBoxOptionProp,
+  custom = [], onAddCustom, onRemoveCustom, onBoxOptionProp, easynews,
 }: {
   open: boolean;
   onClose: () => void;
@@ -143,8 +147,13 @@ export function StreamMarketplaceModal({
   onAddCustom?: (url: string) => Promise<string | null>;
   onRemoveCustom?: (id: string) => void;
   onBoxOptionProp?: (id: string, patch: { fallbackOnly?: boolean; hideRepeated?: boolean }) => void;
+  // The sealed Easynews login that Easynews+ / Easynews++ are built from.
+  easynews?: { user: string; password: string; onSave: (user: string, password: string) => void };
 }) {
   const [query, setQuery] = useState('');
+  const [newsUser, setNewsUser] = useState(easynews?.user ?? '');
+  const [newsPass, setNewsPass] = useState('');
+  const [newsSaved, setNewsSaved] = useState(false);
   const [boxOpen, setBoxOpen] = useState(false);
   const [boxType, setBoxType] = useState<string>('prowlarr');
   const [customOpen, setCustomOpen] = useState(false);
@@ -153,6 +162,23 @@ export function StreamMarketplaceModal({
   const [customError, setCustomError] = useState<string | null>(null);
   const unavailable = new Set(useFeatures()?.unavailableStreamAddons ?? []);
   const onBoxOption = onBoxOptionProp ?? (() => undefined);
+
+  // Reflect a restored draft or a switched setup when the sheet opens. The
+  // saved user also changes right after Save, so it must not drive this.
+  useEffect(() => {
+    if (!open) return;
+    setNewsUser(easynews?.user ?? '');
+    setNewsPass('');
+    setNewsSaved(false);
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [open]);
+
+  function saveEasynews() {
+    if (!easynews) return;
+    easynews.onSave(newsUser.trim(), newsPass.trim());
+    setNewsPass('');
+    setNewsSaved(true);
+  }
 
   function toggle(id: string) {
     onChange(selected.includes(id) ? selected.filter((kept) => kept !== id) : [...selected, id]);
@@ -249,6 +275,40 @@ export function StreamMarketplaceModal({
               <h4>{setupCopy(group.title, group.title)}</h4>
               <span>{setupCopy(group.note, group.note)}</span>
             </header>
+            {group.kind === 'usenet' && easynews && (
+              <div className="mk-easynews">
+                <div className="mk-easynews-form">
+                  <label className="mk-field">
+                    <span>{setupCopy('Username', 'Username')}</span>
+                    <input
+                      type="text" value={newsUser} onChange={(event) => { setNewsUser(event.target.value); setNewsSaved(false); }}
+                      autoComplete="username" spellCheck={false}
+                    />
+                  </label>
+                  <label className="mk-field">
+                    <span>{setupCopy('Password', 'Password')}</span>
+                    <input
+                      type="password" value={newsPass} onChange={(event) => { setNewsPass(event.target.value); setNewsSaved(false); }}
+                      autoComplete="current-password"
+                      placeholder={easynews.user ? setupCopy('Saved. Type it again to change it.', 'Saved. Type it again to change it.') : ''}
+                    />
+                  </label>
+                  <button
+                    type="button" className="setup-secondary"
+                    disabled={!newsUser.trim() || (!newsPass.trim() && !easynews.user)}
+                    onClick={saveEasynews}
+                  >
+                    {newsSaved ? setupCopy('Saved ✓', 'Saved ✓') : setupCopy('Save login', 'Save login')}
+                  </button>
+              </div>
+                <p className="mk-easynews-note">
+                  {setupCopy(
+                    'Stored sealed with your setup and never shown again. Easynews streams come straight from your Easynews account, so these sources work without a debrid provider.',
+                    'Stored sealed with your setup and never shown again. Easynews streams come straight from your Easynews account, so these sources work without a debrid provider.',
+                )}
+                </p>
+              </div>
+            )}
             <div className="mk-grid">
               {group.items.map((source) => {
                 const on = selected.includes(source.id);

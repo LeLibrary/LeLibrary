@@ -1046,6 +1046,10 @@
       comet:       { id: 'comet',       shortName: 'CM', name: 'Comet' },
       meteor:      { id: 'meteor',      shortName: 'ME', name: 'Meteor' },
       mediafusion: { id: 'mediafusion', shortName: 'MF', name: 'MediaFusion' },
+      // Easynews is not a debrid account: these rows are Usenet streams taken
+      // straight from the user's Easynews subscription.
+      easynewsplus: { id: 'easynewsplus', shortName: 'EN+', name: 'Easynews+' },
+      easynewspp: { id: 'easynewspp', shortName: 'EN++', name: 'Easynews++' },
       custom:      { id: 'custom',      shortName: 'CS', name: 'Custom Stream' },
     } as Record<string, { id: string; shortName: string; name: string }>)[source] || { id: 'torbox', shortName: 'TB', name: 'TorBox' };
 

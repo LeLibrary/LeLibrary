@@ -2119,6 +2119,18 @@ details.source-group[open] .source-group-items { max-height: 340px; overflow-y: 
 .mk-priority-head strong { display: block; font-size: 0.88rem; }
 .mk-priority-head small { display: block; margin-top: 2px; color: var(--muted); font-size: 0.72rem; line-height: 1.4; }
 .mk-priority-empty { margin: 0; color: var(--muted); font-size: 0.78rem; }
+/* Easynews login: two fields and Save on one row, note underneath. */
+.mk-easynews { gap: 8px; }
+.mk-easynews-form { display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 1fr) auto; gap: 8px; align-items: end; }
+.mk-easynews-form .mk-field { display: grid; gap: 4px; min-width: 0; }
+.mk-easynews-form .mk-field span { color: var(--muted); font-size: 0.68rem; letter-spacing: .04em; text-transform: uppercase; font-weight: 700; }
+.mk-easynews-form input {
+  width: 100%; box-sizing: border-box; padding: 9px 11px; border: 1px solid var(--border); border-radius: 9px;
+  background: #09090b; color: var(--text); font: inherit; font-size: 0.82rem;
+}
+.mk-easynews-form input:focus { outline: none; border-color: rgba(245,158,11,.6); box-shadow: 0 0 0 3px rgba(245,158,11,.12); }
+.mk-easynews-note { margin: 0; color: var(--muted); font-size: 0.69rem; line-height: 1.45; }
+@media (max-width: 640px) { .mk-easynews-form { grid-template-columns: minmax(0, 1fr); } }
 .mk-priority-list { display: grid; gap: 6px; margin: 0; padding: 0; list-style: none; }
 .mk-priority-row {
   display: grid; grid-template-columns: 26px 34px minmax(0,1fr) auto; align-items: center; gap: 10px;

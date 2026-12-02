@@ -280,6 +280,10 @@ export interface SetupKeysDraft {
   customAddon1?: string;
   customAddon2?: string;
   customAddon3?: string;
+  // Easynews account for the Easynews+ / Easynews++ Usenet sources (sealed,
+  // never revealed; the addon URLs are built server-side from it).
+  easynewsUser?: string;
+  easynewsPass?: string;
   // Self-host indexer boxes (sealed, never revealed): box address + API key.
   indexer1url?: string;
   indexer1key?: string;
