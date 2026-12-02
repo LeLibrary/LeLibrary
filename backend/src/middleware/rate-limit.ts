@@ -11,9 +11,23 @@ export interface RateLimitOptions {
 export interface RateLimitApi {
   rateLimit: (options?: RateLimitOptions) => RequestHandler;
   rateLimitBuckets: Map<string, Bucket>;
+  clientIp: (req: Request) => string;
 }
 
 interface Bucket { start: number; count: number }
+
+// A rotated leftmost X-Forwarded-For used to open a fresh bucket on every
+// request. A trusted reverse proxy appends the real peer as the RIGHTMOST
+// entry, so that is the stable client identity; without a proxy header the
+// socket peer is the only identity we can trust. Everything that limits or
+// audits a request uses this helper instead of `req.ip`.
+function clientIp(req: Request): string {
+  const forwarded = (req as unknown as { headers?: Record<string, unknown> }).headers?.['x-forwarded-for'];
+  const entries = String(Array.isArray(forwarded) ? forwarded[forwarded.length - 1] : (forwarded ?? ''))
+    .split(',').map((value) => value.trim()).filter(Boolean);
+  if (entries.length) return entries[entries.length - 1];
+  return String((req as any).socket?.remoteAddress || (req as any).connection?.remoteAddress || 'unknown');
+}
 
 type BucketStore = Map<string, Bucket>;
 
@@ -21,7 +35,7 @@ const rateLimitBuckets: BucketStore = new Map();
 
 function rateLimit({ windowMs = 60000, max = 30, scope = '' }: RateLimitOptions = {}): RequestHandler {
   return (req: Request, res: Response, next: NextFunction) => {
-    const ip = (req as unknown as { ip?: string }).ip || req.connection?.remoteAddress || 'unknown';
+    const ip = clientIp(req);
     const now = Date.now();
     // Buckets are per IP *and* per route: one shared bucket let a busy
     // endpoint (or a retrying user) starve every other sensitive route on
@@ -50,4 +64,4 @@ setInterval(() => {
   for (const [ip, b] of rateLimitBuckets) { if (b.start < cutoff) rateLimitBuckets.delete(ip); }
 }, 300000).unref?.();
 
-module.exports = { rateLimit, rateLimitBuckets } satisfies RateLimitApi;
+module.exports = { rateLimit, rateLimitBuckets, clientIp } satisfies RateLimitApi;

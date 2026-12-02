@@ -43,9 +43,7 @@ export interface ResetRoutesApi {
   signBotRequest: (secret: string, method: string, path: string, body: string, ts: number) => string;
 }
 
-function clientIp(req: Request): string {
-  return req.ip || req.connection?.remoteAddress || 'unknown';
-}
+const clientIp = require('../middleware/rate-limit.ts').clientIp as (req: Request) => string;
 
 function ipHash(ip: string): string {
   return crypto.createHash('sha256').update(`reset-ip:${ip}`).digest('hex').slice(0, 16);

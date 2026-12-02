@@ -112,7 +112,7 @@ function mountSettingsRoutes(app: Express, deps: SettingsDeps): void {
       if (turnstile.turnstileRequestState(req).enforced) {
         const verdict = await turnstile.verifyTurnstile(req.body && req.body['cf-turnstile-response'], {
           action: 'save-config',
-          remoteip: req.ip,
+          remoteip: require('../middleware/rate-limit.ts').clientIp(req),
         });
         if (!verdict.ok) { saveFail(403, `bot check: ${verdict.error || 'rejected'}`); return res.status(403).json({ error: 'Bot check failed. Reload the page and try again.' }); }
       }

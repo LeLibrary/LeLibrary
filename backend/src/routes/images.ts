@@ -131,7 +131,7 @@ function mountGeneratedCoverRoute(app: Express, deps: CoreImageRoutesDeps): void
     try { await store.set(REDIS_PREFIX + key, { b64: value.buf.toString('base64'), type: value.type }, REDIS_TTL); } catch { /* best effort */ }
   }
   function exceeded(req: Request, name: string, max: number): boolean {
-    const ip = req.ip || req.socket?.remoteAddress || 'unknown';
+    const ip = require('../middleware/rate-limit.ts').clientIp(req);
     const key = `gencover-${name}:${ip}`;
     const now = Date.now();
     let bucket = rateLimitBuckets.get(key);

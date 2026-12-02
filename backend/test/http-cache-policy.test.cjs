@@ -110,7 +110,7 @@ test('Nuvio collection document uses short private caching and conditional ETags
   }
 });
 
-test('catalog failures and preview responses stay non-cacheable', async () => {
+test('catalog failures and previews stay non-cacheable, anonymous POST preview is gone', async () => {
   await withServer(app => mountCatalogRoutes(app, { resolveConfig: async () => null }), async base => {
     for (const path of [
       '/fixture/catalog/movie/torbox-movies.json',
@@ -119,9 +119,11 @@ test('catalog failures and preview responses stay non-cacheable', async () => {
       const response = await request(base, path);
       assert.equal(response.headers['cache-control'], 'no-store', path);
     }
+    // The anonymous POST preview was removed: an unsigned config must not run
+    // the real catalogue pipeline (2026-12-02 review, 3.7).
     const post = await request(base, '/api/preview', {
       method: 'POST', headers: { 'content-type': 'application/json' }, body: JSON.stringify({}),
     });
-    assert.equal(post.headers['cache-control'], 'no-store');
+    assert.equal(post.status, 404);
   });
 });

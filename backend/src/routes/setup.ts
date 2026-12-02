@@ -81,9 +81,7 @@ export interface SetupRoutesApi {
   DRAFT_LIMITS: { previewPerMinute: number; catalogPerMinute: number; body: string };
 }
 
-function clientIp(req: Request): string {
-  return req.ip || req.connection?.remoteAddress || 'unknown';
-}
+const clientIp = require('../middleware/rate-limit.ts').clientIp as (req: Request) => string;
 
 // Services whose saved value the editor may reveal on explicit demand (see
 // the reveal route below). This is deliberately a closed list of key-shaped

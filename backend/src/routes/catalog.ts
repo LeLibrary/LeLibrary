@@ -9,7 +9,6 @@ const {
   rememberConfig, registerBackgroundRefresh,
   refreshDownloadsForUser, hashDownloads, buildAndCacheForConfigInner, buildAndCacheForConfig,
 } = require('../runtime/refresh.ts');
-const express = require('express');
 const libraryEngine = require('../library/engine.ts');
 const { buildLibraryCollection, collectionCatalogMetas } = require('../catalog/nuvio-library-collections.ts');
 const { rateLimit } = require('../middleware/rate-limit.ts');
@@ -978,40 +977,10 @@ function mountCatalogRoutes(app: Express, deps: CatalogDeps): void {
     }
   });
 
-  // POST preview: same pipeline but config comes in JSON body to avoid URL-length
-  // limits when the user has large imported collections (e.g. Kaptain 22-folder pack).
-  app.post('/api/preview', express.json({ limit: '2mb' }), rateLimit({ windowMs: 60000, max: 40 }), async (req: any, res: any) => {
-    res.setHeader('Cache-Control', 'no-store');
-    try {
-      const body = req.body || {};
-      let config = body.config;
-      if ((!config || typeof config !== 'object') && body.token) {
-        config = await require('../runtime/configstore.ts').mergeStoredConfig(await resolveConfig(body.token));
-      }
-      if (!config || typeof config !== 'object') return res.status(400).json({ error: 'missing_config' });
-      const type = String(body.type || '').trim();
-      const catalogId = String(body.catalogId || '').trim();
-      if (!type || !catalogId) return res.status(400).json({ error: 'missing_params' });
-      const { tmdbApiKey } = config;
-      const active = providers.activeProviders(config);
-      const { hasMetadata } = require('../catalog/metadata-gate.ts');
-      if (!hasMetadata({ config, activeProviders: active.length })) return res.json({ metas: [], error: 'missing_keys' });
-      const extraStr = typeof body.extra === 'string' ? body.extra
-        : Object.entries(body.extra || body.query || {}).filter(([k]) => /^(genre|search|skip|sort)$/.test(String(k))).map(([k, v]) => `${k}=${encodeURIComponent(String(v))}`).join('&');
-      const tokenMap = require('../config/token-map.ts');
-      const token = tokenMap.encodeConfig(config);
-      const captured: any = {};
-      const fakeRes = { setHeader() {}, json(b: any) { captured.body = b; } };
-      const fakeReq = { params: { token, type, catalogId, extra: extraStr }, forceLegacyCatalog: true };
-      await handleCatalog(fakeReq, fakeRes, deps);
-      const metas = Array.isArray(captured.body && captured.body.metas) ? captured.body.metas : [];
-      res.setHeader('Cache-Control', 'no-cache, no-store, must-revalidate, max-age=0');
-      res.json({ metas: metas.slice(0, 12), total: metas.length });
-    } catch (err: any) {
-      console.error('[Preview POST] error:', err.message);
-      res.status(500).json({ error: 'preview_failed' });
-    }
-  });
+  // POST /api/preview used to accept a raw config from any anonymous caller and
+  // run the real catalogue pipeline (and register a background refresh) with
+  // it. Nothing in the app calls it; the setup-scoped preview routes do the same
+  // job behind the edit token. Removed 2026-12-02 (code review 3.7).
 
   // Small, live TMDB picker endpoints used by the Custom Streams editor. These
   // deliberately fetch one selected season at a time; expanding full metadata

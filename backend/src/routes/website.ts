@@ -7,6 +7,7 @@ const fs = require('fs');
 const crypto = require('crypto');
 const { MAX_UPSTREAM_BYTES: NUVIO_COMMUNITY_MAX_BYTES, listParams: nuvioCommunityListParams, failurePayload: nuvioCommunityFailurePayload, compactListPayload: compactNuvioCommunityList } = require('../catalog/nuvio-community.ts');
 const { KEY_FIELDS } = require('../config/secret-fields.ts');
+const { clientIp } = require('../middleware/rate-limit.ts');
 
 const WEBSITE_DIR = path.resolve(__dirname, '..', '..', '..', 'website');
 const PUBLIC_DIR = path.join(WEBSITE_DIR, 'public');
@@ -19,7 +20,7 @@ const ROOT_DIR = path.resolve(__dirname, '..', '..', '..');
 const rateLimitBuckets = new Map();
 function rateLimit({ windowMs = 60000, max = 30 } = {}) {
   return (req: Request, res: Response, next: NextFunction) => {
-    const ip = req.ip || req.connection?.remoteAddress || 'unknown';
+    const ip = clientIp(req);
     const now = Date.now();
     // Per IP *and* per route: one shared bucket let a busy endpoint (or a
     // retrying user) starve every other website route on the same IP.
