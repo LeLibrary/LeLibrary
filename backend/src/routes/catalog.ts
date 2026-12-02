@@ -152,7 +152,8 @@ async function searchOwnedLibrary({ config, tmdbApiKey, type, query, sortBy, lan
 
     const { tmdbApiKey, sortBy = 'data_adicao', lang = 'en-US', rdCatalog = 'merge', erdbToken, rpdbKey, omdbKey, fanartKey, posterProvider, libraryIdMode } = config;
     const active = providers.activeProviders(config);
-    if (!tmdbApiKey || active.length === 0) {
+    const { hasMetadata } = require('../catalog/metadata-gate.ts');
+    if (!hasMetadata({ config, activeProviders: active.length })) {
       res.setHeader('Cache-Control', 'no-store');
       return res.json({ metas: [] });
     }
@@ -954,7 +955,8 @@ function mountCatalogRoutes(app: Express, deps: CatalogDeps): void {
       if (!config) return res.json({ metas: [], error: 'invalid_token' });
       const { tmdbApiKey } = config;
       const active = providers.activeProviders(config);
-      if (!tmdbApiKey || active.length === 0) return res.json({ metas: [], error: 'missing_keys' });
+      const { hasMetadata } = require('../catalog/metadata-gate.ts');
+      if (!hasMetadata({ config, activeProviders: active.length })) return res.json({ metas: [], error: 'missing_keys' });
 
       // Forward any genre/search/skip extras so collections and filters preview honestly.
       const extraStr = Object.entries(req.query || {})
@@ -992,7 +994,8 @@ function mountCatalogRoutes(app: Express, deps: CatalogDeps): void {
       if (!type || !catalogId) return res.status(400).json({ error: 'missing_params' });
       const { tmdbApiKey } = config;
       const active = providers.activeProviders(config);
-      if (!tmdbApiKey || active.length === 0) return res.json({ metas: [], error: 'missing_keys' });
+      const { hasMetadata } = require('../catalog/metadata-gate.ts');
+      if (!hasMetadata({ config, activeProviders: active.length })) return res.json({ metas: [], error: 'missing_keys' });
       const extraStr = typeof body.extra === 'string' ? body.extra
         : Object.entries(body.extra || body.query || {}).filter(([k]) => /^(genre|search|skip|sort)$/.test(String(k))).map(([k, v]) => `${k}=${encodeURIComponent(String(v))}`).join('&');
       const tokenMap = require('../config/token-map.ts');

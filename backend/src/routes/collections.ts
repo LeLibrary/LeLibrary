@@ -62,7 +62,8 @@ function mountCollectionsRoutes(app: Express, deps: CollectionsDeps): void {
     }
     const { tmdbApiKey, lang = 'en-US' } = config;
     const active = providers.activeProviders(config);
-    if (!tmdbApiKey || active.length === 0) {
+    const { hasMetadata } = require('../catalog/metadata-gate.ts');
+    if (!hasMetadata({ config, activeProviders: active.length })) {
       res.setHeader('Cache-Control', 'no-store');
       return res.json([]);
     }

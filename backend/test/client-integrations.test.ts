@@ -37,7 +37,9 @@ function invokeRoute(path, params) {
 
 test('client registry exposes explicit supported and testing adapters', () => {
   const rows = listClientIntegrations();
-  assert.deepEqual(rows.map(row => row.id), ['generic', 'stremio', 'nuvio', 'strmr', 'fusion', 'vidi', 'wuplay']);
+  assert.deepEqual(rows.map(row => row.id), ['generic', 'stremio', 'nuvio', 'strmr', 'fusion', 'vidi', 'wuplay', 'streamup']);
+  // StreamUp installs by manifest URL, so it advertises exactly that.
+  assert.equal(getClientIntegration('streamup', { fallback: false }).label, 'StreamUp');
   assert.equal(getClientIntegration('strmr').status, 'testing');
   assert.equal(getClientIntegration('missing', { fallback: false }), null);
   assert.equal(getClientIntegration('missing').id, 'generic');
@@ -56,6 +58,7 @@ test('shared client integration UI ships local logos and testing action rows', (
     ['vidi.png', '89504e470d0a1a0a'],
     ['wuplay.png', '89504e470d0a1a0a'],
     ['fusion.jpg', 'ffd8ff'],
+    ['streamup.webp', '52494646'],
   ]) {
     const logo = fs.readFileSync(path.join(assetDir, 'client-logos', file));
     assert.equal(logo.subarray(0, signature.length / 2).toString('hex'), signature, `${file} is not the expected image type`);

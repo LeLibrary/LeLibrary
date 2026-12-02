@@ -118,8 +118,18 @@ describe('publish panel', () => {
 describe('client integration contract', () => {
   // The backend exposes one adapter per id; a renamed adapter must not silently
   // disappear from the list.
+  it('uses the same animated ready tick as Quick Look', () => {
+    const html = renderToStaticMarkup(
+      <PublishPanel installToken="t" uuid="u" tierLabel="Settle In" name="Living room" platform="nuvio" />,
+    );
+    // The shared check (see ReadyCheck): pop + drawn stroke in tier.css.
+    expect(html).toContain('mr-check is-sm');
+    expect(html).toContain('M5 12.5 10 17.5 19 7');
+  });
+
   it('covers exactly the adapters the addon publishes, each with copy and a logo', () => {
-    const ids = ['strmr', 'fusion', 'vidi', 'wuplay'];
+    // Every adapter the backend registers (client-integrations/index.ts).
+    const ids = ['strmr', 'fusion', 'vidi', 'wuplay', 'streamup'];
     expect(Object.keys(CLIENT_COPY).sort()).toEqual([...ids].sort());
     expect(Object.keys(CLIENT_LOGOS).sort()).toEqual([...ids].sort());
     for (const id of ids) {

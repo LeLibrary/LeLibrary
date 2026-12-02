@@ -3,6 +3,7 @@ import { ReplaceCollectionsToggle } from '@/features/setup/shared/ReplaceCollect
 import { toast } from '@/features/setup/shared/Toast';
 import { clearSetupCache } from '@/features/setup/resolver/api';
 import { installUrl } from '@/features/setup/resolver/validation';
+import { ReadyCheck } from '@/features/setup/shared/ReadyCheck';
 import { RegenerateLink, type RegenerateLinkProps } from '@/features/setup/shared/RegenerateLink';
 
 // The end of a setup. Move In, Settle In and the edit flow all land on one
@@ -46,6 +47,7 @@ export const CLIENT_COPY: Record<string, [string, string]> = {
   fusion: ['Fusion', 'Copy a compatible manifest for Fusion.'],
   vidi: ['Vidi', 'Copy a compatible manifest for Vidi.'],
   wuplay: ['WuPlay', 'Copy a compatible manifest for WuPlay.'],
+  streamup: ['StreamUp', 'Copy a compatible manifest for StreamUp.'],
 };
 
 export const CLIENT_LOGOS: Record<string, string> = {
@@ -53,6 +55,7 @@ export const CLIENT_LOGOS: Record<string, string> = {
   fusion: '/client-logos/fusion.jpg?v=2',
   vidi: '/client-logos/vidi.png?v=2',
   wuplay: '/client-logos/wuplay.png?v=2',
+  streamup: '/client-logos/streamup.webp',
 };
 
 function clientCopy(id: string): [string, string] {
@@ -247,7 +250,7 @@ export function PublishPanel({
   return (
     <div className="publish-panel">
       <header className="publish-ready">
-        <span className="publish-ready-mark" aria-hidden="true">✓</span>
+        <ReadyCheck small />
         <div>
           <span className="setup-kicker">{tierLabel} · READY</span>
           <h2>{name?.trim() ? `${name.trim()} is ready` : 'Your setup is ready'}</h2>

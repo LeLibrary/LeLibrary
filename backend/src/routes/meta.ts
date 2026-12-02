@@ -60,7 +60,10 @@ async function handleMeta(req: any, res: any, deps: MetaDeps): Promise<void> {
   const { tmdbApiKey, lang = 'en-US', erdbToken, rpdbKey, omdbKey, fanartKey, enhanceBackground, enhanceLogo, customStreams } = config;
   const active = providers.activeProviders(config);
   const { type, id } = req.params;
-  if (!tmdbApiKey || (active.length === 0 && !hasCustomStreams(customStreams))) return res.json({ meta: null });
+  const { hasMetadata } = require('../catalog/metadata-gate.ts');
+  if (!hasMetadata({ config, activeProviders: active.length, customStreams: hasCustomStreams(customStreams) })) {
+    return res.json({ meta: null });
+  }
 
   console.log(`[Meta] Request: type=${type} id=${id}`);
 

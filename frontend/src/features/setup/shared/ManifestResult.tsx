@@ -3,6 +3,7 @@ import { useNavigate } from 'react-router-dom';
 import { installUrl } from '@/features/setup/resolver/validation';
 import { ConfirmModal } from '@/features/setup/shared/Modal';
 import { CLIENT_LOGOS, useClientIntegrations } from '@/features/setup/shared/PublishPanel';
+import { ReadyCheck } from '@/features/setup/shared/ReadyCheck';
 import { toast } from '@/features/setup/shared/Toast';
 import { samplePoster } from '@/features/setup/shared/tier/TierPickers';
 
@@ -42,9 +43,7 @@ export function ManifestResult({ installToken, uuid, name, rows = [] }: {
   return (
     <div className="mr">
       <header className="mr-head">
-        <span className="mr-check" aria-hidden="true">
-          <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.4" strokeLinecap="round" strokeLinejoin="round"><path d="M5 12.5 10 17.5 19 7" /></svg>
-        </span>
+        <ReadyCheck />
         <span className="setup-eyebrow">Quick Look · Ready</span>
         <h1>Meet your new <em>library.</em></h1>
         <p>

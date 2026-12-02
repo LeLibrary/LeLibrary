@@ -8,7 +8,7 @@ export interface ClientIntegrationsApi {
   clientInstallUrls: (input: { origin: string; token: string; client: string }) => { base: string; manifest: string; deepLink: string } | null;
 }
 
-const adapters = ['generic', 'stremio', 'nuvio', 'strmr', 'fusion', 'vidi', 'wuplay']
+const adapters = ['generic', 'stremio', 'nuvio', 'strmr', 'fusion', 'vidi', 'wuplay', 'streamup']
   .map((name) => freezeAdapter(require(`./adapters/${name}.ts`)));
 const byId = new Map(adapters.map((adapter) => [adapter.id, adapter]));
 

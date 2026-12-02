@@ -1852,12 +1852,12 @@ details.source-group[open] .source-group-items { max-height: 340px; overflow-y: 
    so the four ends cannot drift. */
 .publish-panel { display: grid; gap: 14px; }
 .publish-ready { display: flex; align-items: flex-start; gap: 14px; }
-.publish-ready-mark {
-  display: grid; place-items: center; width: 30px; height: 30px; flex: none;
-  border-radius: 50%; margin-top: 2px;
-  color: #34d399; background: rgba(52, 211, 153, 0.12);
-  border: 1px solid rgba(52, 211, 153, 0.35); font-size: 0.85rem;
+/* The shared ready tick, small enough for the publish header. */
+.mr-check.is-sm {
+  width: 34px; height: 34px; margin-bottom: 0; flex: none;
+  box-shadow: 0 0 0 6px rgba(245, 158, 11, 0.12), 0 0 0 12px rgba(245, 158, 11, 0.05), 0 8px 24px rgba(245, 158, 11, 0.28);
 }
+.mr-check.is-sm svg { width: 18px; height: 18px; }
 .publish-ready h2 { margin: 4px 0 0; font-size: 1.28rem; letter-spacing: -0.01em; }
 .publish-ready p { margin: 6px 0 0; color: var(--muted); font-size: 0.74rem; font-family: ui-monospace, "SFMono-Regular", Menlo, Consolas, monospace; }
 
