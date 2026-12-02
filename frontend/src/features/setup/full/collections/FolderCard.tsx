@@ -30,11 +30,17 @@ export function FolderArt({ src, title, className = '' }: { src: string; title: 
 // One folder tile in the studio grid. Markup mirrors the old
 // renderFolderCard(): animated art wins, then cover, then hero, then the
 // designed empty tile; badges name the tile state.
-export function FolderCard({ folder, names: labels = {}, onEdit, onRemove }: {
+export function FolderCard({ folder, names: labels = {}, onEdit, onRemove, onMoveUp, onMoveDown, canMoveUp = false, canMoveDown = false }: {
   folder: FolderDoc;
   names?: Record<string, string>;
   onEdit: () => void;
   onRemove: () => void;
+  // Drag and drop does not work on touch screens, so every tile also has
+  // explicit order controls.
+  onMoveUp?: () => void;
+  onMoveDown?: () => void;
+  canMoveUp?: boolean;
+  canMoveDown?: boolean;
 }) {
   const animated = folder.focusGifEnabled && folder.focusGifUrl.trim() !== '';
   const still = folder.coverImageUrl || folder.heroBackdropUrl || '';
@@ -71,6 +77,8 @@ export function FolderCard({ folder, names: labels = {}, onEdit, onRemove }: {
           <p className="folder-card-sources" data-i18n-preserve>{names.join(' · ')}</p>
         )}
         <div className="folder-card-actions">
+          <button type="button" className="folder-move" aria-label={`Move ${folder.title || 'folder'} earlier`} disabled={!canMoveUp || !onMoveUp} onClick={() => onMoveUp?.()}>↑</button>
+          <button type="button" className="folder-move" aria-label={`Move ${folder.title || 'folder'} later`} disabled={!canMoveDown || !onMoveDown} onClick={() => onMoveDown?.()}>↓</button>
           <button type="button" className="setup-secondary" onClick={onEdit}>Edit folder</button>
           <button type="button" className="setup-secondary" aria-label={`Remove ${folder.title || 'folder'}`} onClick={onRemove}>Remove</button>
         </div>

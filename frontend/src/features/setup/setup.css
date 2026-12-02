@@ -426,6 +426,8 @@ p.setup-note-pill { width: fit-content; max-width: 100%; box-sizing: border-box;
    for a narrow card and wrap rather than spilling out of it. */
 .folder-card-actions { display: flex; flex-wrap: wrap; gap: 6px; margin-top: 8px; }
 .folder-card-actions .setup-secondary { padding: 7px 12px; font-size: 0.74rem; }
+.folder-move { width: 28px; height: 28px; flex: none; border: 1px solid var(--border); border-radius: 7px; background: transparent; color: var(--text); font: inherit; font-size: 0.8rem; cursor: pointer; }
+.folder-move:disabled { opacity: .3; cursor: default; }
 /* Folder editor + source picker modals */
 .folder-editor-modal .folder-editor, .source-picker-modal .source-picker { width: min(820px, calc(100vw - 44px)); max-width: none !important; max-height: min(860px, calc(100vh - 44px)); display: flex; flex-direction: column; overflow: hidden; }
 .app-modal-head { display: flex; align-items: flex-start; justify-content: space-between; gap: 14px; margin-bottom: 16px; }

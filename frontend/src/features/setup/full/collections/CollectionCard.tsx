@@ -127,7 +127,12 @@ export function CollectionCard({ collection, open, system, names = {}, disableUp
                   onDragOver={(event) => event.preventDefault()}
                   onDrop={(event) => { event.preventDefault(); dropFolder(Number(event.dataTransfer.getData('text/plain')), index); }}
                 >
-                  <FolderCard folder={folder} names={names} onEdit={() => onEditFolder(index)} onRemove={() => onRemoveFolder(index)} />
+                  <FolderCard
+                    folder={folder} names={names}
+                    onEdit={() => onEditFolder(index)} onRemove={() => onRemoveFolder(index)}
+                    onMoveUp={() => dropFolder(index, index - 1)} onMoveDown={() => dropFolder(index, index + 1)}
+                    canMoveUp={index > 0} canMoveDown={index < folders.length - 1}
+                  />
                 </div>
               ))}
               <button type="button" className="folder-add-tile" onClick={onAddFolder}>
