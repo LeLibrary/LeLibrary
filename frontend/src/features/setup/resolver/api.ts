@@ -149,6 +149,16 @@ export function revealSetupKey(uuid: string, service: string, editToken: string)
   );
 }
 
+// One request for all saved keys on editor load: the per-field route is kept
+// for the individual "Show saved" buttons.
+export function revealAllSetupKeys(uuid: string, services: string[], editToken: string): Promise<{ keys: Record<string, string>; rejected: number }> {
+  return apiClient.post<{ keys: Record<string, string>; rejected: number }>(
+    `/api/setup/${encodeURIComponent(uuid)}/keys/reveal-all`,
+    { services },
+    bearer(editToken),
+  );
+}
+
 // Platform push + watchlist connections for a setup. Every call carries the
 // bearer edit token; the server only ever returns connection metadata, never
 // secrets. Browser-to-platform logins live in full/platform-login.ts.

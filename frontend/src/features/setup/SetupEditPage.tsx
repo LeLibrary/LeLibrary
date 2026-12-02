@@ -5,7 +5,7 @@ import { useLocation, useNavigate, useParams } from 'react-router-dom';
 import { useQueryClient } from '@tanstack/react-query';
 import { useTranslation } from 'react-i18next';
 import {
-  deleteSetup, discardPendingWatchlist, fetchSetup, fetchSetupConfig, pushProfiles, pushSetup, pushStatus, revealSetupKey,
+  deleteSetup, discardPendingWatchlist, fetchSetup, fetchSetupConfig, pushProfiles, pushSetup, pushStatus, revealAllSetupKeys, revealSetupKey,
   saveSetup, sealPushConnection, setNuvioProfile, unlockSetup, type SetupIdentities, type SetupSummary,
   type StagedConnection, type StagedConnections, type WatchlistProvider,
 } from '@/features/setup/resolver/api';
@@ -265,15 +265,15 @@ export function SetupEditPage() {
 
   async function revealKeys(token: string, services: string[]): Promise<Record<string, string>> {
     const wanted = services.filter((service) => typeof service === 'string' && service);
-    const settled = await Promise.allSettled(wanted.map(async (service) => {
-      const out = await revealSetupKey(uuid, service, token);
-      return { service, key: typeof out?.key === 'string' ? out.key : '' };
-    }));
-    const filled: Record<string, string> = {};
-    for (const result of settled) {
-      if (result.status === 'fulfilled' && result.value.key.trim()) filled[result.value.service] = result.value.key;
+    if (wanted.length === 0) return {};
+    try {
+      const out = await revealAllSetupKeys(uuid, wanted, token);
+      return out?.keys ?? {};
+    } catch {
+      // A failed bulk load must not render an empty form (audit F1): surface
+      // it as an unlock error rather than letting Save clear saved keys.
+      throw new Error('Could not load saved keys');
     }
-    return filled;
   }
 
   useEffect(() => {

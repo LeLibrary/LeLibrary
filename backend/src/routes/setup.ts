@@ -78,6 +78,10 @@ export interface SetupRoutesApi {
     opened: OpenedConfig,
     service: unknown,
   ) => { ok: true; key: string } | { ok: false; status: number; error: string };
+  resolveRevealAllKeys: (
+    opened: OpenedConfig,
+    services: unknown,
+  ) => { keys: Record<string, string>; rejected: number };
   DRAFT_LIMITS: { previewPerMinute: number; catalogPerMinute: number; body: string };
 }
 
@@ -106,6 +110,30 @@ function resolveRevealKey(opened: OpenedConfig, service: unknown): { ok: true; k
     return { ok: false, status: 404, error: 'No saved key for that service' };
   }
   return { ok: true, key: value };
+}
+
+// The edit page used to fire one reveal per saved service on load: 24 requests
+// through a 20/min limiter, with the 429s swallowed by allSettled. One request
+// and one rate-limit count is enough. `stremthruAuth` is `user:password`, so it
+// is masked here as well as in the per-field path (the UI only needs to know a
+// login is saved). Pure for tests.
+function maskRevealedKey(service: string, value: string): string {
+  if (service !== 'stremthruAuth') return value;
+  const separator = value.indexOf(':');
+  const user = separator > 0 ? value.slice(0, separator).trim() : '';
+  return user ? `${user}:••••` : '••••';
+}
+
+function resolveRevealAllKeys(opened: OpenedConfig, services: unknown): { keys: Record<string, string>; rejected: number } {
+  const keys: Record<string, string> = {};
+  let rejected = 0;
+  if (!Array.isArray(services)) return { keys, rejected };
+  for (const service of services) {
+    const decided = resolveRevealKey(opened, service);
+    if (!decided.ok) { rejected += 1; continue; }
+    keys[String(service)] = maskRevealedKey(String(service), decided.key);
+  }
+  return { keys, rejected };
 }
 
 // Never return secrets to the browser: the editor gets the structural config
@@ -546,6 +574,26 @@ function mountSetupRoutes(app: Express, { basePath = '/api/setup', editSessions,
     }
   });
 
+  // One request for every saved key the unlocked editor needs. Same authority
+  // and password-only rule as the per-field reveal, but a single rate-limit hit
+  // and `no-store`: a full page load used to blow through the 20/min cap.
+  router.post('/:uuid/keys/reveal-all',
+    rateLimit({ windowMs: 60_000, max: 10 }),
+    async (req: Request, res: Response) => {
+      res.setHeader('Cache-Control', 'no-store');
+      const store = await withStore(res);
+      if (!store) return;
+      const uuid = String(req.params.uuid || '').toLowerCase();
+      if (!isUuid(uuid)) { res.status(400).json({ error: 'Invalid setup id' }); return; }
+      const opened = await store.resolveByUuid(uuid);
+      if (!opened) { res.status(404).json({ error: 'Setup not found' }); return; }
+      if (!authorizeEdit(req, uuid)) { res.status(401).json({ error: 'Unlock the setup first' }); return; }
+      const services = (req.body as { services?: unknown } | undefined)?.services;
+      const out = resolveRevealAllKeys(opened, services);
+      console.warn(`[setup] bulk key reveal: uuid=${uuid.slice(0, 8)} services=${Array.isArray(services) ? services.length : 0}`);
+      res.json(out);
+    });
+
   // Reveal one saved key value to an unlocked editor so the UI can prefill
   // it (and key-dependent previews can render from the saved
   // value). Explicit per-service action only: bearer edit token required,
@@ -898,4 +946,4 @@ function mountSetupRoutes(app: Express, { basePath = '/api/setup', editSessions,
 
 const DRAFT_LIMITS = { previewPerMinute: DRAFT_PREVIEW_MAX, catalogPerMinute: DRAFT_CATALOG_MAX, body: DRAFT_BODY_LIMIT };
 
-module.exports = { mountSetupRoutes, editorConfigView, resolveRevealKey, DRAFT_LIMITS } satisfies SetupRoutesApi;
+module.exports = { mountSetupRoutes, editorConfigView, resolveRevealKey, resolveRevealAllKeys, DRAFT_LIMITS } satisfies SetupRoutesApi;
