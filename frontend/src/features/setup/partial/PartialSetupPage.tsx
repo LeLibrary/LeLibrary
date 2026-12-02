@@ -39,7 +39,7 @@ import { HomeRowsSection } from '@/features/setup/full/HomeRowsSection';
 import { useCustomAddonActions, type CustomAddonRef } from '@/features/setup/shared/custom-addons';
 import { useIndexerBoxActions, type IndexerBoxRef } from '@/features/setup/shared/indexer-boxes';
 import { PreferredGroupsSection } from '@/features/setup/full/PreferredGroupsSection';
-import { StreamMarketplaceModal } from '@/features/setup/full/StreamMarketplace';
+import { MARKETPLACE_SOURCES, StreamMarketplaceModal } from '@/features/setup/full/StreamMarketplace';
 import { TimeoutPresetSection } from '@/features/setup/full/TimeoutPresetSection';
 import { ContentFiltersSection } from '@/features/setup/shared/ContentFiltersSection';
 import { LazyFavouritesSection } from '@/features/setup/shared/LazyFavouritesSection';
@@ -194,6 +194,29 @@ export function PartialSetupPage({ edit, previewOpen }: { edit?: EditMode; previ
   const [marketplaceOpen, setMarketplaceOpen] = useState(false);
   const [preferredGroups, setPreferredGroups] = useState<string[]>(restored?.preferredGroups ?? []);
   const [maxPerResolution, setMaxPerResolution] = useState<Record<string, number>>(restored?.maxPerResolution ?? {});
+  const [streamsTab, setStreamsTab] = useState<'sources' | 'accounts' | 'rules'>('sources');
+  const streamNames = addons.slice(0, 4).map((id) => MARKETPLACE_SOURCES.find((source) => source.id === id)?.name ?? id);
+  const timeoutLabel = externalTimeoutMs === 3000 ? 'Fast 3s' : externalTimeoutMs === 10000 ? 'Thorough 10s' : 'Balanced';
+  const capsText = Object.entries(maxPerResolution)
+    .filter(([, n]) => Number(n) > 0)
+    .map(([key, n]) => `${n} in ${key === '4k' ? '4K' : key}`)
+    .join(' · ') || 'Unlimited';
+  const streamCountText = `${addons.length + customAddons.length + customIndexers.length} sources on`;
+  const cloudLabel = 'Your cloud copy';
+  const settingsLabel = 'Stream settings';
+  const timeLabel = 'Search time limit';
+  const capsLabel = 'Max per resolution';
+  const groupsLabel = 'Preferred groups';
+  const openStreamRules = () => { setStreamsTab('rules'); setMarketplaceOpen(true); };
+  const streamRules = (
+    <>
+      <TimeoutPresetSection
+        value={externalTimeoutMs} onChange={setExternalTimeoutMs}
+        earlyReturnOnOwned={earlyReturnOnOwned} onEarlyReturnOnOwned={setEarlyReturnOnOwned}
+      />
+      <PreferredGroupsSection groups={preferredGroups} onGroups={setPreferredGroups} caps={maxPerResolution} onCaps={setMaxPerResolution} />
+    </>
+  );
   // Where this setup is watched, and the login the end-of-flow push uses.
   // Settle In has no Destination step, so the player is chosen on the publish
   // desk; it still has to survive a refresh like every other choice.
@@ -525,25 +548,22 @@ export function PartialSetupPage({ edit, previewOpen }: { edit?: EditMode; previ
             <Accordion title="Favourites" icon="⭐" desc="Your own picks from your library." defer>
               <LazyFavouritesSection uuid={edit?.uuid ?? null} editToken={edit?.editToken ?? null} locked={edit?.locked === true} />
             </Accordion>
-            <Accordion title="Streams" icon="🎚️"
-              summary={addons.length + customAddons.length + customIndexers.length > 0 ? ['Extra sources on'] : ['Library only']}>
-              <h3 className="qs-sub"><strong>Stream sources</strong><span>Search beyond your library</span></h3>
-              <div className="mk-launch">
-                <span className="mk-launch-copy">
-                  <strong>{addons.length + customAddons.length + customIndexers.length > 0
-                    ? `${addons.length + customAddons.length + customIndexers.length} sources on`
-                    : 'Library only'}</strong>
-                  <small>Browse the marketplace to switch sources on, order them, or add your own indexer.</small>
-                </span>
-                <button type="button" className="setup-primary" onClick={() => setMarketplaceOpen(true)}>
-                  Browse sources
+            <Accordion title="Streams" icon="🎚️" summary={[streamCountText]}>
+              <div className="sm-dash">
+                <div className="sm-chain">
+                  <span className="sm-chain-pill is-cloud">☁ {cloudLabel}</span>
+                  {streamNames.map((name, index) => (<span className="sm-chain-pill" key={`${name}-${index}`}>{name}</span>))}
+                  {addons.length > 4 && <span className="sm-chain-pill is-more">{`+${addons.length - 4} more`}</span>}
+                </div>
+                <div className="sm-tiles">
+                  <button type="button" onClick={openStreamRules}><small>{timeLabel}</small><strong>{timeoutLabel}</strong></button>
+                  <button type="button" onClick={openStreamRules}><small>{capsLabel}</small><strong>{capsText}</strong></button>
+                  <button type="button" onClick={openStreamRules}><small>{groupsLabel}</small><strong>{`${preferredGroups.length} groups`}</strong></button>
+                </div>
+                <button type="button" className="setup-primary" onClick={() => { setStreamsTab('sources'); setMarketplaceOpen(true); }}>
+                  {settingsLabel}
                 </button>
               </div>
-              <TimeoutPresetSection
-                value={externalTimeoutMs} onChange={setExternalTimeoutMs}
-                earlyReturnOnOwned={earlyReturnOnOwned} onEarlyReturnOnOwned={setEarlyReturnOnOwned}
-              />
-              <PreferredGroupsSection groups={preferredGroups} onGroups={setPreferredGroups} caps={maxPerResolution} onCaps={setMaxPerResolution} />
             </Accordion>
             <Accordion title="Custom streams" icon="🔗" desc="A direct link for one title or episode."
               summary={[customStreams.length > 0 ? `${customStreams.length} links` : 'No links yet']}>
@@ -560,6 +580,7 @@ export function PartialSetupPage({ edit, previewOpen }: { edit?: EditMode; previ
               }}
               custom={customAddons} onAddCustom={customAddonActions.add} onRemoveCustom={customAddonActions.remove}
               onBoxOptionProp={(id, patch) => setCustomIndexers((rows) => rows.map((row) => (row.id === id ? { ...row, ...patch } : row)))}
+              rules={streamRules} initialTab={streamsTab}
             />
             <Accordion title="Search" icon="🔎" summary={searchSummaryParts(meta.searchScope, meta.searchOptions)}>
               <SearchOptionsSection
