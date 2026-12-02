@@ -67,7 +67,7 @@ function parseRss(xml: any, limit = 30): any[] {
   return out;
 }
 
-async function fetchNyaa(media: any, timeoutMs = 8000, limit = 30): Promise<any[]> {
+async function fetchNyaa(media: any, timeoutMs = 8000, limit = 30, onOutcome?: (err: any) => void): Promise<any[]> {
   const query = buildQuery(media);
   if (!query) return [];
   try {
@@ -75,12 +75,13 @@ async function fetchNyaa(media: any, timeoutMs = 8000, limit = 30): Promise<any[
       params: { q: query, c: '0_0', f: '0' },
       timeout: timeoutMs,
       maxContentLength: 2 * 1024 * 1024,
-      validateStatus: (s: any) => s < 500,
+      validateStatus: (s: any) => s >= 200 && s < 300,
       headers: { 'User-Agent': UA, Accept: 'application/rss+xml, application/xml' },
     });
     if (typeof res.data !== 'string') return [];
     return parseRss(res.data, limit);
-  } catch {
+  } catch (err: any) {
+    onOutcome?.(err);
     return [];
   }
 }

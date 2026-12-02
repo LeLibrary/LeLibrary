@@ -455,7 +455,7 @@ function knabenQuery(type: any, title: any, year: any, season: any, episode: any
   return [name, String(year || '').trim()].filter(Boolean).join(' ');
 }
 
-async function fetchKnabenStreams(config: any, type: any, title: any, year: any, season: any, episode: any, token: any, requestOrigin: any) {
+async function fetchKnabenStreams(config: any, type: any, title: any, year: any, season: any, episode: any, token: any, requestOrigin: any, onOutcome?: (outcome: 'ok' | 'error', err?: any) => void) {
   if (!title || !token || !requestOrigin) return [];
   const query = knabenQuery(type, title, year, season, episode);
   try {
@@ -503,6 +503,7 @@ async function fetchKnabenStreams(config: any, type: any, title: any, year: any,
     await streamCache.mset([...magnets].map(([hash, magnet]) => ({ key: streamCache.makeKey('knabenmagnet', hash), value: magnet, ttl: 24 * 60 * 60 }))).catch(() => {});
     return out;
   } catch (err: any) {
+    onOutcome?.('error', err);
     console.warn(`[StreamAddons] KNABEN search failed: ${err.message}`);
     return [];
   }
@@ -699,6 +700,18 @@ function startExternalStreams(addonIds: any, config: any, type: any, ttId: strin
   ));
   const fetchOne = async (id: any, priority: number) => {
     const started = Date.now();
+    let reported = false;
+    // KNABEN and the indexer fetchers swallow their own errors, so they report
+    // the real outcome through this callback instead of being marked 'ok' on
+    // every failure.
+    const reportOutcome = (outcome: 'ok' | 'error', err?: any) => {
+      if (reported) return;
+      reported = true;
+      const status = Number(err?.response?.status);
+      const label = status === 429 ? 'ratelimit' : outcome;
+      recordOutcome(id, config, label, retryAfterMs(err?.response?.headers));
+      logOutcome(runtime, id, label, started, 0);
+    };
     // Every source except the AIOStreams connector shares the health map;
     // the connector cools down on its own fingerprint.
     if (id !== AIOSTREAMS_ID && isCoolingDown(id, config)) {
@@ -755,8 +768,8 @@ function startExternalStreams(addonIds: any, config: any, type: any, ttId: strin
       }
       if (id === 'knaben') {
         const meta = await runtime.knabenMetadata;
-        const streams = await timed(span, () => fetchKnabenStreams(config, normType, meta?.title, meta?.year, runtime.season, runtime.episode, runtime.token, runtime.origin));
-        recordOutcome(id, config, 'ok');
+        const streams = await timed(span, () => fetchKnabenStreams(config, normType, meta?.title, meta?.year, runtime.season, runtime.episode, runtime.token, runtime.origin, reportOutcome));
+        if (!reported) reportOutcome('ok');
         return streams.map((stream: any) => ({ ...stream, _externalPriority: priority }));
       }
       if ((NATIVE_INDEXER_IDS as string[]).includes(id)) {
@@ -766,8 +779,8 @@ function startExternalStreams(addonIds: any, config: any, type: any, ttId: strin
         if (id === 'nyaa' && (type !== 'anime' || (config as any)?.hideAnime)) return [];
         const providers = require('../providers/index.ts').activeProviders(config);
         const media = { title: meta?.title, year: meta?.year, type: normType, season: runtime.season, episode: runtime.episode, imdbId: ttId };
-        const streams = await timed(span, () => require('./indexers/index.ts').fetchIndexerStreams(id, media, providers, runtime.token, runtime.origin, remaining));
-        recordOutcome(id, config, 'ok');
+        const streams = await timed(span, () => require('./indexers/index.ts').fetchIndexerStreams(id, media, providers, runtime.token, runtime.origin, remaining, reportOutcome));
+        if (!reported) reportOutcome('ok');
         return streams.map((stream: any) => ({ ...stream, _externalPriority: priority }));
       }
       const boxSlot = indexerBoxSlot(id);
@@ -778,16 +791,15 @@ function startExternalStreams(addonIds: any, config: any, type: any, ttId: strin
         const providers = require('../providers/index.ts').activeProviders(config);
         const media = { title: meta?.title, year: meta?.year, type: normType, season: runtime.season, episode: runtime.episode, imdbId: ttId };
         const secrets = { url: config?.[`indexer${boxSlot}url`], apiKey: config?.[`indexer${boxSlot}key`] };
-        const streams = await timed(span, () => require('./indexers/index.ts').fetchBoxStreams(ref, secrets, media, providers, runtime.token, runtime.origin, remaining));
-        recordOutcome(id, config, 'ok');
+        const streams = await timed(span, () => require('./indexers/index.ts').fetchBoxStreams(ref, secrets, media, providers, runtime.token, runtime.origin, remaining, reportOutcome));
+        if (!reported) reportOutcome('ok');
         return streams.map((stream: any) => ({ ...stream, _externalPriority: priority }));
       }
       const streams = await timed(span, () => fetchAddonStreams(id, config, normType, ttId, remaining, runtime));
       return streams.map((stream: any) => ({ ...stream, _externalPriority: priority }));
     } catch (err: any) {
       if (id === 'knaben' || (NATIVE_INDEXER_IDS as string[]).includes(String(id)) || indexerBoxSlot(id) !== null) {
-        const status = Number(err?.response?.status);
-        recordOutcome(id, config, status === 429 ? 'ratelimit' : 'error', retryAfterMs(err?.response?.headers));
+        reportOutcome('error', err);
       }
       console.warn(`[StreamAddons] ${id} error: ${err.message}`);
       return [];

@@ -6,7 +6,7 @@ const express = require('express');
 const fs = require('fs');
 const crypto = require('crypto');
 const { MAX_UPSTREAM_BYTES: NUVIO_COMMUNITY_MAX_BYTES, listParams: nuvioCommunityListParams, failurePayload: nuvioCommunityFailurePayload, compactListPayload: compactNuvioCommunityList } = require('../catalog/nuvio-community.ts');
-const { KEY_FIELDS } = require('../config/secret-fields.ts');
+const { redactSecrets } = require('../config/secret-fields.ts');
 const { clientIp } = require('../middleware/rate-limit.ts');
 
 const WEBSITE_DIR = path.resolve(__dirname, '..', '..', '..', 'website');
@@ -468,9 +468,9 @@ function createWebRoutes(resolveConfig: any, options: any = {}): Router {
   // visitor gets sees configs without credentials (audit B4, 5.9.6).
   function redactConfig(config: any, req: any) {
     if (!config || typeof config !== 'object' || selfhostAccess.headerAuthorized(req)) return config;
-    const clean = { ...config };
-    for (const k of KEY_FIELDS) delete clean[k];
-    return clean;
+    // The registry strips known fields; redactSecrets also fails closed on
+    // key-like names added by a future provider before anyone registers them.
+    return redactSecrets(config);
   }
   const selfhostConfigs = () => require('../platform/selfhost-configs.ts');
 

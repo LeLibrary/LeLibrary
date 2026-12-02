@@ -39,7 +39,10 @@ function recordOutcome(sourceId: string, config: unknown, outcome: 'ok' | 'error
   const retry = Number(retryAfterMs);
   const hasRetry = Number.isFinite(retry) && retry > 0;
   const fails = currentFails + 1;
-  const until = (hasRetry || fails >= FAIL_THRESHOLD)
+  // A 429 is a failure on its own: a provider that rate-limits must be skipped
+  // for a cooldown even when it does not send a Retry-After header.
+  const immediate = outcome === 'ratelimit' || hasRetry;
+  const until = (immediate || fails >= FAIL_THRESHOLD)
     ? now + Math.min(MAX_COOLDOWN_MS, hasRetry ? retry : DEFAULT_COOLDOWN_MS)
     : 0;
   boundedSet(HEALTH, key, { fails: until ? 0 : fails, until }, MAX_ENTRIES,

@@ -61,6 +61,17 @@ test('saved filter fields are mapped into the filter object and fingerprint', ()
   );
 });
 
+test('saved quality/source presets keep real WEB-DL and BluRay files', () => {
+  const webdl = { name: 'Film 2024 WEB-DL', behaviorHints: { filename: 'Film.2024.1080p.WEB-DL.DDP5.1.mkv' } };
+  const bluray = { name: 'Film 2024 BluRay', behaviorHints: { filename: 'Film.2024.1080p.BluRay.REMUX.mkv' } };
+  const cam = { name: 'Film 2024 CAM', behaviorHints: { filename: 'Film.2024.CAM.mkv' } };
+  const best = savedStreamFilters({ filterQualities: ['BluRay REMUX', 'BluRay', 'WEB-DL', 'WEBRip'] });
+  const kept = applyStreamFilters([webdl, bluray, cam], best);
+  assert.deepEqual(kept, [webdl, bluray]);
+  const noCam = savedStreamFilters({ filterSources: ['BluRay', 'WEB-DL', 'WEBRip'] });
+  assert.equal(applyStreamFilters([webdl, bluray, cam], noCam).length, 2);
+});
+
 test('codec, HDR and audio include sets filter real filenames', () => {
   const hevc = { name: 'Film 2024 2160p HEVC HDR10 Atmos', behaviorHints: { filename: 'Film.2024.2160p.HEVC.HDR10.Atmos.mkv' } };
   const avc = { name: 'Film 2024 1080p AVC SDR AAC', behaviorHints: { filename: 'Film.2024.1080p.AVC.SDR.AAC.mkv' } };

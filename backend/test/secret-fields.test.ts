@@ -39,6 +39,15 @@ test('Easynews credentials are secret but never revealable', () => {
   assert.equal(secretFields.REVEALABLE_KEY_FIELDS.has('easynewsPass'), false);
 });
 
+test('visitor redaction strips unregistered key-like names too', () => {
+  const config = secretFields.redactSecrets({
+    fooApiKey: 'synthetic-1', newServiceToken: 'synthetic-2', stremthruAuth: 'synthetic-3',
+    safeName: 'kept', nested: { otherKey: 'synthetic-4', homeOrder: [] },
+  });
+  assert.deepEqual(config, { safeName: 'kept', nested: { homeOrder: [] } });
+  assert.deepEqual(secretFields.redactSecrets({ tmdbApiKey: 'synthetic' }, true), { tmdbApiKey: 'synthetic' });
+});
+
 test('frontend and backend share one credential list', () => {
   const backend = fieldsFromSource('src/config/secret-fields.ts');
   const frontend = fieldsFromSource('../frontend/src/features/setup/shared/secret-fields.ts');

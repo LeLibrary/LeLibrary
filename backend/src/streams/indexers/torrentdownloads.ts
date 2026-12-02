@@ -46,7 +46,7 @@ function parseDetail(html: any): any {
   };
 }
 
-async function fetchTorrentDownloads(media: any, timeoutMs = 8000, limit = 8): Promise<any[]> {
+async function fetchTorrentDownloads(media: any, timeoutMs = 8000, limit = 8, onOutcome?: (err: any) => void): Promise<any[]> {
   const query = buildQuery(media);
   if (!query) return [];
   try {
@@ -55,7 +55,7 @@ async function fetchTorrentDownloads(media: any, timeoutMs = 8000, limit = 8): P
       timeout: timeoutMs,
       maxContentLength: 4 * 1024 * 1024,
       maxRedirects: 3,
-      validateStatus: (s: any) => s < 500,
+      validateStatus: (s: any) => s >= 200 && s < 300,
       headers: { 'User-Agent': UA, Accept: 'text/html' },
     });
     if (typeof list.data !== 'string') return [];
@@ -67,7 +67,7 @@ async function fetchTorrentDownloads(media: any, timeoutMs = 8000, limit = 8): P
           timeout: timeoutMs,
           maxContentLength: 2 * 1024 * 1024,
           maxRedirects: 3,
-          validateStatus: (s: any) => s < 500,
+          validateStatus: (s: any) => s >= 200 && s < 300,
           headers: { 'User-Agent': UA, Accept: 'text/html' },
         });
         if (typeof page.data !== 'string') return null;
@@ -81,7 +81,8 @@ async function fetchTorrentDownloads(media: any, timeoutMs = 8000, limit = 8): P
       }
     }));
     return details.filter(Boolean);
-  } catch {
+  } catch (err: any) {
+    onOutcome?.(err);
     return [];
   }
 }

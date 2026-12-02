@@ -18,6 +18,13 @@ test('a rotated leftmost X-Forwarded-For cannot open a fresh limiter bucket', ()
   assert.notEqual(one.ip, two.ip);
 });
 
+test('a direct connection cannot spoof its identity with X-Forwarded-For', () => {
+  const direct = fakeReq('1.1.1.1, 203.0.113.9', '198.51.100.7');
+  assert.equal(clientIp(direct), '198.51.100.7');
+  const behindProxy = fakeReq('1.1.1.1, 203.0.113.9', '127.0.0.1');
+  assert.equal(clientIp(behindProxy), '203.0.113.9');
+});
+
 test('a limiter shared by two spoofed requests still counts both', () => {
   const buckets = require('../src/middleware/rate-limit.ts').rateLimitBuckets;
   buckets.clear();

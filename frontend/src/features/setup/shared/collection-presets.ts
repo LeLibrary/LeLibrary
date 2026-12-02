@@ -134,6 +134,17 @@ export function isPresetSupported(platform: string): boolean {
   return platform === 'nuvio';
 }
 
+// Applied presets keep their id in the saved collection. The modal shows
+// "Added" instead of offering a second click that would silently do nothing.
+export function appliedPresetIds(collections: { id: string }[]): Set<string> {
+  const out = new Set<string>();
+  for (const collection of collections || []) {
+    const match = /^collection-preset-(.+)$/.exec(String(collection?.id || ''));
+    if (match?.[1]) out.add(match[1]);
+  }
+  return out;
+}
+
 // Presets ship one English copy table; Spanish users get the reviewed strings
 // from the setup bundle at apply/render time. Stored folder titles keep
 // `data-i18n-preserve`, so translating once when the preset is added is enough.

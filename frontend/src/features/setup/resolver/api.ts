@@ -168,7 +168,6 @@ export interface SetupDiagnosis {
   tmdbKeyPresent: boolean;
   providerKeysPresent: boolean;
   nuvioProfilePresent: boolean;
-  lastPushAt: string | null;
 }
 
 export function diagnoseSetup(uuid: string, editToken: string): Promise<SetupDiagnosis> {

@@ -18,15 +18,26 @@ interface Bucket { start: number; count: number }
 
 // A rotated leftmost X-Forwarded-For used to open a fresh bucket on every
 // request. A trusted reverse proxy appends the real peer as the RIGHTMOST
-// entry, so that is the stable client identity; without a proxy header the
-// socket peer is the only identity we can trust. Everything that limits or
-// audits a request uses this helper instead of `req.ip`.
+// entry, so that is the stable client identity. On a direct listener the
+// header is caller-controlled, so the socket peer wins. Everything that limits
+// or audits a request uses this helper instead of `req.ip`.
+const TRUSTED_PROXIES = new Set(
+  String(process.env.TRUST_PROXY_ADDRS || '')
+    .split(',').map((value) => value.trim()).filter(Boolean)
+    .concat(['127.0.0.1', '::1', '::ffff:127.0.0.1']),
+);
+
+function isTrustedProxy(remote: string): boolean {
+  return TRUSTED_PROXIES.has(remote);
+}
+
 function clientIp(req: Request): string {
+  const remote = String((req as any).socket?.remoteAddress || (req as any).connection?.remoteAddress || 'unknown');
+  if (!isTrustedProxy(remote)) return remote;
   const forwarded = (req as unknown as { headers?: Record<string, unknown> }).headers?.['x-forwarded-for'];
   const entries = String(Array.isArray(forwarded) ? forwarded[forwarded.length - 1] : (forwarded ?? ''))
     .split(',').map((value) => value.trim()).filter(Boolean);
-  if (entries.length) return entries[entries.length - 1];
-  return String((req as any).socket?.remoteAddress || (req as any).connection?.remoteAddress || 'unknown');
+  return entries.length ? entries[entries.length - 1] : remote;
 }
 
 type BucketStore = Map<string, Bucket>;

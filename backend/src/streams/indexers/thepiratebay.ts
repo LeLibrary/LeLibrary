@@ -45,7 +45,7 @@ function parseHits(payload: any, limit = 30): any[] {
   return out;
 }
 
-async function fetchPirateBay(media: any, timeoutMs = 5000, limit = 30): Promise<any[]> {
+async function fetchPirateBay(media: any, timeoutMs = 5000, limit = 30, onOutcome?: (err: any) => void): Promise<any[]> {
   const query = buildQuery(media);
   if (!query) return [];
   try {
@@ -53,11 +53,12 @@ async function fetchPirateBay(media: any, timeoutMs = 5000, limit = 30): Promise
       params: { q: query, cat: '0' },
       timeout: timeoutMs,
       maxContentLength: 2 * 1024 * 1024,
-      validateStatus: (s: any) => s < 500,
+      validateStatus: (s: any) => s >= 200 && s < 300,
       headers: { 'User-Agent': UA, Accept: 'application/json' },
     });
     return parseHits(res.data, limit);
-  } catch {
+  } catch (err: any) {
+    onOutcome?.(err);
     return [];
   }
 }

@@ -40,4 +40,19 @@ function isRevealableField(name: string): boolean {
   return REVEALABLE_KEY_FIELDS.has(name);
 }
 
-module.exports = { KEY_FIELDS, REVEALABLE_KEY_FIELDS, isSecretField, isRevealableField };
+// Fail closed: a future key field nobody remembered to register must not be
+// handed to a visitor-cookie endpoint just because its name is new.
+const KEY_LIKE = /(?:api)?key$|token$|secret|password|passw|credential|session|auth$/i;
+
+function redactSecrets(value: any, keepSecrets = false): any {
+  if (!value || typeof value !== 'object' || keepSecrets) return value;
+  if (Array.isArray(value)) return value.map((entry) => redactSecrets(entry, keepSecrets));
+  const out: Record<string, unknown> = {};
+  for (const [field, inner] of Object.entries(value as Record<string, unknown>)) {
+    if (isSecretField(field) || KEY_LIKE.test(field)) continue;
+    out[field] = redactSecrets(inner, keepSecrets);
+  }
+  return out;
+}
+
+module.exports = { KEY_FIELDS, REVEALABLE_KEY_FIELDS, isSecretField, isRevealableField, redactSecrets };

@@ -221,6 +221,7 @@ export function FullSetupPage({ edit, previewOpen }: { edit?: EditMode; previewO
   const [preferredGroups, setPreferredGroups] = useState<string[]>(restored?.preferredGroups ?? []);
   const [maxPerResolution, setMaxPerResolution] = useState<Record<string, number>>(restored?.maxPerResolution ?? {});
   const [streamsTab, setStreamsTab] = useState<'sources' | 'accounts' | 'rules'>('sources');
+  const [openCollectionId, setOpenCollectionId] = useState<string | null>(null);
   const streamNames = addons.slice(0, 4).map((id) => MARKETPLACE_SOURCES.find((source) => source.id === id)?.name ?? id);
   const timeoutLabel = externalTimeoutMs === 3000 ? 'Fast 3s' : externalTimeoutMs === 10000 ? 'Thorough 10s' : 'Balanced';
   const capsText = Object.entries(maxPerResolution)
@@ -659,7 +660,11 @@ export function FullSetupPage({ edit, previewOpen }: { edit?: EditMode; previewO
             hasMdblistKey={Boolean((keys.mdblistKey ?? '').trim()) || Boolean(edit?.savedServices.includes('mdblistKey'))}
             hasDebridKey={hasDebridKey}
             presets={isPresetSupported(platform) ? COLLECTION_PRESETS : []}
-            onAddPreset={isPresetSupported(platform) ? (preset) => setCollections((rows) => applyCollectionPreset(preset, rows)) : undefined}
+            onAddPreset={isPresetSupported(platform) ? (preset) => {
+              setCollections((rows) => applyCollectionPreset(preset, rows));
+              setOpenCollectionId(`collection-preset-${preset.id}`);
+            } : undefined}
+            defaultOpenId={openCollectionId}
             userLists={userLists}
             nuvioToken={pushConn?.platform === 'nuvio' ? pushConn.nuvioToken ?? null : null}
             {...(edit && edit.savedAccount && edit.editToken ? { savedSetup: { uuid: edit.uuid, editToken: edit.editToken } } : {})}

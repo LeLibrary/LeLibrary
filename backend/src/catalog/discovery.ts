@@ -200,6 +200,26 @@ function streamQualityType(name = '') {
   return '';
 }
 
+// The Setup quality/source chips use their own vocabulary. `streamQualityType`
+// above only names the CAM/SCR family for exclusions, so matching the chips
+// against it dropped every normal WEB-DL or BluRay file. Detect the chip values
+// from the filename instead (REMUX before BluRay, WEB-DL before WEBRip).
+function detectSourceTags(name = '') {
+  const u = String(name || '').toUpperCase();
+  const tags = [];
+  if (/\b(BLURAY\s*REMUX|BRREMUX|REMUX)\b/.test(u)) tags.push('BluRay REMUX');
+  if (/\b(BLURAY|BLU-RAY|BDRIP|BDREMUX|REMUX)\b/.test(u)) tags.push('BluRay');
+  if (/\b(WEB-?DL|WEB DL)\b/.test(u)) tags.push('WEB-DL');
+  if (/\bWEBRIP\b/.test(u)) tags.push('WEBRip');
+  if (/\bHDRIP\b/.test(u)) tags.push('HDRip');
+  if (/\bDVDRIP\b/.test(u)) tags.push('DVDRip');
+  if (/\bHDTV\b/.test(u)) tags.push('HDTV');
+  if (/\b(CAM|CAMRIP|HDCAM|TELECINE|TELESYNC|HDTS)\b/.test(u)) tags.push('CAM');
+  if (/\bTS\b/.test(u) && !/\b(HDTS|TELESYNC)\b/.test(u)) tags.push('TS');
+  if (/\bTC\b/.test(u)) tags.push('TC');
+  return tags;
+}
+
 function streamFilename(stream) {
   return (stream && stream.behaviorHints && stream.behaviorHints.filename)
     || stream.name || '';
@@ -326,9 +346,11 @@ function applyStreamFilters(streams, filters = {}) {
     if (maxQ && (QUALITY_ORDER[q] || 99) > (QUALITY_ORDER[maxQ] || 99)) return false;
 
     const qtype = streamQualityType(fname);
+    const sourceTags = detectSourceTags(fname);
     if (qtype && exclude.includes(qtype)) return false;
-    if (!matchesInclude(filters.includeQualities, qtype ? [qtype] : [])) return false;
-    if (!matchesInclude(filters.includeSources, qtype ? [qtype] : [])) return false;
+    if (sourceTags.some((tag) => exclude.includes(tag))) return false;
+    if (!matchesInclude(filters.includeQualities, sourceTags.length ? sourceTags : (qtype ? [qtype] : []))) return false;
+    if (!matchesInclude(filters.includeSources, sourceTags.length ? sourceTags : (qtype ? [qtype] : []))) return false;
     if (!matchesInclude(filters.codecs, detectCodecs(fname))) return false;
     if (!matchesInclude(filters.hdr, detectHdr(fname))) return false;
     if (!matchesInclude(filters.audio, detectAudio(fname))) return false;

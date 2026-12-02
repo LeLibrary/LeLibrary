@@ -50,7 +50,7 @@ function parseMovies(payload: any, imdbId?: string, limit = 30): any[] {
   return out;
 }
 
-async function fetchYts(media: any, timeoutMs = 8000, limit = 30): Promise<any[]> {
+async function fetchYts(media: any, timeoutMs = 8000, limit = 30, onOutcome?: (err: any) => void): Promise<any[]> {
   if (String(media?.type || '') !== 'movie') return [];
   const title = String(media?.title || '').trim();
   if (!title) return [];
@@ -59,11 +59,12 @@ async function fetchYts(media: any, timeoutMs = 8000, limit = 30): Promise<any[]
       params: { query_term: media?.imdbId || title, limit: 10, sort_by: 'like_count', order_by: 'desc', with_rt_ratings: false },
       timeout: timeoutMs,
       maxContentLength: 2 * 1024 * 1024,
-      validateStatus: (s: any) => s < 500,
+      validateStatus: (s: any) => s >= 200 && s < 300,
       headers: { 'User-Agent': UA, Accept: 'application/json' },
     });
     return parseMovies(res.data, media?.imdbId, limit);
-  } catch {
+  } catch (err: any) {
+    onOutcome?.(err);
     return [];
   }
 }

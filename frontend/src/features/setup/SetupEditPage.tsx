@@ -414,11 +414,11 @@ export function SetupEditPage() {
     setDiagnosing(true);
     try {
       const out = await diagnoseSetup(uuid, token);
-      if (!out.manifestReachable) toast('Manifest not reachable from here.', 'error');
-      else if (out.catalogues === 0) toast('No library rows yet: add a debrid key or Easynews login.', 'error');
+      if (!out.manifestReachable) toast(setupCopy('Manifest not reachable from here.', 'Manifest not reachable from here.'), 'error');
+      else if (out.catalogues === 0) toast(setupCopy('No library rows yet: add a debrid key or Easynews login.', 'No library rows yet: add a debrid key or Easynews login.'), 'error');
       else toast(setupCopy('Manifest OK · {{count}} catalogues', 'Manifest OK · {{count}} catalogues', { count: out.catalogues }));
     } catch {
-      toast('Manifest not reachable from here.', 'error');
+      toast(setupCopy('Manifest not reachable from here.', 'Manifest not reachable from here.'), 'error');
     } finally {
       setDiagnosing(false);
     }

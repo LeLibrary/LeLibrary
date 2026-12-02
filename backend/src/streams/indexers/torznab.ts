@@ -86,7 +86,7 @@ async function callApi(base: URL, apiKey: string, params: Record<string, string>
       timeout: timeoutMs,
       maxContentLength: 4 * 1024 * 1024,
       maxRedirects: 0,
-      validateStatus: (s: any) => s < 500,
+      validateStatus: (s: any) => s >= 200 && s < 300,
       headers: { 'User-Agent': UA, Accept: 'application/xml' },
     });
     if (res.status !== 200 || typeof res.data !== 'string') return null;
@@ -142,7 +142,7 @@ function searchParams(media: any): Record<string, string> {
   return out;
 }
 
-async function searchIndexer(box: any, media: any, { timeoutMs = 8000, limit = 50 } = {}): Promise<any[]> {
+async function searchIndexer(box: any, media: any, { timeoutMs = 8000, limit = 50, onOutcome }: { timeoutMs?: number; limit?: number; onOutcome?: (err: any) => void } = {}): Promise<any[]> {
   const type = String(box?.type || '').toLowerCase();
   if (!(BOX_TYPES as readonly string[]).includes(type)) return [];
   const apiKey = String(box?.apiKey || '').trim();
@@ -152,9 +152,9 @@ async function searchIndexer(box: any, media: any, { timeoutMs = 8000, limit = 5
   const base = normalizeBaseUrl(box?.url, { allowHttp: allowPrivate });
   if (!base || !String(media?.title || '').trim()) return [];
   const lookup = await lookupFor(base.hostname);
-  if (!lookup) return [];
+  if (!lookup) { onOutcome?.(new Error('blocked_host')); return []; }
   const xml = await callApi(base, apiKey, searchParams(media), timeoutMs, lookup);
-  if (!xml) return [];
+  if (!xml) { onOutcome?.(new Error('unreachable')); return []; }
   return parseResults(xml, limit);
 }
 

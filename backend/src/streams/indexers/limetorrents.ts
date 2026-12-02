@@ -37,7 +37,7 @@ function parseHits(html: any, limit = 30): any[] {
   return out;
 }
 
-async function fetchLimeTorrents(media: any, timeoutMs = 8000, limit = 30): Promise<any[]> {
+async function fetchLimeTorrents(media: any, timeoutMs = 8000, limit = 30, onOutcome?: (err: any) => void): Promise<any[]> {
   const query = buildQuery(media);
   if (!query) return [];
   try {
@@ -45,12 +45,13 @@ async function fetchLimeTorrents(media: any, timeoutMs = 8000, limit = 30): Prom
       timeout: timeoutMs,
       maxContentLength: 4 * 1024 * 1024,
       maxRedirects: 3,
-      validateStatus: (s: any) => s < 500,
+      validateStatus: (s: any) => s >= 200 && s < 300,
       headers: { 'User-Agent': UA, Accept: 'text/html' },
     });
     if (typeof res.data !== 'string') return [];
     return parseHits(res.data, limit);
-  } catch {
+  } catch (err: any) {
+    onOutcome?.(err);
     return [];
   }
 }

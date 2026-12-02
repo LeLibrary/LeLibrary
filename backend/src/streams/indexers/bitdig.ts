@@ -39,7 +39,7 @@ function parseHits(html: any, limit = 20): any[] {
   return out;
 }
 
-async function fetchBitDig(media: any, timeoutMs = 8000, limit = 20): Promise<any[]> {
+async function fetchBitDig(media: any, timeoutMs = 8000, limit = 20, onOutcome?: (err: any) => void): Promise<any[]> {
   const query = buildQuery(media);
   if (!query) return [];
   try {
@@ -48,12 +48,13 @@ async function fetchBitDig(media: any, timeoutMs = 8000, limit = 20): Promise<an
       timeout: timeoutMs,
       maxContentLength: 4 * 1024 * 1024,
       maxRedirects: 3,
-      validateStatus: (s: any) => s < 500,
+      validateStatus: (s: any) => s >= 200 && s < 300,
       headers: { 'User-Agent': UA, Accept: 'text/html' },
     });
     if (typeof res.data !== 'string') return [];
     return parseHits(res.data, limit);
-  } catch {
+  } catch (err: any) {
+    onOutcome?.(err);
     return [];
   }
 }

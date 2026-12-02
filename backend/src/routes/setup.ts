@@ -651,7 +651,6 @@ function mountSetupRoutes(app: Express, { basePath = '/api/setup', editSessions,
         tmdbKeyPresent: typeof keys.tmdbApiKey === 'string' && keys.tmdbApiKey.length > 0,
         providerKeysPresent: providerFields.some((field) => typeof keys[field] === 'string' && keys[field].length > 0),
         nuvioProfilePresent: Boolean((config as any).pushConn?.nuvioToken),
-        lastPushAt: null,
       });
     });
 

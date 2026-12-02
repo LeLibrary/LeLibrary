@@ -2,7 +2,7 @@ import { describe, expect, it } from 'vitest';
 import fs from 'node:fs';
 import path from 'node:path';
 import {
-  COLLECTION_PRESETS, PRESET_COVER, PRESET_GIF, applyCollectionPreset, isPresetSupported,
+  COLLECTION_PRESETS, PRESET_COVER, PRESET_GIF, appliedPresetIds, applyCollectionPreset, isPresetSupported,
 } from '@/features/setup/shared/collection-presets';
 import { EMPTY_LIBRARY_ROWS } from '@/features/setup/shared/library-rows';
 
@@ -72,6 +72,13 @@ describe('collection presets', () => {
     expect(collection.backdropUrl).toBe(`/collection-assets/collections/presets/backdrops/${anime.id}.jpg`);
     expect(applyCollectionPreset(anime, next)).toBe(next);
     expect(EMPTY_LIBRARY_ROWS).toBeDefined();
+  });
+
+  it('recognises already applied presets so the Add button can say Added', () => {
+    const anime = COLLECTION_PRESETS.find((preset) => preset.id === 'anime-lovers')!;
+    const withPreset = applyCollectionPreset(anime, [{ id: 'my-collection' } as any]);
+    expect([...appliedPresetIds(withPreset)]).toEqual(['anime-lovers']);
+    expect(appliedPresetIds([]).size).toBe(0);
   });
 
   it('only claims to work on Nuvio, where native TMDB sources resolve', () => {

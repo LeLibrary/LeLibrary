@@ -9,14 +9,14 @@
 const streamCache = require('../../runtime/cache.ts');
 const { hitMatchesTitle } = require('./title-match.ts');
 
-const SOURCES: Record<string, { name: string; fetch: (media: any, timeoutMs: number, limit: number) => Promise<any[]> }> = {
-  piratebay: { name: 'The Pirate Bay', fetch: (media: any, timeoutMs: number, limit: number) => require('./thepiratebay.ts').fetchPirateBay(media, timeoutMs, limit) },
-  yts: { name: 'YTS', fetch: (media: any, timeoutMs: number, limit: number) => require('./yts.ts').fetchYts(media, timeoutMs, limit) },
-  nyaa: { name: 'Nyaa', fetch: (media: any, timeoutMs: number, limit: number) => require('./nyaa.ts').fetchNyaa(media, timeoutMs, limit) },
-  therarbg: { name: 'TheRARBG', fetch: (media: any, timeoutMs: number, limit: number) => require('./therarbg.ts').fetchTheRarbg(media, timeoutMs, limit) },
-  limetorrents: { name: 'LimeTorrents', fetch: (media: any, timeoutMs: number, limit: number) => require('./limetorrents.ts').fetchLimeTorrents(media, timeoutMs, limit) },
-  bitdig: { name: 'BitTorrent DHT', fetch: (media: any, timeoutMs: number, limit: number) => require('./bitdig.ts').fetchBitDig(media, timeoutMs, limit) },
-  torrentdownloads: { name: 'TorrentDownloads', fetch: (media: any, timeoutMs: number, limit: number) => require('./torrentdownloads.ts').fetchTorrentDownloads(media, timeoutMs, limit) },
+const SOURCES: Record<string, { name: string; fetch: (media: any, timeoutMs: number, limit: number, onOutcome?: (err: any) => void) => Promise<any[]> }> = {
+  piratebay: { name: 'The Pirate Bay', fetch: (media: any, timeoutMs: number, limit: number, onOutcome?: (err: any) => void) => require('./thepiratebay.ts').fetchPirateBay(media, timeoutMs, limit, onOutcome) },
+  yts: { name: 'YTS', fetch: (media: any, timeoutMs: number, limit: number, onOutcome?: (err: any) => void) => require('./yts.ts').fetchYts(media, timeoutMs, limit, onOutcome) },
+  nyaa: { name: 'Nyaa', fetch: (media: any, timeoutMs: number, limit: number, onOutcome?: (err: any) => void) => require('./nyaa.ts').fetchNyaa(media, timeoutMs, limit, onOutcome) },
+  therarbg: { name: 'TheRARBG', fetch: (media: any, timeoutMs: number, limit: number, onOutcome?: (err: any) => void) => require('./therarbg.ts').fetchTheRarbg(media, timeoutMs, limit, onOutcome) },
+  limetorrents: { name: 'LimeTorrents', fetch: (media: any, timeoutMs: number, limit: number, onOutcome?: (err: any) => void) => require('./limetorrents.ts').fetchLimeTorrents(media, timeoutMs, limit, onOutcome) },
+  bitdig: { name: 'BitTorrent DHT', fetch: (media: any, timeoutMs: number, limit: number, onOutcome?: (err: any) => void) => require('./bitdig.ts').fetchBitDig(media, timeoutMs, limit, onOutcome) },
+  torrentdownloads: { name: 'TorrentDownloads', fetch: (media: any, timeoutMs: number, limit: number, onOutcome?: (err: any) => void) => require('./torrentdownloads.ts').fetchTorrentDownloads(media, timeoutMs, limit, onOutcome) },
 };
 
 const SOURCE_IDS = Object.keys(SOURCES);
@@ -73,10 +73,10 @@ function buildRows(sourceId: string, hits: any[], providers: string[], token: st
 }
 
 // Fetch one native source. Never throws: one slow/broken source returns [].
-async function fetchIndexerStreams(sourceId: string, media: any, providers: string[], token: string, origin: string, timeoutMs = 5000): Promise<any[]> {
+async function fetchIndexerStreams(sourceId: string, media: any, providers: string[], token: string, origin: string, timeoutMs = 5000, onOutcome?: (outcome: 'ok' | 'error', err?: any) => void): Promise<any[]> {
   if (!SOURCES[sourceId] || !Array.isArray(providers) || !providers.length) return [];
   try {
-    const hits = await SOURCES[sourceId].fetch(media, timeoutMs, 30);
+    const hits = await SOURCES[sourceId].fetch(media, timeoutMs, 30, (err: any) => onOutcome?.('error', err));
     if (!hits.length) return [];
     // A numeric or very short title matches unrelated releases on a keyword
     // search; keep only hits that carry the whole title (issue #33). A title
@@ -86,21 +86,25 @@ async function fetchIndexerStreams(sourceId: string, media: any, providers: stri
     if (!usable.length) return [];
     await rememberMagnets(usable);
     return buildRows(sourceId, usable, providers, token, origin);
-  } catch {
+  } catch (err: any) {
+    onOutcome?.('error', err);
     return [];
   }
 }
 
 // Fetch one self-host box (Torznab/Newznab). Secrets arrive via the sealed
 // keys only; nothing here is logged or cached. Never throws.
-async function fetchBoxStreams(box: any, boxSecrets: any, media: any, providers: string[], token: string, origin: string, timeoutMs = 8000): Promise<any[]> {
+async function fetchBoxStreams(box: any, boxSecrets: any, media: any, providers: string[], token: string, origin: string, timeoutMs = 8000, onOutcome?: (outcome: 'ok' | 'error', err?: any) => void): Promise<any[]> {
   const id = String(box?.id || '');
   const name = String(box?.name || 'Indexer box').slice(0, 60);
   const url = boxSecrets?.url;
   const apiKey = boxSecrets?.apiKey;
   if (!id || !url || !apiKey || !Array.isArray(providers) || !providers.length) return [];
   try {
-    const rawHits = await require('./torznab.ts').searchIndexer({ type: box?.type, url, apiKey }, media, { timeoutMs, limit: 50 });
+    const rawHits = await require('./torznab.ts').searchIndexer(
+      { type: box?.type, url, apiKey }, media,
+      { timeoutMs, limit: 50, onOutcome: (err: any) => onOutcome?.('error', err) },
+    );
     const hits = rawHits.filter((hit: any) => hitMatchesTitle(hit?.name, media?.title));
     if (!hits.length) return [];
     await rememberMagnets(hits);
@@ -131,7 +135,8 @@ async function fetchBoxStreams(box: any, boxSecrets: any, media: any, providers:
       }
     }
     return out;
-  } catch {
+  } catch (err: any) {
+    onOutcome?.('error', err);
     return [];
   }
 }

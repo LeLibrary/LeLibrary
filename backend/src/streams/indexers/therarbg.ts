@@ -45,7 +45,7 @@ function parseHits(payload: any, limit = 30): any[] {
   return out;
 }
 
-async function fetchTheRarbg(media: any, timeoutMs = 6000, limit = 30): Promise<any[]> {
+async function fetchTheRarbg(media: any, timeoutMs = 6000, limit = 30, onOutcome?: (err: any) => void): Promise<any[]> {
   const query = buildQuery(media);
   if (!query) return [];
   try {
@@ -53,11 +53,12 @@ async function fetchTheRarbg(media: any, timeoutMs = 6000, limit = 30): Promise<
     const res = await axios.get(`${BASE}/keywords:${term}:format:json/`, {
       timeout: timeoutMs,
       maxContentLength: 2 * 1024 * 1024,
-      validateStatus: (s: any) => s < 500,
+      validateStatus: (s: any) => s >= 200 && s < 300,
       headers: { 'User-Agent': UA, Accept: 'application/json' },
     });
     return parseHits(res.data, limit);
-  } catch {
+  } catch (err: any) {
+    onOutcome?.(err);
     return [];
   }
 }

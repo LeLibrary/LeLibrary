@@ -24,7 +24,7 @@ import {
   visibleFolders,
 } from '@/features/setup/full/collections/pack-picker-model';
 import { regionName } from '@/features/setup/full/collections/region';
-import { PRESET_COVER, isPresetSupported, presetCopy, type CollectionPreset } from '@/features/setup/shared/collection-presets';
+import { PRESET_COVER, appliedPresetIds, isPresetSupported, presetCopy, type CollectionPreset } from '@/features/setup/shared/collection-presets';
 import { setupCopy } from '@/features/setup/shared/setup-copy';
 
 const MDBLIST_NOTE = 'Add your MDBList key in Optional list sources to use this';
@@ -118,6 +118,7 @@ export function PackLibraryModal({
   }
 
   const presetsSupported = isPresetSupported(platform);
+  const addedPresets = appliedPresetIds(collections);
   const showSystemCards = platform !== 'stremio' && (!filter) &&
     (!needle || 'lelibrary movie collections hub your library franchises movies shows'.includes(needle));
 
@@ -328,8 +329,14 @@ export function PackLibraryModal({
               </div>
             </div>
             <div className="pp-card-actions">
-              <button type="button" className="pp-add" disabled={!onAddPreset || !presetsSupported} onClick={() => onAddPreset?.(preset)}>
-                {setupCopy('Add collection', 'Add collection')}
+              <button
+                type="button" className="pp-add"
+                disabled={!onAddPreset || !presetsSupported || addedPresets.has(preset.id)}
+                onClick={() => onAddPreset?.(preset)}
+              >
+                {addedPresets.has(preset.id)
+                  ? `✓ ${setupCopy('Added', 'Added')}`
+                  : setupCopy('Add collection', 'Add collection')}
               </button>
             </div>
           </article>
