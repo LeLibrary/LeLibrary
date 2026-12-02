@@ -38,3 +38,27 @@ test('an empty pair list never calls a provider', async () => {
   const status = await cacheStatus.checkCacheStatus({ pmApiKey: 'synthetic' }, []);
   assert.equal(status.size, 0);
 });
+
+test('a stored status is read from the mget Map without calling the provider', async () => {
+  const cache = require('../src/runtime/cache.ts');
+  const { hashShort } = require('../src/runtime/cache-fingerprint.ts');
+  const axios = require('axios');
+  const apiKey = 'synthetic-pm-key';
+  const hash = 'a'.repeat(40);
+  const key = cache.makeKey('cachecheck', 'premiumize', hashShort(apiKey), hash);
+  await cache.mset([{ key, value: true, ttl: 900 }]);
+
+  const originalGet = axios.get;
+  const originalPost = axios.post;
+  let calls = 0;
+  axios.get = async () => { calls += 1; return { status: 200, data: {} }; };
+  axios.post = async () => { calls += 1; return { status: 200, data: { response: [] } }; };
+  try {
+    const status = await cacheStatus.checkCacheStatus({ pmApiKey: apiKey }, [{ provider: 'premiumize', hash }]);
+    assert.equal(status.get(`premiumize:${hash}`), true);
+    assert.equal(calls, 0, 'a fresh 15-minute answer must not burn provider quota');
+  } finally {
+    axios.get = originalGet;
+    axios.post = originalPost;
+  }
+});

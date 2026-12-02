@@ -141,10 +141,12 @@ async function checkCacheStatus(config: any, pairs: any[], options: any = {}): P
     try {
       const keyHash = hashShort(apiKey);
       const keys = hashes.map(hash => cache.makeKey('cachecheck', provider, keyHash, hash));
-      const stored = await cache.mget(keys).catch(() => []);
+      // mget returns a Map keyed by the full cache key, not a positional
+      // array. Reading it as an array made every cached answer look unknown.
+      const stored = await cache.mget(keys).catch(() => new Map());
       const unknown: { hash: string; key: string }[] = [];
       hashes.forEach((hash, index) => {
-        const value = stored?.[index];
+        const value = stored instanceof Map ? stored.get(keys[index]) : stored?.[index];
         if (value === true || value === false) status.set(`${provider}:${hash}`, value);
         else unknown.push({ hash, key: keys[index] });
       });
