@@ -89,12 +89,17 @@ function expressionCopy(node) {
   return [];
 }
 
-async function tsxFiles(directory) {
+// Copy tables exported from plain .ts modules used to be invisible to this
+// checker: the preset and source descriptions were English-only in Spanish.
+const COPY_TABLES = new Set(['COLLECTION_PRESETS', 'MARKETPLACE_SOURCES']);
+const COPY_PROPERTIES = new Set(['title', 'subtitle', 'note', 'desc']);
+
+async function sourceFiles(directory) {
   const files = [];
   for (const entry of await readdir(directory, { withFileTypes: true })) {
     const fullPath = path.join(directory, entry.name);
-    if (entry.isDirectory()) files.push(...await tsxFiles(fullPath));
-    else if (entry.isFile() && fullPath.endsWith('.tsx')) files.push(fullPath);
+    if (entry.isDirectory()) files.push(...await sourceFiles(fullPath));
+    else if (entry.isFile() && (fullPath.endsWith('.tsx') || (fullPath.endsWith('.ts') && !fullPath.endsWith('.test.ts') && !fullPath.endsWith('.d.ts')))) files.push(fullPath);
   }
   return files;
 }
@@ -103,7 +108,7 @@ const setupCopy = bundles.en.setup.copy;
 const coveredCopy = new Set(Object.keys(setupCopy).map((key) => placeholderShape(normalize(key))));
 const missingCopy = new Map();
 const setupRoot = fileURLToPath(new URL('../src/features/setup/', import.meta.url));
-for (const file of await tsxFiles(setupRoot)) {
+for (const file of await sourceFiles(setupRoot)) {
   const sourceText = await readFile(file, 'utf8');
   const source = ts.createSourceFile(file, sourceText, ts.ScriptTarget.Latest, true, ts.ScriptKind.TSX);
 
@@ -118,6 +123,21 @@ for (const file of await tsxFiles(setupRoot)) {
   }
 
   function walk(node) {
+    if (ts.isVariableDeclaration(node) && node.initializer && COPY_TABLES.has(node.name.getText(source))) {
+      const collectCopy = (inner) => {
+        if (ts.isPropertyAssignment(inner) && COPY_PROPERTIES.has(inner.name.getText(source)) && ts.isStringLiteral(inner.initializer)) {
+          addCopy(inner.initializer.text, inner.initializer);
+        }
+        ts.forEachChild(inner, collectCopy);
+      };
+      collectCopy(node.initializer);
+      return;
+    }
+    if (ts.isCallExpression(node) && ts.isIdentifier(node.expression) && node.expression.text === 'setupCopy') {
+      for (const argument of node.arguments) {
+        for (const value of expressionCopy(argument)) addCopy(value, argument);
+      }
+    }
     if (ts.isJsxElement(node) || ts.isJsxSelfClosingElement(node)) {
       const tag = ts.isJsxElement(node) ? node.openingElement : node;
       const attributes = tag.attributes.properties;

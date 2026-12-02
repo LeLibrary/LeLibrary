@@ -1,4 +1,5 @@
 import type { CollectionDoc, FolderDoc, NativeSourceRef } from '@/features/setup/shared/collection-doc';
+import { setupCopy } from '@/features/setup/shared/setup-copy';
 
 // Ready-made collection presets. Every preset is built from TMDB sources that
 // Nuvio resolves itself, so it works on a setup with no debrid key: the streams
@@ -133,6 +134,13 @@ export function isPresetSupported(platform: string): boolean {
   return platform === 'nuvio';
 }
 
+// Presets ship one English copy table; Spanish users get the reviewed strings
+// from the setup bundle at apply/render time. Stored folder titles keep
+// `data-i18n-preserve`, so translating once when the preset is added is enough.
+export function presetCopy(text: string): string {
+  return setupCopy(text, text);
+}
+
 export const PRESET_COVER: Record<string, string> = Object.fromEntries(COLLECTION_PRESETS.map((preset) => [preset.id, cover(preset.id)]));
 export const PRESET_GIF: Record<string, string> = Object.fromEntries(COLLECTION_PRESETS.map((preset) => [preset.id, focus(preset.id)]));
 
@@ -144,7 +152,7 @@ export function applyCollectionPreset(preset: CollectionPreset, existing: Collec
   if (existing.some((collection) => collection.id === id)) return existing;
   const folders: FolderDoc[] = preset.folders.map((folder) => ({
     id: `folder-${id}-${folder.id}`,
-    title: folder.title,
+    title: presetCopy(folder.title),
     tileShape: 'PORTRAIT',
     hideTitle: false,
     coverImageUrl: cover(preset.id),
@@ -158,7 +166,7 @@ export function applyCollectionPreset(preset: CollectionPreset, existing: Collec
   }));
   return [...existing, {
     id,
-    title: preset.title,
+    title: presetCopy(preset.title),
     tileShape: 'LANDSCAPE',
     pinToTop: false,
     focusGlowEnabled: true,

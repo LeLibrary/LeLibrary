@@ -24,7 +24,7 @@ import {
   visibleFolders,
 } from '@/features/setup/full/collections/pack-picker-model';
 import { regionName } from '@/features/setup/full/collections/region';
-import { PRESET_COVER, isPresetSupported, type CollectionPreset } from '@/features/setup/shared/collection-presets';
+import { PRESET_COVER, isPresetSupported, presetCopy, type CollectionPreset } from '@/features/setup/shared/collection-presets';
 import { setupCopy } from '@/features/setup/shared/setup-copy';
 
 const MDBLIST_NOTE = 'Add your MDBList key in Optional list sources to use this';
@@ -322,9 +322,9 @@ export function PackLibraryModal({
                 <img src={PRESET_COVER[preset.id]} alt="" loading="lazy" />
               </div>
               <div className="pp-card-copy">
-                <strong className="pp-card-title">{preset.icon} {preset.title}</strong>
+                <strong className="pp-card-title">{preset.icon} {presetCopy(preset.title)}</strong>
                 <span className="pp-card-counts">{`${preset.folders.length} folders · TMDB`}</span>
-                <small className="pp-card-description">{preset.subtitle}</small>
+                <small className="pp-card-description">{presetCopy(preset.subtitle)}</small>
               </div>
             </div>
             <div className="pp-card-actions">

@@ -132,7 +132,7 @@ function StreamRow({ source, rank, on, blocked, onToggle, onMove, first, last, d
       <SourceLogo source={source} />
       <span className="sm-copy">
         <strong data-i18n-preserve>{source.name}</strong>
-        <small>{source.desc}</small>
+        <small>{setupCopy(source.desc, source.desc)}</small>
       </span>
       <span className="sm-actions">
         {onMove && (
@@ -315,7 +315,7 @@ export function StreamMarketplaceModal({
                     {byId.has(source.id) && detail === source.id && (
                       <div className="sm-detail">
                         <strong>{source.name}</strong> · {setupCopy(KIND_LABEL[source.kind as MarketplaceSource['kind']], KIND_LABEL[source.kind as MarketplaceSource['kind']])}
-                        <br />{source.desc}{' '}
+                        <br />{setupCopy(source.desc, source.desc)}{' '}
                         {setupCopy(
                           'Streams are reformatted with your chosen preset and checked before the list is capped.',
                           'Streams are reformatted with your chosen preset and checked before the list is capped.',
