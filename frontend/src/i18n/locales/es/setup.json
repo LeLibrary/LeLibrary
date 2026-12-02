@@ -2287,6 +2287,12 @@
     "Extra tracker results through debrid.": "Resultados extra de rastreadores a través de debrid.",
     "Searches your Easynews account and plays its Usenet streams. No debrid needed.": "Busca en tu cuenta de Easynews y reproduce sus flujos Usenet. Sin necesidad de debrid.",
     "Easynews with strict title matching, quality sorting and language tags.": "Easynews con coincidencia estricta de títulos, orden por calidad e idiomas.",
-    "Playing": "Reproduciendo"
+    "Playing": "Reproduciendo",
+    "Checking your install…": "Comprobando tu instalación…",
+    "Manifest OK · {{count}} catalogues": "Manifiesto correcto · {{count}} catálogos",
+    "No library rows yet: add a debrid key or Easynews login.": "Aún no hay filas de biblioteca: añade una clave de debrid o un acceso de Easynews.",
+    "No metadata key, or the catalogue could not build.": "No hay clave de metadatos, o no se pudo crear el catálogo.",
+    "Manifest not reachable from here.": "No se puede alcanzar el manifiesto desde aquí.",
+    "Check my install": "Comprobar mi instalación"
   }
 }

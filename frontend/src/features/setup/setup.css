@@ -1862,6 +1862,14 @@ details.source-group[open] .source-group-items { max-height: 340px; overflow-y: 
 .mr-check.is-sm svg { width: 18px; height: 18px; }
 .publish-ready h2 { margin: 4px 0 0; font-size: 1.28rem; letter-spacing: -0.01em; }
 .publish-ready p { margin: 6px 0 0; color: var(--muted); font-size: 0.74rem; font-family: ui-monospace, "SFMono-Regular", Menlo, Consolas, monospace; }
+/* Self-service diagnosis: keep the probe compact on phones. */
+.install-check { display: grid; gap: 6px; justify-items: start; margin-left: auto; min-width: 0; }
+.install-check .install-check-result { margin: 0; max-width: 240px; font-size: 0.72rem; line-height: 1.35; }
+@media (max-width: 520px) {
+  .publish-ready { flex-wrap: wrap; }
+  .install-check { margin-left: 0; width: 100%; }
+  .install-check .install-check-result { max-width: none; }
+}
 
 .publish-desk {
   position: relative; display: grid; gap: 14px; padding: 20px;

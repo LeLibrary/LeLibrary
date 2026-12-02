@@ -4,6 +4,7 @@ import { toast } from '@/features/setup/shared/Toast';
 import { clearSetupCache } from '@/features/setup/resolver/api';
 import { installUrl } from '@/features/setup/resolver/validation';
 import { ReadyCheck } from '@/features/setup/shared/ReadyCheck';
+import { InstallCheck } from '@/features/setup/shared/InstallCheck';
 import { RegenerateLink, type RegenerateLinkProps } from '@/features/setup/shared/RegenerateLink';
 
 // The end of a setup. Move In, Settle In and the edit flow all land on one
@@ -258,6 +259,7 @@ export function PublishPanel({
           <h2>{name?.trim() ? `${name.trim()} is ready` : 'Your setup is ready'}</h2>
           {countsLine && <p>{countsLine}</p>}
         </div>
+        <InstallCheck manifest={manifest} />
       </header>
 
       <section className="publish-desk">

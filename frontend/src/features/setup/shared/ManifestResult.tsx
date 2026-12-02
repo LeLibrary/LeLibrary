@@ -3,6 +3,7 @@ import { useNavigate } from 'react-router-dom';
 import { installUrl } from '@/features/setup/resolver/validation';
 import { ConfirmModal } from '@/features/setup/shared/Modal';
 import { CLIENT_LOGOS, useClientIntegrations } from '@/features/setup/shared/PublishPanel';
+import { InstallCheck } from '@/features/setup/shared/InstallCheck';
 import { ReadyCheck } from '@/features/setup/shared/ReadyCheck';
 import { toast } from '@/features/setup/shared/Toast';
 import { samplePoster } from '@/features/setup/shared/tier/TierPickers';
@@ -78,6 +79,8 @@ export function ManifestResult({ installToken, uuid, name, rows = [] }: {
                 </button>
               </div>
             </div>
+
+            <InstallCheck manifest={manifest} />
 
             {clients.length > 0 && (
               <details className="mr-more">
