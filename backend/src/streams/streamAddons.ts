@@ -331,6 +331,28 @@ const ADDON_LIST = [
 // No hard caps: the resolution filter and total cap in discovery.js handle
 // stream selection. AIOStreams has no cap either; the filter is the gate.
 
+// Some addons answer a rejected login with an unplayable placeholder row
+// (`notWebReady`, example.com/error). Left alone it was tagged as an instant
+// cached stream and autoplay opened the error URL. Keep our own play refs,
+// drop every other unplayable row, and leave a notice instead of a fake stream.
+function playableAddonRows(streams: any[]): any[] {
+  return streams.filter((stream: any) => stream && !(
+    stream.notWebReady === true && !String(stream.url || '').startsWith('lelibrary-play://')
+  ));
+}
+
+function addonErrorNotice(addonName: string): any {
+  const origin = String(process.env.BASE_URL || 'https://lelibrary.uk').replace(/\/+$/, '');
+  return {
+    name: `⚠️ ${addonName} needs attention`,
+    description: 'Its last answer was a login error. Check the saved credentials in Setup.',
+    url: `${origin}/stream-notice`,
+    behaviorHints: { notWebReady: false },
+    _notice: true,
+    _transientNotice: true,
+  };
+}
+
 // Fetch one addon's streams for a `tt:` id. Returns [] on any failure: one
 // slow/broken addon must never fail the whole response.
 async function fetchAddonStreams(addonId: any, config: any, type: any, ttId: any, timeoutMs = 15000) {
@@ -353,8 +375,18 @@ async function fetchAddonStreams(addonId: any, config: any, type: any, ttId: any
         .then((res: any) => Array.isArray(res.data?.streams) ? res.data.streams : [])
         .catch(() => []);
     }));
-    const streams = responses.flat();
-    if (streams.length === 0) return [];
+    const rawStreams = responses.flat();
+    const streams = playableAddonRows(rawStreams);
+    if (streams.length === 0) {
+      if (rawStreams.length > 0) {
+        console.warn(`[StreamAddons] ${addon.name} returned ${rawStreams.length} unplayable row(s) for ${ttId}`);
+        return [addonErrorNotice(addon.name)];
+      }
+      return [];
+    }
+    if (rawStreams.length !== streams.length) {
+      console.warn(`[StreamAddons] ${addon.name}: dropped ${rawStreams.length - streams.length} unplayable row(s) for ${ttId}`);
+    }
     // Tag each stream with its source addon so reformatting can show WHERE it
     // came from (name for display, id for the formatter's service badge);
     // capped per addon to the best few (addons sort best-first).

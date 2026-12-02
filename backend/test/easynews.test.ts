@@ -51,6 +51,10 @@ test('no login means no URL and no Easynews source', () => {
 test('an Easynews-only setup gets TMDB metadata without a debrid provider', () => {
   const config = { tmdbApiKey: 'synthetic-tmdb', streamAddons: ['easynewspp'], ...creds };
   assert.equal(hasMetadata({ config, activeProviders: 0 }), true);
+  // A source toggled on without a saved login cannot play anything, so it must
+  // not open catalogue rows (2026-12-02 review, 3.2).
+  assert.equal(hasMetadata({ config: { tmdbApiKey: 'synthetic-tmdb', streamAddons: ['easynewspp'] }, activeProviders: 0 }), false);
+  assert.equal(hasMetadata({ config: { tmdbApiKey: 'synthetic-tmdb', streamAddons: ['easynewsplus'], easynewsUser: 'user-only' }, activeProviders: 0 }), false);
   // No Easynews source and no provider: unchanged, no metadata.
   assert.equal(hasMetadata({ config: { tmdbApiKey: 'synthetic-tmdb', streamAddons: ['torrentio'] }, activeProviders: 0 }), false);
 });
@@ -73,6 +77,39 @@ test('Easynews rows are playable and badged as Easynews, not as a debrid provide
     assert.equal(rows[0]._debridProviderId, 'easynewspp');
     assert.equal(rows[0].isCached, true);
     assert.equal(rows[0]._sourceAddonId, 'easynewspp');
+  } finally {
+    axios.get = originalGet;
+  }
+});
+
+test('an upstream login-error row is not offered as a playable instant stream', async () => {
+  const axios = require('axios');
+  const originalGet = axios.get;
+  axios.get = async () => ({
+    data: { streams: [
+      { name: 'Easynews error', url: 'https://example.com/error', notWebReady: true },
+      { name: 'The.Matrix.1999.1080p', url: 'https://members.easynews.com/dl/matrix.mkv' },
+    ] },
+  });
+  try {
+    const rows = await fetchExternalStreams(['easynewspp'], creds, 'movie', 'tt0133093', 5000);
+    assert.equal(rows.some((row: any) => String(row.url || '').includes('example.com/error')), false);
+    assert.equal(rows.some((row: any) => String(row.url || '').includes('members.easynews.com')), true);
+  } finally {
+    axios.get = originalGet;
+  }
+});
+
+test('a login error with no real results becomes a notice, not a playable row', async () => {
+  const axios = require('axios');
+  const originalGet = axios.get;
+  axios.get = async () => ({ data: { streams: [{ name: 'Easynews error', url: 'https://example.com/error', notWebReady: true }] } });
+  try {
+    const rows = await fetchExternalStreams(['easynewspp'], creds, 'movie', 'tt0133093', 5000);
+    assert.equal(rows.length, 1);
+    assert.equal(rows[0]._notice, true);
+    assert.equal(rows[0]._transientNotice, true);
+    assert.equal(rows[0].isCached, undefined);
   } finally {
     axios.get = originalGet;
   }
