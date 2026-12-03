@@ -64,6 +64,8 @@ LeLibrary turns downloads from TorBox, Real-Debrid, AllDebrid, Premiumize, Debri
 - Supports optional poster, rating and artwork providers.
 - Includes twelve themed collection presets built from TMDB, with covers and
   backdrops. They create Nuvio Home rows, so they are offered only there.
+- Home row presets add a ready-made set of shelves in one click, appending to
+  your current Home without duplicating rows.
 - Stream settings use one ordered source list with Sources, Accounts and Rules
   tabs; folders can also be reordered on touch screens.
 - **Check my install** on the finish and edit pages checks the manifest and one

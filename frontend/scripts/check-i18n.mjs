@@ -91,8 +91,8 @@ function expressionCopy(node) {
 
 // Copy tables exported from plain .ts modules used to be invisible to this
 // checker: the preset and source descriptions were English-only in Spanish.
-const COPY_TABLES = new Set(['COLLECTION_PRESETS', 'MARKETPLACE_SOURCES']);
-const COPY_PROPERTIES = new Set(['title', 'subtitle', 'note', 'desc']);
+const COPY_TABLES = new Set(['COLLECTION_PRESETS', 'MARKETPLACE_SOURCES', 'HOME_ROW_PRESETS']);
+const COPY_PROPERTIES = new Set(['title', 'subtitle', 'note', 'desc', 'label', 'hint']);
 
 async function sourceFiles(directory) {
   const files = [];

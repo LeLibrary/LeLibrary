@@ -2293,6 +2293,19 @@
     "No library rows yet: add a debrid key or Easynews login.": "No library rows yet: add a debrid key or Easynews login.",
     "No metadata key, or the catalogue could not build.": "No metadata key, or the catalogue could not build.",
     "Manifest not reachable from here.": "Manifest not reachable from here.",
-    "Check my install": "Check my install"
+    "Check my install": "Check my install",
+    "Home preset": "Home preset",
+    "Add a Home preset": "Add a Home preset",
+    "Home presets": "Home presets",
+    "Those rows are already on your Home.": "Those rows are already on your Home.",
+    "Added {{count}} Home rows": "Added {{count}} Home rows",
+    "Essentials": "Essentials",
+    "Movie night": "Movie night",
+    "Binge shows": "Binge shows",
+    "Family friendly": "Family friendly",
+    "Featured, trending and the latest releases.": "Featured, trending and the latest releases.",
+    "Featured, trending and new movies.": "Featured, trending and new movies.",
+    "Featured, trending and new series.": "Featured, trending and new series.",
+    "Featured and trending rows without anime, adult or horror shelves.": "Featured and trending rows without anime, adult or horror shelves."
   }
 }

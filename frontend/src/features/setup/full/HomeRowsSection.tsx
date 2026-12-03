@@ -21,6 +21,7 @@ import { setupCopy } from '@/features/setup/shared/setup-copy';
 import { NO_USER_LISTS, useMdblistLists, userListPickerRows, type UserListsContext } from '@/features/setup/shared/user-lists';
 import { MdblistListsStatus } from '@/features/setup/shared/MdblistListsStatus';
 import { commitHomeLayoutRows, homeLayoutRows, moveHomeLayoutRow } from '@/features/setup/shared/home-layout';
+import { HOME_ROW_PRESETS, presetRows } from '@/features/setup/full/home-row-presets';
 
 // Group rank for the Home catalogue browser: the shared rank first, except
 // actor shelves always sink to the bottom no matter what else is installed.
@@ -100,6 +101,7 @@ export function HomeRowsSection({ rows, onChange, platform, prefix, lang, hasMdb
   const region = regionForLang(lang);
   const base = useMemo(() => homePickerSources(all, region), [all, region]);
   const [query, setQuery] = useState('');
+  const [presetId, setPresetId] = useState('');
   const [imported, setImported] = useState<BrowserSource[]>([]);
   const [importOpen, setImportOpen] = useState(false);
   const [importUrl, setImportUrl] = useState('');
@@ -129,6 +131,19 @@ export function HomeRowsSection({ rows, onChange, platform, prefix, lang, hasMdb
 
   function commit(next: HomeRowDoc[]) {
     onChange(commitHomeLayoutRows(rows, next, platform));
+  }
+
+  function applyPreset(id: string) {
+    setPresetId('');
+    const preset = HOME_ROW_PRESETS.find((entry) => entry.id === id);
+    if (!preset) return;
+    const result = presetRows(preset, browser, rows);
+    if (result.added === 0) {
+      toast(setupCopy('Those rows are already on your Home.', 'Those rows are already on your Home.'));
+      return;
+    }
+    commit(result.rows);
+    toast(setupCopy('Added {{count}} Home rows', 'Added {{count}} Home rows', { count: result.added }));
   }
 
   function toggleByKey(key: string) {
@@ -276,6 +291,21 @@ export function HomeRowsSection({ rows, onChange, platform, prefix, lang, hasMdb
           </div>
           <span className="hr-order-actions">
             <span className="hr-count">{displayRows.length}</span>
+            <label className="hr-preset">
+              <span>{setupCopy('Home preset', 'Home preset')}</span>
+              <select
+                value={presetId}
+                aria-label={setupCopy('Add a Home preset', 'Add a Home preset')}
+                onChange={(event) => applyPreset(event.target.value)}
+              >
+                <option value="">{setupCopy('Home presets', 'Home presets')}</option>
+                {HOME_ROW_PRESETS.map((preset) => (
+                  <option key={preset.id} value={preset.id} data-i18n-preserve>
+                    {`${preset.icon} ${setupCopy(preset.label, preset.label)}`}
+                  </option>
+                ))}
+              </select>
+            </label>
             <button type="button" className="setup-primary hr-add" onClick={() => setAddOpen(true)}><span aria-hidden="true">＋</span> Add rows</button>
           </span>
         </header>

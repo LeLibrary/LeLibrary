@@ -68,6 +68,10 @@ Every setup ends with one thing: an install link. Keep it.
     TorBox sources, stream notices, library row names and Nuvio playback.
 - **Home rows** (Move In: **Home**): starts empty. Press **Add rows** to pick
   what goes on your Home screen (full screen on a phone), then drag to order.
+  The **Home preset** dropdown adds a ready-made set in one click: Essentials,
+  Movie night, Binge shows or Family friendly. Presets append to what you
+  already have, skip rows that are already there, and work on both Nuvio and
+  Stremio.
 - **Collections** (Move In only): Quick Packs, twelve themed **Presets** built
   from TMDB, and your own folders. Presets make Nuvio Home rows, so they are
   offered only when the setup is for Nuvio. On Nuvio your collections always sit
