@@ -60,8 +60,16 @@ test('a numeric title only keeps releases that carry it whole', () => {
   assert.equal(hitMatchesTitle('12.12.12.S01E02.1080p.x265-ELiTE', '12 12 12'), true);
   assert.equal(hitMatchesTitle('Beastars S01E01 12 2020 WEB DL 1080p', '12 12 12'), false);
   assert.equal(hitMatchesTitle('Mashle Magic And Muscles S01E01 12 2023', '12 12 12'), false);
-  // Normal titles keep whatever the index ranked.
-  assert.equal(hitMatchesTitle('Anything at all', 'The Matrix'), true);
+  // Normal titles are verified too (issue #35): TheRARBG answered a popular
+  // page for The Gallerist, and every unrelated 2026 release reached the list.
+  assert.equal(hitMatchesTitle('The Beast 2026 1080p HEVC NeoNoir', 'The Gallerist'), false);
+  assert.equal(hitMatchesTitle('The Lord of the Rings The Rings of Power S01E01', 'The Gallerist'), false);
+  assert.equal(hitMatchesTitle('The Gallerist 2026 1080p WEB-DL', 'The Gallerist'), true);
+  assert.equal(hitMatchesTitle('The.Gallerist.2026.1080p.WEBRip.x265', 'The Gallerist'), true);
+  // A multi-word title needs every distinctive word, not just one.
+  assert.equal(hitMatchesTitle('The.Lord.of.the.Rings.S01E01', 'The Lord of the Rings'), true);
+  // Anime titles are often romaji while metadata is English: never drop them.
+  assert.equal(hitMatchesTitle('Shingeki no Kyojin S01E01', 'Attack on Titan', true), true);
 });
 
 test('Nyaa is never asked for a normal film or show', async () => {

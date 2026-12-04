@@ -69,8 +69,8 @@ test('KNABEN duplicate infohashes yield one stream per active debrid provider', 
   const originalMset = cache.mset;
   const hash = 'a'.repeat(40);
   axios.get = async () => ({ data: { hits: [
-    { hash, title: 'Release title one', seeders: 10, magnetUrl: `magnet:?xt=urn:btih:${hash}&dn=one` },
-    { hash, title: 'Release title variant', seeders: 20, magnetUrl: `magnet:?xt=urn:btih:${hash}&dn=two` },
+    { hash, title: 'Synthetic.movie.2000.1080p', seeders: 10, magnetUrl: `magnet:?xt=urn:btih:${hash}&dn=one` },
+    { hash, title: 'Synthetic movie 2000 2160p', seeders: 20, magnetUrl: `magnet:?xt=urn:btih:${hash}&dn=two` },
   ] } });
   cache.mset = async () => true;
   try {

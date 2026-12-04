@@ -19,6 +19,7 @@ Notes for the current version. Every earlier version is on [GitHub Releases](htt
 
 ### Fixes
 
+- Public index results are title-verified for normal titles too. When TheRARBG answered with a popular page instead of the requested film, unrelated releases filled the stream list (issue #35); every distinctive word of the title must now appear in the release name.
 - An Easynews source with no saved login no longer opens catalogue pages, and an upstream login error becomes a notice instead of a playable error URL.
 - Cached provider status is read from the cache correctly, so a fresh answer is not re-requested and strictly cached rows are not dropped.
 - Collection presets use the 16:9 backdrop for hero art and portrait tiles for portrait covers.

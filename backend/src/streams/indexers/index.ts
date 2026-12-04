@@ -82,7 +82,7 @@ async function fetchIndexerStreams(sourceId: string, media: any, providers: stri
     // search; keep only hits that carry the whole title (issue #33). A title
     // with a real word is never filtered, so anime and non-Latin titles keep
     // whatever their index returns.
-    const usable = hits.filter((hit: any) => hitMatchesTitle(hit?.name, media?.title));
+    const usable = hits.filter((hit: any) => hitMatchesTitle(hit?.name, media?.title, media?.anime === true));
     if (!usable.length) return [];
     await rememberMagnets(usable);
     return buildRows(sourceId, usable, providers, token, origin);
@@ -105,7 +105,7 @@ async function fetchBoxStreams(box: any, boxSecrets: any, media: any, providers:
       { type: box?.type, url, apiKey }, media,
       { timeoutMs, limit: 50, onOutcome: (err: any) => onOutcome?.('error', err) },
     );
-    const hits = rawHits.filter((hit: any) => hitMatchesTitle(hit?.name, media?.title));
+    const hits = rawHits.filter((hit: any) => hitMatchesTitle(hit?.name, media?.title, media?.anime === true));
     if (!hits.length) return [];
     await rememberMagnets(hits);
     const cleanOrigin = String(origin || '').replace(/\/+$/, '');

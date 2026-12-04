@@ -28,12 +28,35 @@ function needsWholeTitleMatch(title: unknown): boolean {
   return !/[a-z]{3,}/i.test(text);
 }
 
-// Pure. True when the release can plausibly be that title.
-function hitMatchesTitle(name: unknown, title: unknown): boolean {
-  if (!needsWholeTitleMatch(title)) return true;
+// Distinctive words of a title: 3+ letters, stopwords removed. "The Gallerist"
+// anchors on "gallerist"; "The Lord of the Rings" anchors on "lord" and
+// "rings". A title with no such word (a year, "12 12 12") falls back to the
+// whole normalized title.
+const STOP_WORDS = new Set(['the', 'and', 'of', 'a', 'an', 'to', 'in', 'on', 'for', 'with', 'from']);
+
+function titleTokens(value: unknown): string[] {
+  return String(value == null ? '' : value)
+    .normalize('NFKD')
+    .replace(/[\u0300-\u036f]/g, '')
+    .toLowerCase()
+    .split(/[^a-z0-9]+/)
+    .filter((token) => token.length >= 3 && !STOP_WORDS.has(token));
+}
+
+// Pure. True when the release can plausibly be that title. A normal title used
+// to trust the index's ranking; TheRARBG answered a popular page for The
+// Gallerist (issue #35) and every unrelated 2026 release survived. Every
+// distinctive word must now appear. Anime searches are exempt because their
+// releases are often romaji while the metadata title is English.
+function hitMatchesTitle(name: unknown, title: unknown, anime = false): boolean {
+  if (anime) return true;
+  const normalName = normaliseTitle(name);
+  if (!normalName) return true; // non-Latin release name: nothing to compare
+  const tokens = titleTokens(title);
+  if (tokens.length) return tokens.every((token) => normalName.includes(token));
   const wanted = normaliseTitle(title);
   if (!wanted) return true;
-  return normaliseTitle(name).includes(wanted);
+  return normalName.includes(wanted);
 }
 
 export interface TitleMatchApi {
