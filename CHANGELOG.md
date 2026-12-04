@@ -9,7 +9,8 @@ Notes for the current version. Every earlier version is on [GitHub Releases](htt
 - Easynews+ and Easynews++ are available as Usenet sources. One sealed login feeds both addons, the URLs are built on the server, and credentials never enter your config, install link or browser. A setup with no debrid key can still get TMDB rows and streams.
 - StreamUp is supported under More apps. It installs the plain manifest URL and imports catalogues through the addon.
 - Twelve collection presets build themed folders from TMDB with generated covers, backdrops and focus art. They are offered only where they work: Nuvio Home rows.
-- A Home preset dropdown adds Essentials, Movie night, Binge shows or Family friendly rows in one click. Presets append to your current Home and skip duplicates on Nuvio and Stremio.
+- A Home presets menu adds LeLibrary Special, Essentials, Movie night, Binge TV, Family, Anime & animation or Streaming picks in one click, with a row count for each. Presets append to your current Home and skip duplicates on Nuvio and Stremio.
+- The Streams sheet is smaller and denser, with All/Public/Community/Usenet pills that filter both lists and show counts. Turning on a Usenet source without an Easynews login opens Accounts and turns the source on after the login is saved.
 - Stream settings now use one ordered source list with Sources, Accounts and Rules tabs. Indexer boxes and your own addons hold a visible place in that list, and the Off filter no longer empties itself.
 - "Check my install" appears on the Ready and edit pages. It checks the manifest and one catalogue page, and the edit page gets a setup-scoped diagnosis with counts only.
 - Saved playback filters are now applied: quality, source, codec, HDR, audio, minimum size and resolution order. Changing a filter invalidates cached streams once.

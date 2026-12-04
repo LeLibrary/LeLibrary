@@ -58,9 +58,11 @@ Every setup ends with one thing: an install link. Keep it.
     space, resolutions you can tap and reorder, size limits, codec, HDR and
     audio sets) and one ordered source list. The **Stream settings** sheet has
     Sources, Accounts and Rules tabs: sources, indexer boxes and your own
-    addons all keep a visible place in the play order. Easynews+ and Easynews++
-    are Usenet sources that need no debrid provider; enter the Easynews login
-    once under Accounts and the addon URLs are built on the server.
+    addons all keep a visible place in the play order. The **All, Public,
+    Community and Usenet** pills filter both lists and show counts. Easynews+
+    and Easynews++ are Usenet sources that need no debrid provider: turning one
+    on without a saved login opens Accounts, and saving the login turns the
+    source on automatically. The addon URLs are built on the server.
   - **Search**: see [Search options](#search-options).
   - **Posters**: poster style and rating badges.
   - **Formatting**: Nuvio badge pack and how streams are written.
@@ -68,10 +70,11 @@ Every setup ends with one thing: an install link. Keep it.
     TorBox sources, stream notices, library row names and Nuvio playback.
 - **Home rows** (Move In: **Home**): starts empty. Press **Add rows** to pick
   what goes on your Home screen (full screen on a phone), then drag to order.
-  The **Home preset** dropdown adds a ready-made set in one click: Essentials,
-  Movie night, Binge shows or Family friendly. Presets append to what you
-  already have, skip rows that are already there, and work on both Nuvio and
-  Stremio.
+  The **Home presets** menu adds a ready-made set in one click: **LeLibrary
+  Special** (your core library shelves), Essentials, Movie night, Binge TV,
+  Family, Anime & animation or Streaming picks. Each entry shows how many rows
+  it will add. Presets append to what you already have, skip rows that are
+  already there, and work on both Nuvio and Stremio.
 - **Collections** (Move In only): Quick Packs, twelve themed **Presets** built
   from TMDB, and your own folders. Presets make Nuvio Home rows, so they are
   offered only when the setup is for Nuvio. On Nuvio your collections always sit

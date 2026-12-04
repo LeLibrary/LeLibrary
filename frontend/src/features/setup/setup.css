@@ -2350,25 +2350,26 @@ details.source-group[open] .source-group-items { max-height: 340px; overflow-y: 
 
 /* ── Stream settings: one ordered list, three tabs ─────────────────────── */
 .sm-backdrop { position: fixed; inset: 0; z-index: 90; display: grid; place-items: center; padding: 18px; background: rgba(0,0,0,.74); }
-.sm-modal { display: grid; grid-template-rows: auto auto minmax(0,1fr) auto; width: min(860px, 100%); max-height: min(830px, 94vh); overflow: hidden; border: 1px solid var(--border); border-radius: 18px; background: #141419; box-shadow: 0 24px 80px rgba(0,0,0,.6); }
-.sm-head { display: flex; align-items: flex-start; justify-content: space-between; padding: 18px 22px 12px; }
+.sm-modal { display: grid; grid-template-rows: auto auto minmax(0,1fr) auto; width: min(660px, 100%); max-height: min(740px, 86vh); overflow: hidden; border: 1px solid var(--border); border-radius: 18px; background: #141419; box-shadow: 0 24px 80px rgba(0,0,0,.6); }
+.sm-head { display: flex; align-items: flex-start; justify-content: space-between; padding: 14px 18px 10px; }
 .sm-kicker { color: var(--amber); font-size: .68rem; font-weight: 800; letter-spacing: .12em; text-transform: uppercase; }
-.sm-head h2 { margin: 4px 0 0; font-size: 1.35rem; }
+.sm-head h2 { margin: 3px 0 0; font-size: 1.18rem; }
 .sm-close { border: 0; background: transparent; color: var(--muted); font-size: 1rem; cursor: pointer; }
-.sm-tabs { display: flex; gap: 4px; padding: 0 22px 12px; border-bottom: 1px solid var(--border); }
+.sm-tabs { display: flex; gap: 4px; padding: 0 18px 10px; border-bottom: 1px solid var(--border); }
 .sm-tabs button { padding: 9px 16px; border: 0; border-radius: 9px; background: transparent; color: var(--muted); font: inherit; font-size: .82rem; font-weight: 700; cursor: pointer; }
 .sm-tabs button.is-on { background: rgba(245,158,11,.14); color: var(--amber); }
 .sm-tabs b { margin-left: 7px; padding: 1px 6px; border-radius: 999px; background: rgba(245,158,11,.2); font-size: .68rem; }
-.sm-body { overflow-y: auto; padding: 16px 22px; }
+.sm-body { overflow-y: auto; padding: 12px 18px; }
 .sm-toolbar { display: grid; grid-template-columns: minmax(0,1fr) auto; gap: 10px; align-items: center; }
 .sm-search { display: flex; align-items: center; gap: 8px; padding: 0 11px; border: 1px solid var(--border); border-radius: 10px; background: #0d0d11; color: var(--muted); }
 .sm-search input { width: 100%; padding: 10px 0; border: 0; outline: none; background: transparent; color: var(--text); font: inherit; font-size: .82rem; }
-.sm-chips { display: flex; gap: 4px; }
-.sm-chips button { padding: 6px 10px; border: 1px solid var(--border); border-radius: 8px; background: transparent; color: var(--muted); font: inherit; font-size: .72rem; cursor: pointer; }
-.sm-chips button.is-on { border-color: rgba(245,158,11,.5); color: var(--amber); }
+.sm-chips { display: flex; flex-wrap: wrap; gap: 4px; }
+.sm-chips button { display: inline-flex; align-items: center; gap: 5px; padding: 6px 10px; border: 1px solid var(--border); border-radius: 999px; background: transparent; color: var(--muted); font: inherit; font-size: .72rem; cursor: pointer; }
+.sm-chips button.is-on { border-color: rgba(245,158,11,.5); background: rgba(245,158,11,.1); color: var(--amber); }
+.sm-chips button b { color: inherit; opacity: .72; font-weight: 700; }
 .sm-note { margin: 10px 0 12px; color: var(--muted); font-size: .75rem; line-height: 1.5; }
 /* Logo and name are deliberately far apart: tight columns read as one blob. */
-.sm-row { display: grid; grid-template-columns: 22px 36px minmax(0,1fr) auto; column-gap: 18px; align-items: center; min-height: 54px; padding: 9px 12px; border: 1px solid var(--border); border-radius: 11px; background: #1a1a20; }
+.sm-row { display: grid; grid-template-columns: 22px 34px minmax(0,1fr) auto; column-gap: 14px; align-items: center; min-height: 46px; padding: 7px 10px; border: 1px solid var(--border); border-radius: 10px; background: #1a1a20; }
 .sm-row.is-pinned { border-color: rgba(245,158,11,.4); background: rgba(245,158,11,.07); }
 .sm-row.is-on { border-color: rgba(245,158,11,.26); }
 .sm-list { display: grid; gap: 6px; }
@@ -2381,6 +2382,8 @@ details.source-group[open] .source-group-items { max-height: 340px; overflow-y: 
 .sm-copy strong { font-size: .82rem; }
 .sm-copy small { color: var(--muted); font-size: .7rem; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 .sm-tag { color: var(--amber); font-size: .7rem; font-weight: 700; }
+.sm-needs { margin-left: 6px; color: #f59e0b; font-size: .68rem; font-weight: 700; }
+.sm-callout { margin: 0 0 10px; padding: 9px 11px; border: 1px solid rgba(245,158,11,.45); border-radius: 10px; background: rgba(245,158,11,.09); color: var(--text); font-size: .76rem; line-height: 1.45; }
 .sm-actions { display: flex; align-items: center; gap: 5px; }
 .sm-icon { width: 26px; height: 26px; border: 1px solid var(--border); border-radius: 7px; background: transparent; color: var(--text); font: inherit; cursor: pointer; }
 .sm-icon:disabled { opacity: .28; cursor: default; }

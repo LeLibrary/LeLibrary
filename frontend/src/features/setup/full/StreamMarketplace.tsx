@@ -1,5 +1,6 @@
-import { useEffect, useMemo, useState, type ReactNode } from 'react';
+import { useEffect, useMemo, useRef, useState, type ReactNode } from 'react';
 import { Modal } from '@/features/setup/shared/Modal';
+import { toast } from '@/features/setup/shared/Toast';
 import { setupCopy } from '@/features/setup/shared/setup-copy';
 import { useFeatures } from '@/features/site/site-hooks';
 import { INDEXER_BOX_TYPES, type IndexerBoxRef } from '@/features/setup/shared/indexer-boxes';
@@ -42,7 +43,6 @@ const KIND_LABEL: Record<MarketplaceSource['kind'], string> = {
 
 const FILTERS = [
   { id: 'all', label: 'All' },
-  { id: 'enabled', label: 'On' },
   { id: 'native', label: 'Public' },
   { id: 'community', label: 'Community' },
   { id: 'usenet', label: 'Usenet' },
@@ -89,13 +89,29 @@ export function moveId(ids: string[], id: string, direction: -1 | 1): string[] {
   return copy;
 }
 
+// Pure toggle rule: a Usenet source without a saved login never enters the
+// ordered list directly; it becomes a pending source and the UI moves to
+// Accounts. Everything else toggles as before.
+export function toggleSelection(
+  selected: string[],
+  id: string,
+  source: MarketplaceSource | undefined,
+  hasLogin: boolean,
+): { selected: string[]; pending: string | null } {
+  if (!selected.includes(id) && source?.kind === 'usenet' && !hasLogin) {
+    return { selected, pending: id };
+  }
+  return {
+    selected: selected.includes(id) ? selected.filter((kept) => kept !== id) : [...selected, id],
+    pending: null,
+  };
+}
+
 export function offSources(selected: string[], filter: string, needle: string): MarketplaceSource[] {
   const query = needle.trim().toLowerCase();
   return MARKETPLACE_SOURCES
     .filter((source) => !selected.includes(source.id))
-    // 'On' is a filter for the ordered list only; in the Off section it would
-    // hide every row, so treat it as 'all' there.
-    .filter((source) => filter === 'all' || filter === 'enabled' || source.kind === filter)
+    .filter((source) => filter === 'all' || source.kind === filter)
     .filter((source) => !query || `${source.name} ${source.desc}`.toLowerCase().includes(query));
 }
 
@@ -112,11 +128,12 @@ function SourceLogo({ source }: { source: DisplaySource }) {
   );
 }
 
-function StreamRow({ source, rank, on, blocked, onToggle, onMove, first, last, detail, onDetail }: {
+function StreamRow({ source, rank, on, blocked, needsLogin, onToggle, onMove, first, last, detail, onDetail }: {
   source: DisplaySource;
   rank?: number;
   on: boolean;
   blocked: boolean;
+  needsLogin?: boolean;
   onToggle: () => void;
   onMove?: (direction: -1 | 1) => void;
   first?: boolean;
@@ -132,7 +149,10 @@ function StreamRow({ source, rank, on, blocked, onToggle, onMove, first, last, d
       <SourceLogo source={source} />
       <span className="sm-copy">
         <strong data-i18n-preserve>{source.name}</strong>
-        <small>{setupCopy(source.desc, source.desc)}</small>
+        <small>
+          {setupCopy(source.desc, source.desc)}
+          {needsLogin && <span className="sm-needs">{setupCopy('Needs login', 'Needs login')}</span>}
+        </small>
       </span>
       <span className="sm-actions">
         {onMove && (
@@ -189,8 +209,13 @@ export function StreamMarketplaceModal({
   const [customUrl, setCustomUrl] = useState('');
   const [customBusy, setCustomBusy] = useState(false);
   const [customError, setCustomError] = useState<string | null>(null);
+  // Picking a Usenet source without a saved login sends the person to Accounts
+  // and remembers the source; a successful save turns it on automatically.
+  const [pendingUsenet, setPendingUsenet] = useState<string | null>(null);
+  const easynewsUserRef = useRef<HTMLInputElement | null>(null);
   const unavailable = new Set(useFeatures()?.unavailableStreamAddons ?? []);
   const onBoxOption = onBoxOptionProp ?? (() => undefined);
+  const usenetNeedsLogin = Boolean(easynews) && !easynews?.user;
 
   // Reflect a restored draft or a switched setup when the sheet opens. The
   // saved user also changes right after Save, so it must not drive this.
@@ -204,16 +229,39 @@ export function StreamMarketplaceModal({
     setNewsUser(easynews?.user ?? '');
     setNewsPass('');
     setNewsSaved(false);
+    setPendingUsenet(null);
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [open]);
 
+  useEffect(() => {
+    if (tab !== 'accounts' || !pendingUsenet) return;
+    const timer = window.setTimeout(() => easynewsUserRef.current?.focus(), 50);
+    return () => window.clearTimeout(timer);
+  }, [tab, pendingUsenet]);
+
   const byId = useMemo(() => new Map(MARKETPLACE_SOURCES.map((source) => [source.id, source])), []);
   const lookup = useMemo(() => sourceLookup(boxes, custom), [boxes, custom]);
-  const enabled = displayRows(selected, lookup);
+  const needle = query.trim().toLowerCase();
+  const allEnabled = displayRows(selected, lookup);
+  const enabled = allEnabled
+    .filter((row) => filter === 'all' || row.kind === filter)
+    .filter((row) => !needle || `${row.name} ${row.desc}`.toLowerCase().includes(needle));
   const off = offSources(selected, filter, query);
+  const kindCount = (id: string) => {
+    const offRows = MARKETPLACE_SOURCES.filter((source) => !selected.includes(source.id));
+    if (id === 'all') return allEnabled.length + offRows.length;
+    return allEnabled.filter((row) => row.kind === id).length + offRows.filter((source) => source.kind === id).length;
+  };
 
   function toggle(id: string) {
-    onChange(selected.includes(id) ? selected.filter((kept) => kept !== id) : [...selected, id]);
+    const result = toggleSelection(selected, id, byId.get(id), !usenetNeedsLogin);
+    if (result.pending) {
+      setPendingUsenet(result.pending);
+      setTab('accounts');
+      toast(setupCopy('Sign in to Easynews to use this Usenet source.', 'Sign in to Easynews to use this Usenet source.'));
+      return;
+    }
+    if (result.selected !== selected) onChange(result.selected);
   }
 
   function move(id: string, direction: -1 | 1) {
@@ -223,9 +271,20 @@ export function StreamMarketplaceModal({
 
   function saveEasynews() {
     if (!easynews) return;
-    easynews.onSave(newsUser.trim(), newsPass.trim());
+    const user = newsUser.trim();
+    const pass = newsPass.trim();
+    easynews.onSave(user, pass);
     setNewsPass('');
     setNewsSaved(true);
+    if (pendingUsenet && user && (pass || easynews.user)) {
+      const id = pendingUsenet;
+      setPendingUsenet(null);
+      if (!selected.includes(id)) onChange([...selected, id]);
+      setTab('sources');
+      toast(setupCopy('Easynews login saved and the source is on.', 'Easynews login saved and the source is on.'));
+    } else {
+      toast(setupCopy('Easynews login saved', 'Easynews login saved'));
+    }
   }
 
   async function addCustom(event: React.FormEvent) {
@@ -280,6 +339,7 @@ export function StreamMarketplaceModal({
                   {FILTERS.map((entry) => (
                     <button type="button" key={entry.id} className={filter === entry.id ? 'is-on' : ''} onClick={() => setFilter(entry.id)}>
                       {setupCopy(entry.label, entry.label)}
+                      <b>{kindCount(entry.id)}</b>
                     </button>
                   ))}
                 </div>
@@ -306,7 +366,8 @@ export function StreamMarketplaceModal({
                   <div key={source.id}>
                     <StreamRow
                       source={source} rank={index + 2} on
-                      blocked={unavailable.has(source.id)} onToggle={() => toggle(source.id)}
+                      blocked={unavailable.has(source.id)} needsLogin={source.kind === 'usenet' && usenetNeedsLogin}
+                      onToggle={() => toggle(source.id)}
                       onMove={(direction) => move(source.id, direction)}
                       first={index === 0} last={index === enabled.length - 1}
                       detail={byId.has(source.id) && detail === source.id}
@@ -331,6 +392,7 @@ export function StreamMarketplaceModal({
                 {off.map((source) => (
                   <StreamRow
                     key={source.id} source={source} on={false} blocked={unavailable.has(source.id)}
+                    needsLogin={source.kind === 'usenet' && usenetNeedsLogin}
                     onToggle={() => toggle(source.id)}
                   />
                 ))}
@@ -346,6 +408,14 @@ export function StreamMarketplaceModal({
                   <span className="sm-account-icon" aria-hidden="true">📰</span>
                   <div>
                     <h3>{setupCopy('Easynews login', 'Easynews login')}</h3>
+                    {pendingUsenet && (
+                      <p className="sm-callout" role="status">
+                        {setupCopy(
+                          'Sign in to Easynews to finish adding this Usenet source. Saving the login turns it on.',
+                          'Sign in to Easynews to finish adding this Usenet source. Saving the login turns it on.',
+                        )}
+                      </p>
+                    )}
                     <p>
                       {setupCopy(
                         'Easynews+ and Easynews++ search your Easynews account directly, so they need no debrid provider.',
@@ -355,7 +425,7 @@ export function StreamMarketplaceModal({
                     <div className="sm-fields">
                       <label className="sm-field">
                         <span>{setupCopy('Username', 'Username')}</span>
-                        <input type="text" value={newsUser} onChange={(event) => { setNewsUser(event.target.value); setNewsSaved(false); }} autoComplete="username" spellCheck={false} />
+                        <input ref={easynewsUserRef} type="text" value={newsUser} onChange={(event) => { setNewsUser(event.target.value); setNewsSaved(false); }} autoComplete="username" spellCheck={false} />
                       </label>
                       <label className="sm-field">
                         <span>{setupCopy('Password', 'Password')}</span>

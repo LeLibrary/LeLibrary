@@ -1,5 +1,5 @@
 import { apiErrorCopy } from '@/api/error-copy';
-import { useEffect, useMemo, useState } from 'react';
+import { useEffect, useMemo, useRef, useState } from 'react';
 import { createPortal } from 'react-dom';
 import { apiClient } from '@/api/client';
 import { toast } from '@/features/setup/shared/Toast';
@@ -101,7 +101,7 @@ export function HomeRowsSection({ rows, onChange, platform, prefix, lang, hasMdb
   const region = regionForLang(lang);
   const base = useMemo(() => homePickerSources(all, region), [all, region]);
   const [query, setQuery] = useState('');
-  const [presetId, setPresetId] = useState('');
+  const presetMenu = useRef<HTMLDetailsElement | null>(null);
   const [imported, setImported] = useState<BrowserSource[]>([]);
   const [importOpen, setImportOpen] = useState(false);
   const [importUrl, setImportUrl] = useState('');
@@ -134,7 +134,7 @@ export function HomeRowsSection({ rows, onChange, platform, prefix, lang, hasMdb
   }
 
   function applyPreset(id: string) {
-    setPresetId('');
+    presetMenu.current?.removeAttribute('open');
     const preset = HOME_ROW_PRESETS.find((entry) => entry.id === id);
     if (!preset) return;
     const result = presetRows(preset, browser, rows);
@@ -291,21 +291,30 @@ export function HomeRowsSection({ rows, onChange, platform, prefix, lang, hasMdb
           </div>
           <span className="hr-order-actions">
             <span className="hr-count">{displayRows.length}</span>
-            <label className="hr-preset">
-              <span>{setupCopy('Home preset', 'Home preset')}</span>
-              <select
-                value={presetId}
-                aria-label={setupCopy('Add a Home preset', 'Add a Home preset')}
-                onChange={(event) => applyPreset(event.target.value)}
-              >
-                <option value="">{setupCopy('Home presets', 'Home presets')}</option>
-                {HOME_ROW_PRESETS.map((preset) => (
-                  <option key={preset.id} value={preset.id} data-i18n-preserve>
-                    {`${preset.icon} ${setupCopy(preset.label, preset.label)}`}
-                  </option>
-                ))}
-              </select>
-            </label>
+            <details className="hr-preset" ref={presetMenu}>
+              <summary aria-label={setupCopy('Add a Home preset', 'Add a Home preset')}>
+                <span aria-hidden="true">✨</span> {setupCopy('Home presets', 'Home presets')}
+                <b aria-hidden="true">▾</b>
+              </summary>
+              <div className="hr-preset-menu" role="menu">
+                {HOME_ROW_PRESETS.map((preset) => {
+                  const count = presetRows(preset, browser, rows).added;
+                  return (
+                    <button
+                      type="button" key={preset.id} role="menuitem" disabled={count === 0}
+                      onClick={() => applyPreset(preset.id)}
+                    >
+                      <span className="hr-preset-icon" aria-hidden="true">{preset.icon}</span>
+                      <span className="hr-preset-text">
+                        <strong>{setupCopy(preset.label, preset.label)}</strong>
+                        <small>{setupCopy(preset.hint, preset.hint)}</small>
+                      </span>
+                      <b>{count > 0 ? setupCopy('{{count}} rows', '{{count}} rows', { count }) : setupCopy('Added', 'Added')}</b>
+                    </button>
+                  );
+                })}
+              </div>
+            </details>
             <button type="button" className="setup-primary hr-add" onClick={() => setAddOpen(true)}><span aria-hidden="true">＋</span> Add rows</button>
           </span>
         </header>
