@@ -212,7 +212,8 @@
       "seasonShort": "T{{season}}",
       "inLibrarySome": "Tienes {{held}} de {{total}} temporadas",
       "partialEpisodes": "{{season}} tiene {{owned}} de {{total}} episodios",
-      "missing": "No está en tu biblioteca: {{seasons}}"
+      "missing": "No está en tu biblioteca: {{seasons}}",
+      "saveError": "No se pudo guardar ese favorito. Inténtalo de nuevo."
     }
   },
   "home": {

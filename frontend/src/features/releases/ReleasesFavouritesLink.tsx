@@ -35,7 +35,7 @@ export function ReleasesFavouritesLink() {
           </small>
         </span>
         <button
-          type="button" className="rel-link-btn"
+          type="button" className="rel-link-btn is-ghost"
           disabled={disconnect.isPending}
           onClick={() => disconnect.mutate()}
         >
@@ -69,7 +69,7 @@ export function ReleasesFavouritesLink() {
         spellCheck={false}
         inputMode="text"
       />
-      <button type="submit" className="rel-link-btn" disabled={pair.isPending || code.trim().length < 4}>
+      <button type="submit" className="rel-link-btn is-primary" disabled={pair.isPending || code.trim().length < 4}>
         {t('releases.favourites.link')}
       </button>
       {pair.isError && <span className="rel-link-error">{t('releases.favourites.linkError')}</span>}

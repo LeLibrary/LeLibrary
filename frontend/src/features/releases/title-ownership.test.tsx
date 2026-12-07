@@ -47,11 +47,20 @@ describe('ownership on a title page', () => {
     expect(html).toContain('Add to favourites');
   });
 
-  it('says nothing about seasons for a film it does not hold', () => {
+  it('says nothing about seasons for a film it does not hold, but still offers the star', () => {
     stubOwned = { mediaType: 'movie', tmdbId: 603, owned: false, seasons: [] };
     const html = render(<TitleOwnership mediaType="movie" tmdbId={603} title="A film" numberOfSeasons={null} />);
     expect(html).toContain('Not in your library');
     expect(html).not.toContain('Complete:');
+    // A favourite is a bookmark: it must work before the title is owned too.
+    expect(html).toContain('Add to favourites');
+    stubOwned = { mediaType: 'series', tmdbId: 4656, owned: true, seasons: [{ season: 34, owned: 17, total: 52 }] };
+  });
+
+  it('still offers the star while the ownership answer is pending or unavailable', () => {
+    stubOwned = null;
+    const html = render(<TitleOwnership mediaType="movie" tmdbId={603} title="A film" numberOfSeasons={null} />);
+    expect(html).toContain('Add to favourites');
     stubOwned = { mediaType: 'series', tmdbId: 4656, owned: true, seasons: [{ season: 34, owned: 17, total: 52 }] };
   });
 });

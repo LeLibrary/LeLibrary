@@ -37,7 +37,7 @@ export function TitleOwnership({ mediaType, tmdbId, title, numberOfSeasons }: {
 
   return (
     <div className="rel-owned">
-      {held ? (
+      {owned && (held ? (
         <span className="rel-owned-state">
           <span className="rel-owned-dot" aria-hidden="true" />
           <span>
@@ -68,28 +68,21 @@ export function TitleOwnership({ mediaType, tmdbId, title, numberOfSeasons }: {
           <span className="rel-owned-dot" aria-hidden="true" />
           <span><small>{t('releases.favourites.notInLibrary')}</small></span>
         </span>
-      )}
-      {held ? (
-        <button
-          type="button"
-          className={starred ? 'rel-star is-on' : 'rel-star'}
-          aria-pressed={starred}
-          disabled={toggle.isPending}
-          onClick={() => toggle.mutate({ mediaType, tmdbId, wanted: !starred })}
-          title={starred ? t('releases.favourites.unstar') : t('releases.favourites.star')}
-        >
-          <span aria-hidden="true">{starred ? '★' : '☆'}</span>
-          {starred ? t('releases.favourites.starred') : t('releases.favourites.star')}
-        </button>
-      ) : (favourites.data?.items ?? []).some((item) => item.mediaType === mediaType && item.tmdbId === tmdbId) && (
-        <button
-          type="button" className="rel-star"
-          disabled={toggle.isPending}
-          onClick={() => toggle.mutate({ mediaType, tmdbId, wanted: false })}
-        >
-          {t('releases.favourites.unstar')}
-        </button>
-      )}
+      ))}
+      {/* The star is a bookmark, not an ownership badge: it must be available
+          before the title is owned and while the library answer is pending. */}
+      <button
+        type="button"
+        className={starred ? 'rel-star is-on' : 'rel-star'}
+        aria-pressed={starred}
+        disabled={toggle.isPending}
+        onClick={() => toggle.mutate({ mediaType, tmdbId, wanted: !starred })}
+        title={starred ? t('releases.favourites.unstar') : t('releases.favourites.star')}
+      >
+        <span aria-hidden="true">{starred ? '★' : '☆'}</span>
+        {starred ? t('releases.favourites.starred') : t('releases.favourites.star')}
+      </button>
+      {toggle.isError && <small className="rel-star-error">{t('releases.favourites.saveError')}</small>}
     </div>
   );
 }

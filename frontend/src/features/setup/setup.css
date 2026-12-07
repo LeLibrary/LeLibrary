@@ -2066,6 +2066,10 @@ details.source-group[open] .source-group-items { max-height: 340px; overflow-y: 
 .fav-meta small { font-size: 0.7rem; color: var(--muted); }
 .fav-remove, .fav-star { white-space: nowrap; }
 .fav-star:disabled { opacity: 0.55; }
+.fav-star { border-color: rgba(245,158,11,.5); background: rgba(245,158,11,.13); color: var(--amber); font-weight: 700; }
+.fav-star:hover:not(:disabled) { background: rgba(245,158,11,.22); }
+.fav-pair-actions .btn-ghost { border-color: rgba(245,158,11,.5); background: rgba(245,158,11,.13); color: var(--amber); font-weight: 700; }
+.fav-pair-actions .btn-ghost:hover { background: rgba(245,158,11,.22); }
 /* The Releases page card: one framed block, so the code reads as a thing you
    take somewhere rather than another line of copy. */
 .fav-pair { margin: 16px 0 18px; padding: 14px 16px 4px; border: 1px solid var(--border); border-radius: 16px; background: linear-gradient(180deg, rgba(255,255,255,.035), rgba(255,255,255,.012)); }

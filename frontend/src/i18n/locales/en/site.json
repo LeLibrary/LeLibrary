@@ -212,7 +212,8 @@
       "seasonShort": "S{{season}}",
       "inLibrarySome": "You have {{held}} of {{total}} seasons",
       "partialEpisodes": "{{season}} has {{owned}} of {{total}} episodes",
-      "missing": "Not in your library: {{seasons}}"
+      "missing": "Not in your library: {{seasons}}",
+      "saveError": "Could not save that favourite. Try again."
     }
   },
   "home": {

@@ -20,6 +20,7 @@ Notes for the current version. Every earlier version is on [GitHub Releases](htt
 
 ### Fixes
 
+- The Releases favourites star now appears on every title once the browser is linked, not only titles already in the library, so a favourite can be bookmarked before it is owned. A failed save is shown instead of silently doing nothing, and the link, code and star controls have clearer styling.
 - Public index results are title-verified for normal titles too. When TheRARBG answered with a popular page instead of the requested film, unrelated releases filled the stream list (issue #35); every distinctive word of the title must now appear in the release name.
 - An Easynews source with no saved login no longer opens catalogue pages, and an upstream login error becomes a notice instead of a playable error URL.
 - Cached provider status is read from the cache correctly, so a fresh answer is not re-requested and strictly cached rows are not dropped.
