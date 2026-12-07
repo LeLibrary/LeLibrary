@@ -15,7 +15,7 @@
 const axios = require('axios');
 const streamCache = require('../runtime/cache.ts');
 const { fetchAioStreams } = require('./aiostreams.ts');
-const { hitMatchesTitle } = require('./indexers/title-match.ts');
+const { hitMatchesTitle, hitMatchesEpisode, hitMatchesImdb } = require('./indexers/title-match.ts');
 const {
   EASYNEWS_PLUS_HOST, EASYNEWS_PLUS_PLUS_HOST, easynewsPlusUrl, easynewsPlusPlusUrl,
 } = require('./easynews.ts');
@@ -455,7 +455,7 @@ function knabenQuery(type: any, title: any, year: any, season: any, episode: any
   return [name, String(year || '').trim()].filter(Boolean).join(' ');
 }
 
-async function fetchKnabenStreams(config: any, type: any, title: any, year: any, season: any, episode: any, token: any, requestOrigin: any, onOutcome?: (outcome: 'ok' | 'error', err?: any) => void, anime = false) {
+async function fetchKnabenStreams(config: any, type: any, title: any, year: any, season: any, episode: any, token: any, requestOrigin: any, onOutcome?: (outcome: 'ok' | 'error', err?: any) => void, anime = false, imdbId = '') {
   if (!title || !token || !requestOrigin) return [];
   const query = knabenQuery(type, title, year, season, episode);
   try {
@@ -471,7 +471,9 @@ async function fetchKnabenStreams(config: any, type: any, title: any, year: any,
     // containing those tokens, so keep only hits that carry the whole title
     // (issue #33). Titles with a real word are left to the index's ranking.
     const hits = (Array.isArray(res.data?.hits) ? res.data.hits : [])
-      .filter((hit: any) => hitMatchesTitle(hit?.title, title, anime));
+      .filter((hit: any) => hitMatchesTitle(hit?.title, title, anime)
+        && (anime || hitMatchesEpisode(hit?.title, season, episode))
+        && hitMatchesImdb(hit?.imdbId, imdbId));
     const providers = require('../providers/index.ts').activeProviders(config);
     const origin = String(requestOrigin).replace(/\/+$/, '');
     const out = [];
@@ -700,6 +702,9 @@ function startExternalStreams(addonIds: any, config: any, type: any, ttId: strin
   ));
   const fetchOne = async (id: any, priority: number) => {
     const started = Date.now();
+    // Discovery series ids carry :season:episode; the indexers compare the bare
+    // IMDb id (issue #37).
+    const imdbId = String(ttId || '').split(':')[0];
     let reported = false;
     // KNABEN and the indexer fetchers swallow their own errors, so they report
     // the real outcome through this callback instead of being marked 'ok' on
@@ -768,7 +773,7 @@ function startExternalStreams(addonIds: any, config: any, type: any, ttId: strin
       }
       if (id === 'knaben') {
         const meta = await runtime.knabenMetadata;
-        const streams = await timed(span, () => fetchKnabenStreams(config, normType, meta?.title, meta?.year, runtime.season, runtime.episode, runtime.token, runtime.origin, reportOutcome, type === 'anime'));
+        const streams = await timed(span, () => fetchKnabenStreams(config, normType, meta?.title, meta?.year, runtime.season, runtime.episode, runtime.token, runtime.origin, reportOutcome, type === 'anime', imdbId));
         if (!reported) reportOutcome('ok');
         return streams.map((stream: any) => ({ ...stream, _externalPriority: priority }));
       }
@@ -778,7 +783,7 @@ function startExternalStreams(addonIds: any, config: any, type: any, ttId: strin
         // with unrelated anime episodes (issue #33), so only anime asks it.
         if (id === 'nyaa' && (type !== 'anime' || (config as any)?.hideAnime)) return [];
         const providers = require('../providers/index.ts').activeProviders(config);
-        const media = { title: meta?.title, year: meta?.year, type: normType, anime: type === 'anime', season: runtime.season, episode: runtime.episode, imdbId: ttId };
+        const media = { title: meta?.title, year: meta?.year, type: normType, anime: type === 'anime', season: runtime.season, episode: runtime.episode, imdbId };
         const streams = await timed(span, () => require('./indexers/index.ts').fetchIndexerStreams(id, media, providers, runtime.token, runtime.origin, remaining, reportOutcome));
         if (!reported) reportOutcome('ok');
         return streams.map((stream: any) => ({ ...stream, _externalPriority: priority }));
@@ -789,7 +794,7 @@ function startExternalStreams(addonIds: any, config: any, type: any, ttId: strin
         if (!ref) return [];
         const meta = await runtime.knabenMetadata;
         const providers = require('../providers/index.ts').activeProviders(config);
-        const media = { title: meta?.title, year: meta?.year, type: normType, anime: type === 'anime', season: runtime.season, episode: runtime.episode, imdbId: ttId };
+        const media = { title: meta?.title, year: meta?.year, type: normType, anime: type === 'anime', season: runtime.season, episode: runtime.episode, imdbId };
         const secrets = { url: config?.[`indexer${boxSlot}url`], apiKey: config?.[`indexer${boxSlot}key`] };
         const streams = await timed(span, () => require('./indexers/index.ts').fetchBoxStreams(ref, secrets, media, providers, runtime.token, runtime.origin, remaining, reportOutcome));
         if (!reported) reportOutcome('ok');

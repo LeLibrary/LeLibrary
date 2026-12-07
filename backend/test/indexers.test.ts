@@ -8,7 +8,7 @@ const { parseRss, parseSize } = require('../src/streams/indexers/nyaa.ts');
 const { parseResults, searchParams, normalizeBaseUrl } = require('../src/streams/indexers/torznab.ts');
 const indexers = require('../src/streams/indexers/index.ts');
 const rarbg = require('../src/streams/indexers/therarbg.ts');
-const { needsWholeTitleMatch, hitMatchesTitle } = require('../src/streams/indexers/title-match.ts');
+const { needsWholeTitleMatch, hitMatchesTitle, hitMatchesEpisode, hitMatchesImdb } = require('../src/streams/indexers/title-match.ts');
 const streamAddons = require('../src/streams/streamAddons.ts');
 
 test('Pirate Bay parses apibay rows and drops bad hashes', () => {
@@ -41,6 +41,15 @@ test('TheRARBG keeps the year out of an episode query (issue #33)', () => {
   assert.equal(rarbg.buildQuery({}), null);
 });
 
+test('TheRARBG keeps the IMDb id it reports so wrong shows can be dropped', () => {
+  const hits = rarbg.parseHits({ results: [
+    { n: 'Doc (2025) 1080p', h: 'a'.repeat(40), i: 'tt40548584' },
+    { n: 'Doc Nelle Tue Mani S03E10', h: 'b'.repeat(40), i: 'tt11876490' },
+    { n: 'Doc S03E10', h: 'c'.repeat(40) },
+  ] });
+  assert.deepEqual(hits.map((hit) => hit.imdbId), ['tt40548584', 'tt11876490', undefined]);
+});
+
 test('the apibay empty-result sentinel never becomes a stream', () => {
   const hits = parseHits([
     { id: '0', name: 'No results returned', info_hash: '0'.repeat(40), size: '0', seeders: '0' },
@@ -70,6 +79,30 @@ test('a numeric title only keeps releases that carry it whole', () => {
   assert.equal(hitMatchesTitle('The.Lord.of.the.Rings.S01E01', 'The Lord of the Rings'), true);
   // Anime titles are often romaji while metadata is English: never drop them.
   assert.equal(hitMatchesTitle('Shingeki no Kyojin S01E01', 'Attack on Titan', true), true);
+  // A short title is a whole word, not a substring: "Doc" is not "Doctor".
+  assert.equal(hitMatchesTitle('The.Good.Doctor.S03E10.1080p', 'Doc'), false);
+  assert.equal(hitMatchesTitle('Doctor Who 2005 S03E10', 'Doc'), false);
+  assert.equal(hitMatchesTitle('DOC Nelle Tue Mani S03E10', 'Doc'), true);
+});
+
+test('an episode request only keeps that episode or a pack that covers it', () => {
+  assert.equal(hitMatchesEpisode('Doc.S03E10.1080p.WEB', 3, 10), true);
+  assert.equal(hitMatchesEpisode('Doc.3x10.1080p', 3, 10), true);
+  assert.equal(hitMatchesEpisode('Doc S03E09 1080p', 3, 10), false);
+  assert.equal(hitMatchesEpisode('Doc S02E10 1080p', 3, 10), false);
+  assert.equal(hitMatchesEpisode('Doc.S03E01-E09.WEBRip', 3, 10), false);
+  assert.equal(hitMatchesEpisode('Doc.S03E05-E11.WEBRip', 3, 10), true);
+  assert.equal(hitMatchesEpisode('Doc.S03.1080p.WEB', 3, 10), true);
+  assert.equal(hitMatchesEpisode('Doc (2025) 1080p', 3, 10), false);
+  // A film is never episode-filtered.
+  assert.equal(hitMatchesEpisode('Doc (2025) 1080p', undefined, undefined), true);
+});
+
+test('an index that reports an IMDb id is held to it', () => {
+  assert.equal(hitMatchesImdb('tt40548584', 'tt40548584'), true);
+  assert.equal(hitMatchesImdb('tt11876490', 'tt40548584'), false);
+  assert.equal(hitMatchesImdb(undefined, 'tt40548584'), true);
+  assert.equal(hitMatchesImdb('tt40548584', undefined), true);
 });
 
 test('Nyaa is never asked for a normal film or show', async () => {

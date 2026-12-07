@@ -7,7 +7,7 @@
 // Fetch-only: magnets are cached for playback resolution only; a picked
 // result is submitted to the user's debrid account, never streamed here.
 const streamCache = require('../../runtime/cache.ts');
-const { hitMatchesTitle } = require('./title-match.ts');
+const { hitMatchesTitle, hitMatchesEpisode, hitMatchesImdb } = require('./title-match.ts');
 
 const SOURCES: Record<string, { name: string; fetch: (media: any, timeoutMs: number, limit: number, onOutcome?: (err: any) => void) => Promise<any[]> }> = {
   piratebay: { name: 'The Pirate Bay', fetch: (media: any, timeoutMs: number, limit: number, onOutcome?: (err: any) => void) => require('./thepiratebay.ts').fetchPirateBay(media, timeoutMs, limit, onOutcome) },
@@ -82,7 +82,9 @@ async function fetchIndexerStreams(sourceId: string, media: any, providers: stri
     // search; keep only hits that carry the whole title (issue #33). A title
     // with a real word is never filtered, so anime and non-Latin titles keep
     // whatever their index returns.
-    const usable = hits.filter((hit: any) => hitMatchesTitle(hit?.name, media?.title, media?.anime === true));
+    const usable = hits.filter((hit: any) => hitMatchesTitle(hit?.name, media?.title, media?.anime === true)
+      && (media?.anime === true || hitMatchesEpisode(hit?.name, media?.season, media?.episode))
+      && hitMatchesImdb(hit?.imdbId, media?.imdbId));
     if (!usable.length) return [];
     await rememberMagnets(usable);
     return buildRows(sourceId, usable, providers, token, origin);
@@ -105,7 +107,9 @@ async function fetchBoxStreams(box: any, boxSecrets: any, media: any, providers:
       { type: box?.type, url, apiKey }, media,
       { timeoutMs, limit: 50, onOutcome: (err: any) => onOutcome?.('error', err) },
     );
-    const hits = rawHits.filter((hit: any) => hitMatchesTitle(hit?.name, media?.title, media?.anime === true));
+    const hits = rawHits.filter((hit: any) => hitMatchesTitle(hit?.name, media?.title, media?.anime === true)
+      && (media?.anime === true || hitMatchesEpisode(hit?.name, media?.season, media?.episode))
+      && hitMatchesImdb(hit?.imdbId, media?.imdbId));
     if (!hits.length) return [];
     await rememberMagnets(hits);
     const cleanOrigin = String(origin || '').replace(/\/+$/, '');

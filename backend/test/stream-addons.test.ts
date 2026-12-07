@@ -62,6 +62,36 @@ test('Per-setup external timeout only shortens the operator budget', () => {
   assert.ok(EXTERNAL_TIME_BUDGET_MS >= 4000 && EXTERNAL_TIME_BUDGET_MS <= 15000);
 });
 
+test('TheRARBG keeps only the requested episode and the requested show (issue #37)', async () => {
+  const axios = require('axios');
+  const originalGet = axios.get;
+  axios.get = async () => ({ data: { results: [
+    { n: 'Doc Nelle Tue Mani S03E10 MULTi 1080p', h: 'a'.repeat(40), i: 'tt11876490' },
+    { n: 'DOC S03E09 1080p WEB-DL', h: 'b'.repeat(40), i: 'tt40548584' },
+    { n: 'DOC S03E10 1080p WEB-DL', h: 'c'.repeat(40), i: 'tt40548584' },
+    { n: 'Doc (2025) 1080p WEB-DL', h: 'd'.repeat(40) },
+    { n: 'Doc.S03E01-E09.WEBRip.x264', h: 'e'.repeat(40), i: 'tt40548584' },
+  ] } });
+  try {
+    const streams = await streamAddons.startExternalStreams(
+      ['therarbg'],
+      { pmApiKey: 'synthetic-test-only' },
+      'series',
+      'tt40548584:3:10',
+      3000,
+      {
+        knabenMetadata: Promise.resolve({ title: 'Doc', year: '2025' }),
+        season: 3, episode: 10, token: 'qa-only', origin: 'https://qa.invalid',
+      },
+    ).promise;
+    assert.equal(streams.length, 1);
+    assert.match(streams[0].name, /S03E10/);
+    assert.equal(streams[0]._infoHash, 'c'.repeat(40));
+  } finally {
+    axios.get = originalGet;
+  }
+});
+
 test('KNABEN duplicate infohashes yield one stream per active debrid provider', async () => {
   const axios = require('axios');
   const cache = require('../src/runtime/cache.ts');

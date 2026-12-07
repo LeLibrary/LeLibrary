@@ -40,6 +40,7 @@ function parseHits(payload: any, limit = 30): any[] {
       size: Number(row?.s) > 0 ? Number(row.s) : undefined,
       seeders: Number(row?.se) > 0 ? Number(row.se) : 0,
       tracker: 'TheRARBG',
+      ...(typeof row?.i === 'string' && /^tt\d+$/.test(row.i) ? { imdbId: row.i } : {}),
     });
   }
   return out;

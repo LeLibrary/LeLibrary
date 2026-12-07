@@ -20,6 +20,7 @@ Notes for the current version. Every earlier version is on [GitHub Releases](htt
 
 ### Fixes
 
+- Series index results are checked against the requested episode and, when the index reports one, the IMDb id. A short title such as Doc no longer accepts The Good Doctor, and an unreleased episode no longer shows files from other episodes or shows (issue #37).
 - The Releases favourites star now appears on every title once the browser is linked, not only titles already in the library, so a favourite can be bookmarked before it is owned. A failed save is shown instead of silently doing nothing, and the link, code and star controls have clearer styling.
 - Public index results are title-verified for normal titles too. When TheRARBG answered with a popular page instead of the requested film, unrelated releases filled the stream list (issue #35); every distinctive word of the title must now appear in the release name.
 - An Easynews source with no saved login no longer opens catalogue pages, and an upstream login error becomes a notice instead of a playable error URL.
