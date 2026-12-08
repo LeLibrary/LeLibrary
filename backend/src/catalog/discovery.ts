@@ -221,8 +221,19 @@ function detectSourceTags(name = '') {
 }
 
 function streamFilename(stream) {
-  return (stream && stream.behaviorHints && stream.behaviorHints.filename)
-    || stream.name || '';
+  // Community addons differ: Torrentio/Comet often put the release in the
+  // first line of `title` and leave behaviorHints.filename empty, while the
+  // `name` is just the addon label ("Torrentio\n4K"). Falling back to the
+  // label made every saved quality/source/codec/HDR/audio filter drop real
+  // external rows, leaving only the cloud copy (issue #38).
+  const hinted = stream && stream.behaviorHints && stream.behaviorHints.filename;
+  if (hinted) return hinted;
+  // Only external rows: an owned row's title may be a display description,
+  // not a release name. Owned rows already carry their filename hint.
+  const title = stream && stream._owned !== true && typeof stream.title === 'string'
+    ? stream.title.split('\n')[0].trim() : '';
+  if (title) return title;
+  return (stream && stream.name) || '';
 }
 
 function streamSize(stream) {
@@ -522,7 +533,7 @@ function discoveryStreamKeyParts(config = {}) {
   const extraFp = [preferredGroups.length ? JSON.stringify(preferredGroups) : '', resCaps ? JSON.stringify(resCaps) : ''].join('|');
   // Stream notices toggle joins the fingerprint so flipping it invalidates
   // cached streams instead of serving stale notice rows.
-  const fmtFp = ':' + hashShort(['notice-v4', 'play-v1', config.streamPreset || '', config.streamNameTemplate || '', config.streamDescTemplate || '', config.streamNotices || '', JSON.stringify(config.streamNoticeTypes || ''), JSON.stringify(filters), sortKey, String(MAX_DISCOVERY_STREAMS), extraFp].join('|'));
+  const fmtFp = ':' + hashShort(['notice-v4', 'play-v1', 'filter-title-v2', config.streamPreset || '', config.streamNameTemplate || '', config.streamDescTemplate || '', config.streamNotices || '', JSON.stringify(config.streamNoticeTypes || ''), JSON.stringify(filters), sortKey, String(MAX_DISCOVERY_STREAMS), extraFp].join('|'));
   return { filters, sortKey, fmtFp, preferredGroups, resCaps };
 }
 

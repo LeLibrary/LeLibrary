@@ -83,3 +83,19 @@ test('codec, HDR and audio include sets filter real filenames', () => {
 });
 
 export interface StreamFiltersCachedTestModule {};
+
+test('filters read the release name from the addon title when behaviorHints is missing', () => {
+  // Torrentio/Comet rows often carry the release in `title` and leave
+  // behaviorHints.filename empty. The 6.3 filter path fell back to the addon
+  // name ("Torrentio"), so a saved quality/resolution/source filter dropped
+  // every external row and only the cloud copy remained (issue #38).
+  const torrentio = {
+    name: 'Torrentio\n4K',
+    title: 'Film.2024.1080p.BluRay.HEVC.HDR10.Atmos-GROUP\n👤 10 💾 8GB',
+    url: 'https://example.com/film.mkv',
+  };
+  assert.deepEqual(applyStreamFilters([torrentio], savedStreamFilters({ filterQualities: ['BluRay'] })), [torrentio]);
+  assert.deepEqual(applyStreamFilters([torrentio], savedStreamFilters({ filterResolutions: ['1080p'] })), [torrentio]);
+  assert.deepEqual(applyStreamFilters([torrentio], savedStreamFilters({ filterSources: ['BluRay'] })), [torrentio]);
+  assert.deepEqual(applyStreamFilters([torrentio], { codecs: ['HEVC'], hdr: ['HDR10'], audio: ['Atmos'] }), [torrentio]);
+});
