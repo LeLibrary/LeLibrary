@@ -8,6 +8,7 @@ const providers = require('../providers/index.ts');
 const store = require('./store.ts');
 const matcher = require('./matcher.ts');
 const metrics = require('./metrics.ts');
+const { createGate } = require('./gate.ts');
 const { buildRecord, sourceIdOf } = require('./diff.ts');
 
 let fixtureCache = { path: null, mtimeMs: 0, items: [] };
@@ -62,6 +63,11 @@ function excludedTorboxKinds(config) {
 // so catalog routes serve memory/Redis instead of rebuilding on a request.
 // Fire-and-forget; at most every 5 minutes per library unless forced (a sync).
 const FRANCHISE_REFRESH_MIN_MS = 5 * 60 * 1000;
+// Rebuilding a 35k-film franchise projection holds the whole matched-film list
+// in memory. Bound how many run at once: a restart that restores hundreds of
+// scopes was also rebuilding hundreds of these concurrently.
+const FRANCHISE_CONCURRENCY = Math.max(1, parseInt(process.env.LIBRARY_FRANCHISE_CONCURRENCY, 10) || 2);
+const franchiseGate = createGate(FRANCHISE_CONCURRENCY);
 function refreshFranchiseProjection(scope, { force = false } = {}) {
   try {
     if (!scope || !scope.config || !scope.config.tmdbApiKey) return;
@@ -71,7 +77,7 @@ function refreshFranchiseProjection(scope, { force = false } = {}) {
     const franchise = require('../catalog/franchise-collections.ts');
     // Lazy: routes/shared pulls the addon router chain.
     const { posterEnhance, posterFp } = require('../routes/shared.ts');
-    store.matchedMovieFilms(scope.scopeId).then((films) => franchise.refreshCollectionsProjection({
+    franchiseGate(() => store.matchedMovieFilms(scope.scopeId).then((films) => franchise.refreshCollectionsProjection({
       userKey: scope.scopeId, films, tmdbApiKey: scope.config.tmdbApiKey, lang: scope.lang || 'en-US',
       enhance: posterEnhance(scope.config), sortBy: scope.config.sortBy || 'data_adicao',
       posterFp: posterFp(scope.config),
@@ -82,7 +88,7 @@ function refreshFranchiseProjection(scope, { force = false } = {}) {
         return require('../setup/franchise-autopush.ts').noteProjection(scope.setupUuids, metas);
       }
       return null;
-    }).catch(() => {});
+    })).catch(() => {});
   } catch { /* collections warm is best effort */ }
 }
 

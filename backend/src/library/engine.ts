@@ -26,6 +26,7 @@ const { decodeConfig } = require('../config/token.ts');
 // through the same v5.5 token path used by addon requests when the worker boots.
 const { resolveConfig } = require('../config/resolve-config.ts');
 const { pLimit, sleep } = require('./util.ts');
+const { createGate } = require('./gate.ts');
 const cache = require('../runtime/cache.ts');
 const axios = require('axios');
 const { resolveEntity } = require('./identity/resolve.ts');
@@ -41,6 +42,16 @@ let workerRunning = false;
 let started = false;
 let lastRunAt = null;
 let lastRunMs = 0;
+
+// One provider scan at a time per slot, process-wide. A full listing for a
+// large account is tens of MB; resuming hundreds of scopes after a restart used
+// to start them all at once and OOM the 3 GB hosted container.
+const SYNC_CONCURRENCY = Math.max(1, parseInt(process.env.LIBRARY_SYNC_CONCURRENCY, 10) || 2);
+const PROBE_CONCURRENCY = Math.max(1, parseInt(process.env.LIBRARY_PROBE_CONCURRENCY, 10) || 2);
+const WARM_CONCURRENCY = Math.max(1, parseInt(process.env.LIBRARY_WARM_CONCURRENCY, 10) || 2);
+const syncGate = createGate(SYNC_CONCURRENCY);
+const probeGate = createGate(PROBE_CONCURRENCY);
+const warmGate = createGate(WARM_CONCURRENCY);
 
 function mode() {
   return String(process.env.LIBRARY_ENGINE || 'indexed').trim().toLowerCase();
@@ -135,7 +146,12 @@ function scopeRecordFromConfig(token, config) {
 
 // Cheap, synchronous registration. Called from addon routes; never awaits the
 // database on the request path.
-function noteConfig(token, config) {
+//
+// `resuming` is used by resumePersisted() at boot: the scope already exists in
+// the database, so there is nothing to persist and no reason to start a scan
+// here. The bounded worker picks it up; starting one scan per persisted scope
+// was the restart stampede that OOM-killed the hosted container.
+function noteConfig(token, config, { resuming = false } = {}) {
   if (!isIndexed() || !config || !token) return null;
   let rec;
   try { rec = scopeRecordFromConfig(token, config); } catch { return null; }
@@ -158,7 +174,7 @@ function noteConfig(token, config) {
     existing.lang = rec.lang;
     if (rec.persistedToken) existing.persistedToken = rec.persistedToken;
     existing.lastSeen = Date.now();
-    if (sourcesChanged) {
+    if (!resuming && sourcesChanged) {
       existing.force = true;
       runSync(existing).catch(() => {});
     }
@@ -167,6 +183,7 @@ function noteConfig(token, config) {
 
   if (setupUuid) rec.setupUuids = new Set([setupUuid]);
   registry.set(rec.scopeId, rec);
+  if (resuming) return rec;
   // Persist the scope once so the worker can resume it after a restart. Only an
   // opaque account token is stored (never a legacy base64 token, which embeds
   // the user's keys).
@@ -212,38 +229,44 @@ function warmEnabled(cfg, kind) {
 }
 
 // After each sync, prime the first page of the owned catalogues in-process so
-// Nuvio's first open is instant.
+// Nuvio's first open is instant. Gated and marked background: a warm build must
+// not make the scope look like an active viewer (which used to drop every
+// warm scope onto the 30 s active probe cadence) and must not start another
+// sync. The build itself is fire-and-forget; the gate only bounds how many run.
 async function warmCatalogs(rec) {
   if (!rec || !rec.config || rec.warming) return;
   rec.warming = true;
   try {
-    const types = ['movie', 'series', 'anime'];
-    const enhance = require('../routes/shared.ts').posterEnhance(rec.config);
-    for (const type of types) {
-      try {
-        await buildCatalog({
-          token: rec.token,
-          config: rec.config,
-          type,
-          sortBy: rec.config.sortBy || 'data_adicao',
-          skip: 0,
-          libraryIdMode: rec.config.libraryIdMode || 'torbox',
-          lang: rec.lang || 'en-US',
-          enhance,
-        });
-      } catch { /* non-fatal warm */ }
-    }
+    await warmGate(async () => {
+      const types = ['movie', 'series', 'anime'];
+      const enhance = require('../routes/shared.ts').posterEnhance(rec.config);
+      for (const type of types) {
+        try {
+          await buildCatalog({
+            token: rec.token,
+            config: rec.config,
+            type,
+            sortBy: rec.config.sortBy || 'data_adicao',
+            skip: 0,
+            libraryIdMode: rec.config.libraryIdMode || 'torbox',
+            lang: rec.lang || 'en-US',
+            enhance,
+            background: true,
+          });
+        } catch { /* non-fatal warm */ }
+      }
+    });
   } finally {
     rec.warming = false;
   }
 }
 
-function runSync(rec) {
+function runSync(rec, { warm = true } = {}) {
   if (!rec) return Promise.resolve(null);
   if (rec.syncing) return rec.syncing;
   const promise = (async () => {
     try {
-      const result = await syncScope(rec, syncOptions());
+      const result = await syncGate(() => syncScope(rec, syncOptions()));
       if (rec.authRejectedAt) {
         rec.authRejectedAt = 0;
         console.log(`[Library] provider key accepted again (${rec.scopeId}); scans resume`);
@@ -257,8 +280,10 @@ function runSync(rec) {
         noteProjectionChange(rec.scopeId);
       }
       // After each sync, warm the first page of the owned catalogues so the
-      // next Nuvio open already has the warmed posters on disk/Redis.
-      warmCatalogs(rec).catch(() => {});
+      // next Nuvio open already has the warmed posters on disk/Redis. A
+      // background sweep skips this: hundreds of cold builds on a restart were
+      // part of the memory spike, and a real catalogue open builds on demand.
+      if (warm) warmCatalogs(rec).catch(() => {});
       return result;
     } finally {
       rec.syncing = null;
@@ -288,17 +313,17 @@ function runSync(rec) {
 
 // Ask the providers whether anything changed; list in full only if so (or
 // when the probe cannot tell and the normal interval has passed).
-async function probeThenSync(rec) {
+async function probeThenSync(rec, { warm = false } = {}) {
   if (!rec || rec.syncing || rec.probing) return null;
   rec.probing = true;
   try {
     rec.lastProbeAt = Date.now();
-    const probe = await changeProbe.probeScope(rec).catch(() => ({ changed: null, tokens: {} }));
+    const probe = await probeGate(() => changeProbe.probeScope(rec).catch(() => ({ changed: null, tokens: {} })));
     metrics.add(probe.changed === false ? 'probeUnchanged' : probe.changed === true ? 'probeChanged' : 'probeUnknown');
     const next = changeProbe.afterProbe({ now: Date.now(), intervalMs: intervalMs(), fullResyncMs: fullResyncMs(), activeProbeMs: activeProbeMs(), rec, changed: probe.changed });
     if (next === 'skip') return null;
     rec.pendingTokens = probe.tokens;
-    return runSync(rec);
+    return runSync(rec, { warm });
   } finally {
     rec.probing = false;
   }
@@ -311,15 +336,15 @@ async function runOnce() {  if (workerRunning) return { skipped: true };
     const records = [...registry.values()];
     await pLimit(records, 2, async (rec) => {
       if (rec.syncing) return;
-      if (rec.force) { await runSync(rec); return; }
+      if (rec.force) { await runSync(rec, { warm: false }); return; }
       const policy = { now: Date.now(), intervalMs: intervalMs(), fullResyncMs: fullResyncMs(), activeProbeMs: activeProbeMs(), rec };
       const action = changeProbe.decideSync(policy);
       if (action === 'skip') return;
       if (action === 'probe') {
-        await probeThenSync(rec);
+        await probeThenSync(rec, { warm: false });
         return;
       }
-      await runSync(rec);
+      await runSync(rec, { warm: false });
     });
   } finally {
     workerRunning = false;
@@ -483,6 +508,15 @@ async function enrichOnce() {
   return { enriched: true, ms: Date.now() - startedAt };
 }
 
+// Pure: timing restored for a persisted scope. lastProbeAt starts at the last
+// sync so a scope that synced just before the restart is not probed again the
+// moment the process comes back.
+function resumeTiming(row) {
+  const at = row && row.last_sync_at ? new Date(row.last_sync_at).getTime() : 0;
+  const safe = Number.isFinite(at) ? at : 0;
+  return { lastSyncAt: safe, lastProbeAt: safe };
+}
+
 async function resumePersisted() {
   const scopes = await store.listScopes();
   let restored = 0;
@@ -492,9 +526,17 @@ async function resumePersisted() {
     try {
       const config = await resolveConfig(token);
       if (!config) continue;
-      const rec = noteConfig(token, config);
+      // Register only. The bounded worker syncs what is due, so a restart does
+      // not start hundreds of provider scans (and catalog warms) at once.
+      const rec = noteConfig(token, config, { resuming: true });
       if (rec) {
-        rec.lastSyncAt = row.last_sync_at ? new Date(row.last_sync_at).getTime() : 0;
+        const timing = resumeTiming(row);
+        // A request that arrived during resume may already have started a
+        // sync; do not overwrite its fresh timing with the stored row.
+        if (!rec.syncing && !rec.lastSyncAt) {
+          rec.lastSyncAt = timing.lastSyncAt;
+          rec.lastProbeAt = timing.lastProbeAt;
+        }
         rec.identityVersion = row.identity_version || 0;
         // A scope paused for a rejected key stays paused across restarts.
         try {
@@ -541,7 +583,7 @@ async function start() {
     console.warn('[Library] resume failed:', err.message);
     return 0;
   });
-  console.log(`[Library] Indexed engine started: interval=${intervalMs() / 1000}s, drain=${drainIntervalMs() / 1000}s, enrich=${enrichIntervalMs() / 1000}s, resumed=${restored}${reset ? `, requeued=${reset}` : ''}${resetId ? `, requeuedIds=${resetId}` : ''}${resetSplit ? `, splitRepairs=${resetSplit}` : ''}${resetRanges ? `, seasonRangeRepairs=${resetRanges}` : ''}${terminalized ? `, terminalized=${terminalized}` : ''}`);
+  console.log(`[Library] Indexed engine started: interval=${intervalMs() / 1000}s, drain=${drainIntervalMs() / 1000}s, enrich=${enrichIntervalMs() / 1000}s, syncConcurrency=${SYNC_CONCURRENCY}, resumed=${restored}${reset ? `, requeued=${reset}` : ''}${resetId ? `, requeuedIds=${resetId}` : ''}${resetSplit ? `, splitRepairs=${resetSplit}` : ''}${resetRanges ? `, seasonRangeRepairs=${resetRanges}` : ''}${terminalized ? `, terminalized=${terminalized}` : ''}`);
   // Ticks often; each tick only probes or syncs what is due (decideSync).
   workerTimer = setInterval(() => { runOnce().catch(() => {}); }, Math.min(intervalMs(), 15000));
   workerTimer.unref?.();
@@ -616,7 +658,7 @@ function noteProjectionChange(scopeId) {
   return rec.catalogFp;
 }
 
-async function buildCatalog({ token, config, type, sortBy = 'data_adicao', skip = 0, libraryIdMode, lang = 'en-US', enhance = {}, provider = null, trace = null, variant = null }) {
+async function buildCatalog({ token, config, type, sortBy = 'data_adicao', skip = 0, libraryIdMode, lang = 'en-US', enhance = {}, provider = null, trace = null, variant = null, background = false }) {
   const userKey = providers.getUserKey(config);
   noteConfig(token, config);
   const rec = registry.get(userKey);
@@ -624,9 +666,13 @@ async function buildCatalog({ token, config, type, sortBy = 'data_adicao', skip 
   // sync in the background, but keep serving the indexed snapshot immediately.
   // This makes newly-added TorBox files show up on the next visit instead of
   // waiting for the periodic timer, without adding a second concurrent scan.
-  if (rec) rec.lastRequestAt = Date.now();
-  if (rec && rec.lastSyncAt && (Date.now() - (rec.lastProbeAt || rec.lastSyncAt)) >= requestSyncMinAgeMs()) {
-    probeThenSync(rec).catch(() => {});
+  // A warm/background build is not a viewer: marking it active used to put
+  // every warmed scope on the 30 s probe cadence for an hour after a restart.
+  if (rec && !background) {
+    rec.lastRequestAt = Date.now();
+    if (rec.lastSyncAt && (Date.now() - (rec.lastProbeAt || rec.lastSyncAt)) >= requestSyncMinAgeMs()) {
+      probeThenSync(rec, { warm: false }).catch(() => {});
+    }
   }
   // `ready` is false until this scope has completed a sync. Callers use this
   // only for warm-up diagnostics; indexed reads remain bounded while the
@@ -932,6 +978,7 @@ export interface EngineApi {
   isIndexed: any;
   mode: any;
   noteConfig: any;
+  resumeTiming: any;
   start: any;
   stop: any;
   runOnce: any;
@@ -954,6 +1001,7 @@ module.exports = {
   isIndexed,
   mode,
   noteConfig,
+  resumeTiming,
   start,
   stop,
   runOnce,
