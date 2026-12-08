@@ -81,6 +81,39 @@ test('decideSync policy', () => {
   assert.equal(probe.afterProbe({ ...base, rec: { lastSyncAt: 97 * MIN }, changed: null }), 'full');
 });
 
+test('idle libraries keep a slow probe and a long full-resync window', () => {
+  const MIN = 60_000;
+  const now = 1000 * MIN;
+  const base = {
+    now,
+    intervalMs: 10 * MIN,
+    fullResyncMs: 10 * MIN,
+    activeProbeMs: 30_000,
+    idleIntervalMs: 10 * MIN,
+    idleFullResyncMs: 360 * MIN,
+  };
+  const idle = { lastSyncAt: now - 5 * MIN, lastProbeAt: now - 5 * MIN, lastRequestAt: now - 990 * MIN };
+  assert.equal(probe.isActive({ now, rec: idle }), false);
+  assert.equal(probe.decideSync({ ...base, rec: idle }), 'skip', 'probed five minutes ago');
+  assert.equal(probe.decideSync({ ...base, rec: { ...idle, lastProbeAt: now - 15 * MIN } }), 'probe', 'idle probe after ten minutes');
+
+  // A 100-minute-old full sync is inside the six-hour idle resync, even though
+  // it is far past the ten-minute window used for an active library.
+  assert.equal(probe.decideSync({ ...base, rec: { lastSyncAt: now - 100 * MIN, lastProbeAt: now - 5 * MIN, lastRequestAt: now - 990 * MIN } }), 'skip');
+  assert.equal(probe.decideSync({ ...base, rec: { lastSyncAt: now - 900 * MIN, lastProbeAt: now - 900 * MIN, lastRequestAt: now - 990 * MIN } }), 'full', 'idle safety resync after six hours');
+
+  // An active library keeps the short resync window.
+  const active = { lastSyncAt: now - 15 * MIN, lastProbeAt: now - 15 * MIN, lastRequestAt: now - 5 * MIN };
+  assert.equal(probe.isActive({ now, rec: active }), true);
+  assert.equal(probe.decideSync({ ...base, rec: active }), 'full');
+
+  // An unknown probe (provider error) waits for the full-resync window, not
+  // the probe interval, so a failing provider does not trigger a full listing
+  // every couple of minutes.
+  assert.equal(probe.afterProbe({ ...base, rec: { lastSyncAt: now - 5 * MIN }, changed: null, unknownIntervalMs: 360 * MIN }), 'skip');
+  assert.equal(probe.afterProbe({ ...base, rec: { lastSyncAt: now - 900 * MIN }, changed: null, unknownIntervalMs: 360 * MIN }), 'full');
+});
+
 test('a rejected provider key pauses the scope instead of retrying every tick', () => {
   const MIN = 60_000;
   const DAY = 24 * 60 * MIN;

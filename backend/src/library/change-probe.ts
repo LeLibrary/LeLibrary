@@ -80,7 +80,7 @@ function combine(answers: (boolean | null)[]): boolean | null {
   return null;
 }
 
-type Policy = { now: number; intervalMs: number; fullResyncMs: number; activeProbeMs: number; rec: { lastSyncAt?: number; lastProbeAt?: number; lastRequestAt?: number; authRejectedAt?: number } };
+type Policy = { now: number; intervalMs: number; fullResyncMs: number; activeProbeMs: number; idleIntervalMs?: number; idleFullResyncMs?: number; rec: { lastSyncAt?: number; lastProbeAt?: number; lastRequestAt?: number; authRejectedAt?: number } };
 const ACTIVE_WINDOW_MS = 60 * 60 * 1000;
 // A key the provider rejected cannot start working again by being asked more
 // often. Pause that scope's scans for a day (the next attempt is the retry),
@@ -92,22 +92,37 @@ function authPaused({ now, rec }: { now: number; rec: { authRejectedAt?: number 
   return at > 0 && now - at < AUTH_PAUSE_MS;
 }
 
+// A library opened in the last hour is "active": it gets the fast probe cadence
+// because someone is looking at it. Everything else is idle and is checked on
+// the much slower idle cadence. On a hosted instance with hundreds of saved
+// scopes, treating every scope as active meant a full provider listing per
+// scope every ten minutes, which kept a 2-vCPU box busy around the clock.
+function isActive({ now, rec }: { now: number; rec: { lastRequestAt?: number } }): boolean {
+  return rec.lastRequestAt != null && now - rec.lastRequestAt < ACTIVE_WINDOW_MS;
+}
+
 // Before probing: is a full sync, a probe, or nothing due?
-function decideSync({ now, intervalMs, fullResyncMs, activeProbeMs, rec }: Policy): 'full' | 'probe' | 'skip' {
+function decideSync({ now, intervalMs, fullResyncMs, activeProbeMs, idleIntervalMs, idleFullResyncMs, rec }: Policy): 'full' | 'probe' | 'skip' {
   if (authPaused({ now, rec })) return 'skip';
   if (!rec.lastSyncAt) return 'full';
-  if (now - rec.lastSyncAt >= fullResyncMs) return 'full';
-  const active = rec.lastRequestAt != null && now - rec.lastRequestAt < ACTIVE_WINDOW_MS;
-  const every = active ? activeProbeMs : intervalMs;
+  const active = isActive({ now, rec });
+  // The safety resync is frequent only for a library someone is watching. An
+  // idle library still probes, but only lists in full every few hours.
+  const fullEvery = active ? fullResyncMs : (idleFullResyncMs || fullResyncMs);
+  if (now - rec.lastSyncAt >= fullEvery) return 'full';
+  const every = active ? activeProbeMs : (idleIntervalMs || intervalMs);
   const since = rec.lastProbeAt ? now - rec.lastProbeAt : Infinity;
   return since >= every ? 'probe' : 'skip';
 }
 
-// After a probe answered.
-function afterProbe({ now, intervalMs, rec, changed }: Policy & { changed: boolean | null }): 'full' | 'skip' {
+// After a probe answered. A probe that cannot tell (unknown: provider error,
+// no cached listing) must not turn into a full listing every couple of
+// minutes; it waits for the full-resync threshold the caller passes.
+function afterProbe({ now, intervalMs, unknownIntervalMs, rec, changed }: Policy & { changed: boolean | null; unknownIntervalMs?: number }): 'full' | 'skip' {
   if (changed === true) return 'full';
   if (changed === false) return 'skip';
-  return rec.lastSyncAt && now - rec.lastSyncAt < intervalMs ? 'skip' : 'full';
+  const wait = Number(unknownIntervalMs) > 0 ? Number(unknownIntervalMs) : intervalMs;
+  return rec.lastSyncAt && now - rec.lastSyncAt < wait ? 'skip' : 'full';
 }
 
 const defaultDeps = {
@@ -179,9 +194,10 @@ export interface ChangeProbeApi {
   combine: typeof combine;
   decideSync: typeof decideSync;
   afterProbe: typeof afterProbe;
+  isActive: typeof isActive;
   headWindow: typeof headWindow;
   authPaused: typeof authPaused;
   AUTH_PAUSE_MS: number;
 }
 
-module.exports = { probeScope, probeTorbox, realDebridToken, combine, decideSync, afterProbe, headWindow, authPaused, AUTH_PAUSE_MS } satisfies ChangeProbeApi;
+module.exports = { probeScope, probeTorbox, realDebridToken, combine, decideSync, afterProbe, isActive, headWindow, authPaused, AUTH_PAUSE_MS } satisfies ChangeProbeApi;

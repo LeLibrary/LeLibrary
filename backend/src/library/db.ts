@@ -218,6 +218,14 @@ const MIGRATIONS = [
      WHERE provider = 'torbox' AND source_kind IN ('usenet', 'webdl') AND position(':' in source_id) = 0`,
   `CREATE INDEX IF NOT EXISTS lib_items_identity_idx
      ON lib_items (scope_id, identity_status, removed_at)`,
+  // Only rows that can actually be claimed for identity enrichment. The broad
+  // identity index still covers every row, so the claim had to scan ~90k
+  // pending-but-unmatched rows per pass; this partial index holds only real
+  // work and keeps the bounded enrich slice cheap.
+  `CREATE INDEX IF NOT EXISTS lib_items_identity_pending_idx
+     ON lib_items (scope_id)
+     WHERE removed_at IS NULL AND identity_status = 'pending'
+       AND match_status = 'matched' AND tmdb_id IS NOT NULL`,
 
   `CREATE TABLE IF NOT EXISTS lib_identities (
      entity_key         text PRIMARY KEY,

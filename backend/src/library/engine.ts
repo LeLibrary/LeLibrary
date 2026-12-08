@@ -25,7 +25,7 @@ const { decodeConfig } = require('../config/token.ts');
 // Persisted scopes store install capabilities, not provider keys. Resolve them
 // through the same v5.5 token path used by addon requests when the worker boots.
 const { resolveConfig } = require('../config/resolve-config.ts');
-const { pLimit, sleep } = require('./util.ts');
+const { pLimit, sleep, rotateSlice } = require('./util.ts');
 const { createGate } = require('./gate.ts');
 const cache = require('../runtime/cache.ts');
 const axios = require('axios');
@@ -53,6 +53,17 @@ const syncGate = createGate(SYNC_CONCURRENCY);
 const probeGate = createGate(PROBE_CONCURRENCY);
 const warmGate = createGate(WARM_CONCURRENCY);
 
+// Background loops inspect a rotating slice of scopes instead of all of them
+// on every tick. With hundreds of saved scopes, drain/enrich/genres were
+// querying every scope every 10-20 s; the cursor guarantees full coverage
+// within a few passes without one long query.
+const DRAIN_SCOPE_BUDGET = Math.max(1, parseInt(process.env.LIBRARY_DRAIN_SCOPES, 10) || 50);
+const ENRICH_SCOPE_BUDGET = Math.max(1, parseInt(process.env.LIBRARY_ENRICH_SCOPES, 10) || 50);
+const GENRE_SCOPE_BUDGET = Math.max(1, parseInt(process.env.LIBRARY_GENRE_SCOPES, 10) || 50);
+let drainCursor = 0;
+let enrichCursor = 0;
+let genreCursor = 0;
+
 function mode() {
   return String(process.env.LIBRARY_ENGINE || 'indexed').trim().toLowerCase();
 }
@@ -66,8 +77,12 @@ function isIndexed() {
   return db.enabled();
 }
 
+// Idle probe cadence. A library nobody has opened in the last hour does not
+// need a provider check every two minutes; a hosted instance with hundreds of
+// saved scopes was doing exactly that. A catalogue open sets lastRequestAt and
+// moves the scope to the fast active cadence immediately.
 function intervalMs() {
-  return Math.max(30, parseInt(process.env.LIBRARY_SYNC_INTERVAL, 10) || 120) * 1000;
+  return Math.max(60, parseInt(process.env.LIBRARY_SYNC_INTERVAL, 10) || 600) * 1000;
 }
 
 // A catalogue open is an explicit freshness signal. Keep it separate from the
@@ -78,9 +93,16 @@ function requestSyncMinAgeMs() {
 }
 
 // Change probe settings (library/change-probe.ts). A full provider listing
-// runs only when a probe says something changed, plus this safety resync.
+// runs only when a probe says something changed, plus this safety resync. An
+// active library keeps the short safety net; an idle one lists in full only
+// every few hours (idleFullResyncMs), because the probe already detects new or
+// removed downloads and an on-demand probe runs when someone opens it.
 function fullResyncMs() {
   return Math.max(2, parseInt(process.env.LIBRARY_FULL_RESYNC_MIN, 10) || 10) * 60 * 1000;
+}
+
+function idleFullResyncMs() {
+  return Math.max(15, parseInt(process.env.LIBRARY_IDLE_FULL_RESYNC_MIN, 10) || 360) * 60 * 1000;
 }
 
 // How often a library in use (opened in the last hour) is probed.
@@ -317,10 +339,24 @@ async function probeThenSync(rec, { warm = false } = {}) {
   if (!rec || rec.syncing || rec.probing) return null;
   rec.probing = true;
   try {
-    rec.lastProbeAt = Date.now();
+    const now = Date.now();
+    rec.lastProbeAt = now;
     const probe = await probeGate(() => changeProbe.probeScope(rec).catch(() => ({ changed: null, tokens: {} })));
     metrics.add(probe.changed === false ? 'probeUnchanged' : probe.changed === true ? 'probeChanged' : 'probeUnknown');
-    const next = changeProbe.afterProbe({ now: Date.now(), intervalMs: intervalMs(), fullResyncMs: fullResyncMs(), activeProbeMs: activeProbeMs(), rec, changed: probe.changed });
+    const active = changeProbe.isActive({ now, rec });
+    const next = changeProbe.afterProbe({
+      now,
+      intervalMs: intervalMs(),
+      fullResyncMs: fullResyncMs(),
+      activeProbeMs: activeProbeMs(),
+      idleIntervalMs: intervalMs(),
+      idleFullResyncMs: idleFullResyncMs(),
+      // An unknown probe (provider error) waits for the safety resync instead
+      // of turning into a full listing every couple of minutes.
+      unknownIntervalMs: active ? fullResyncMs() : idleFullResyncMs(),
+      rec,
+      changed: probe.changed,
+    });
     if (next === 'skip') return null;
     rec.pendingTokens = probe.tokens;
     return runSync(rec, { warm });
@@ -337,7 +373,7 @@ async function runOnce() {  if (workerRunning) return { skipped: true };
     await pLimit(records, 2, async (rec) => {
       if (rec.syncing) return;
       if (rec.force) { await runSync(rec, { warm: false }); return; }
-      const policy = { now: Date.now(), intervalMs: intervalMs(), fullResyncMs: fullResyncMs(), activeProbeMs: activeProbeMs(), rec };
+      const policy = { now: Date.now(), intervalMs: intervalMs(), fullResyncMs: fullResyncMs(), activeProbeMs: activeProbeMs(), idleIntervalMs: intervalMs(), idleFullResyncMs: idleFullResyncMs(), rec };
       const action = changeProbe.decideSync(policy);
       if (action === 'skip') return;
       if (action === 'probe') {
@@ -361,8 +397,10 @@ let lastStuckReset = 0;
 // restarts are rare but container rebuilds orphan whole batches). Only while
 // no sync is running, so an actively-processing row is never double-claimed.
 const STUCK_RESET_MS = 10 * 60 * 1000;
-// Drain pending metadata matches for every scope, with no provider fetch. Runs
-// more often than the sync loop so a cold 3k-item library converges quickly.
+// Drain pending metadata matches for a rotating slice of scopes, with no
+// provider fetch. Runs more often than the sync loop so a cold 3k-item library
+// converges quickly, but a hosted instance no longer aggregates every saved
+// scope's 713k rows on every 15 s tick.
 async function drainOnce() {
   if (draining) return { skipped: true };
   draining = true;
@@ -375,9 +413,10 @@ async function drainOnce() {
       // from catalogs and metas until the next boot. Re-pend them.
       await store.resetStuckMatches().catch(() => 0);
     }
-    const records = [...registry.values()];
     const options = syncOptions();
-    await pLimit(records, 2, async (rec) => {
+    const slice = rotateSlice([...registry.values()], drainCursor, DRAIN_SCOPE_BUDGET);
+    drainCursor = slice.cursor;
+    await pLimit(slice.items, 2, async (rec) => {
       if (rec.syncing) return;
       const counts = await store.counts(rec.scopeId).catch(() => null);
       if (!counts || ((counts.pending_count || 0) === 0 && (counts.retryable_count || 0) === 0 && (counts.stale_count || 0) === 0)) return;
@@ -433,7 +472,9 @@ async function genresOnce() {
   let total = 0;
   try {
     const { fillForScope } = require('./genres.ts');
-    for (const rec of registry.values()) {
+    const slice = rotateSlice([...registry.values()], genreCursor, GENRE_SCOPE_BUDGET);
+    genreCursor = slice.cursor;
+    for (const rec of slice.items) {
       if (rec.syncing) continue;
       total += await fillForScope(rec.scopeId, rec.tmdbApiKey).catch(() => 0);
     }
@@ -453,8 +494,11 @@ async function enrichOnce() {
     // flight: no pass runs while this one is in progress.
     await store.resetStuckIdentities().catch(() => 0);
     const options = enrichOptions();
-    const records = [...registry.values()];
-    await pLimit(records, 2, async (rec) => {
+    // Rotating slice, same budget idea as drainOnce: 50 scopes per pass rather
+    // than an UPDATE claim for every saved scope every 10-20 s.
+    const slice = rotateSlice([...registry.values()], enrichCursor, ENRICH_SCOPE_BUDGET);
+    enrichCursor = slice.cursor;
+    await pLimit(slice.items, 2, async (rec) => {
       // Do not enrich a scope while its sync write pass is running: the two both
       // touch lib_items and used to contend into a query timeout.
       if (rec.syncing) return;
@@ -583,7 +627,7 @@ async function start() {
     console.warn('[Library] resume failed:', err.message);
     return 0;
   });
-  console.log(`[Library] Indexed engine started: interval=${intervalMs() / 1000}s, drain=${drainIntervalMs() / 1000}s, enrich=${enrichIntervalMs() / 1000}s, syncConcurrency=${SYNC_CONCURRENCY}, resumed=${restored}${reset ? `, requeued=${reset}` : ''}${resetId ? `, requeuedIds=${resetId}` : ''}${resetSplit ? `, splitRepairs=${resetSplit}` : ''}${resetRanges ? `, seasonRangeRepairs=${resetRanges}` : ''}${terminalized ? `, terminalized=${terminalized}` : ''}`);
+  console.log(`[Library] Indexed engine started: idleProbe=${intervalMs() / 1000}s, activeProbe=${activeProbeMs() / 1000}s, idleResync=${idleFullResyncMs() / 60000}m, drain=${drainIntervalMs() / 1000}s, enrich=${enrichIntervalMs() / 1000}s, syncConcurrency=${SYNC_CONCURRENCY}, resumed=${restored}${reset ? `, requeued=${reset}` : ''}${resetId ? `, requeuedIds=${resetId}` : ''}${resetSplit ? `, splitRepairs=${resetSplit}` : ''}${resetRanges ? `, seasonRangeRepairs=${resetRanges}` : ''}${terminalized ? `, terminalized=${terminalized}` : ''}`);
   // Ticks often; each tick only probes or syncs what is due (decideSync).
   workerTimer = setInterval(() => { runOnce().catch(() => {}); }, Math.min(intervalMs(), 15000));
   workerTimer.unref?.();
