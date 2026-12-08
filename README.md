@@ -90,7 +90,7 @@ LeLibrary turns downloads from TorBox, Real-Debrid, AllDebrid, Premiumize, Debri
 
 The install link is the read capability: clients can use it with no password.
 The password only unlocks editing at `https://lelibrary.uk/{setup-id}`. Save
-both, because there is no account and no recovery flow.
+both, because there is no account area and no recovery flow.
 
 ### Self-hosted installation
 
@@ -132,7 +132,7 @@ exact version tag. To pin or roll back, change the tag directly on the `image:`
 line in `compose.yml`, for example:
 
 ```yaml
-image: ghcr.io/lelibrary/lelibrary:v5.5.0
+image: ghcr.io/lelibrary/lelibrary:v6.2.9
 ```
 
 > The image moved from `ghcr.io/leleasley/lelibrary` to
@@ -156,19 +156,19 @@ docker compose logs --tail=100 lelibrary
 docker compose pull
 docker compose up -d
 
-# Back up Redis before maintenance
-docker compose exec redis redis-cli SAVE
-docker compose cp redis:/data/dump.rdb ./lelibrary-redis-backup.rdb
+# Back up the setups (Postgres is the source of truth)
+docker compose exec -T postgres pg_dump -U lelibrary lelibrary > lelibrary-backup.sql
 ```
 
 `docker compose down` preserves saved setups and caches. `docker compose down
--v` permanently removes the Redis volume and resets all self-hosted saved data.
-Restore a backup only while Redis is stopped, then start the stack again.
+-v` permanently removes the Postgres, Redis and `/data` volumes and resets all
+self-hosted saved data. Redis is only a cache and can be emptied at any time;
+the setups live in Postgres. Restore a dump into an empty stack:
 
 ```bash
-docker compose stop redis
-docker compose cp ./lelibrary-redis-backup.rdb redis:/data/dump.rdb
-docker compose start redis
+docker compose up -d postgres
+docker compose exec -T postgres psql -U lelibrary lelibrary < lelibrary-backup.sql
+docker compose up -d
 ```
 
 `SELFHOST_CONFIGS_SECRET` in `.env` unlocks the self-host features, including the
@@ -188,7 +188,10 @@ Your saved setups, library index, caches and stream settings live in the
 `lelibrary_data`, `postgres_data` and `redis_data` volumes. `docker compose down`
 and upgrades are safe; `docker compose down -v` wipes them.
 
-No account is needed to self-host: the update check, key verification, catalogue library and curated packs all work without signing in. The provider status pill and `/status` page are hosted-only and hidden on self-hosted installs.
+Self-hosted installs are fully featured: creating and editing setups, provider
+and key checks, the catalogue library, collections and curated packs all work
+with no account and no sign-in. The hosted provider status pill and `/status`
+page are not part of a self-hosted install.
 
 ### Verifying image provenance
 
