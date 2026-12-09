@@ -85,7 +85,7 @@ async function getPublicStreams({ config, tmdbApiKey, type, id, lang, customStre
       // enough for duplicate opens to share one fan-out, never for the full
       // stream TTL, so a later browse still gets the complete list.
       await cache.set(discKey, result, earlyReturned === true ? 20 : streamResponseTtl(result));
-      console.log(`[Stream] ${id} → ${streams.length} streams (${ownedCount} owned, ${externalCount} external)`);
+      console.log(`[Stream] ${id} → ${streams.length} streams (${ownedCount} owned, ${externalCount} external) sources=${externalAddons.join(',') || 'none'}`);
       return result;
     })();
     publicStreamInFlight.set(discKey, pending);

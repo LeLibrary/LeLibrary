@@ -61,10 +61,14 @@ const TMDB_ADDON_BASE = 'https://tmdb.elfhosted.com';
 // filtering, enhanceMeta's poster overrides, saga-link rewriting) mutate the
 // result. With shared references one user's mutations bled into everyone
 // else's responses for the full 24h TTL.
-const tmdbCache = new NodeCache({ stdTTL: 86400, checkperiod: 3600, useClones: true });
+const { boundNodeCache } = require('../runtime/bounded-node-cache.ts');
+const TMDB_CACHE_MAX = Math.max(100, parseInt(process.env.TMDB_CACHE_MAX, 10) || 6000);
+const TV_DETAIL_CACHE_MAX = Math.max(100, parseInt(process.env.TMDB_TV_CACHE_MAX, 10) || 3000);
+const SEASON_CACHE_MAX = Math.max(100, parseInt(process.env.TMDB_SEASON_CACHE_MAX, 10) || 3000);
+const tmdbCache = boundNodeCache(new NodeCache({ stdTTL: 86400, checkperiod: 3600, useClones: true }), TMDB_CACHE_MAX);
 
-const tvDetailCache = new NodeCache({ stdTTL: 86400, checkperiod: 3600, useClones: true });
-const seasonCache   = new NodeCache({ stdTTL: 86400, checkperiod: 3600, useClones: true });
+const tvDetailCache = boundNodeCache(new NodeCache({ stdTTL: 86400, checkperiod: 3600, useClones: true }), TV_DETAIL_CACHE_MAX);
+const seasonCache   = boundNodeCache(new NodeCache({ stdTTL: 86400, checkperiod: 3600, useClones: true }), SEASON_CACHE_MAX);
 
 // Public TMDB search/discover responses are identical for every user (an API
 // key only authenticates), so they are safe to share. Keep them in the
@@ -1185,6 +1189,14 @@ async function getPopular(apiKey, apiType, lang = 'en-US', pages = 1) {
   }
 }
 
+function cacheStats() {
+  return {
+    tmdbMeta: tmdbCache.keys().length,
+    tmdbTv: tvDetailCache.keys().length,
+    tmdbSeason: seasonCache.keys().length,
+  };
+}
+
 export interface TmdbApi {
   withMatchRequestCounter: any;
   searchMetadata: any;
@@ -1212,6 +1224,7 @@ export interface TmdbApi {
   getImdbIds: any;
   getMovieReleaseInfo: any;
   isTmdbAnimeItem: any;
+  cacheStats: any;
 }
 
-module.exports = { withMatchRequestCounter, searchMetadata, searchCandidates, searchPersonCredits, discoverByGenre, getRecommendations, findByImdbId, getMetadata, imdbToTmdb, imdbToTmdbCached, findEpisodeByAirDate, getSeasonEpisodeCounts, getSeriesSeasons, getSeasonEpisodes, getSeriesPickerFallback, seriesSeasonsFromVideos, seasonEpisodesFromVideos, titleScore, pickBestResult, clearCaches, getTrending, getPopular, getImdbId, getImdbIds, getMovieReleaseInfo, isTmdbAnimeItem } satisfies TmdbApi;
+module.exports = { withMatchRequestCounter, searchMetadata, searchCandidates, searchPersonCredits, discoverByGenre, getRecommendations, findByImdbId, getMetadata, imdbToTmdb, imdbToTmdbCached, findEpisodeByAirDate, getSeasonEpisodeCounts, getSeriesSeasons, getSeasonEpisodes, getSeriesPickerFallback, seriesSeasonsFromVideos, seasonEpisodesFromVideos, titleScore, pickBestResult, clearCaches, getTrending, getPopular, getImdbId, getImdbIds, getMovieReleaseInfo, isTmdbAnimeItem, cacheStats } satisfies TmdbApi;

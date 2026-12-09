@@ -103,3 +103,44 @@ test('a successful source emits one outcome with its duration and row count', as
     health.resetSourceHealth();
   }
 });
+
+test('a budget timeout does not cool a community addon down', async () => {
+  health.resetSourceHealth();
+  const originalGet = axios.get;
+  axios.get = async () => {
+    const err: any = new Error('timeout of 3000ms exceeded');
+    err.code = 'ECONNABORTED';
+    throw err;
+  };
+  try {
+    await fetchExternalStreams(['torrentio'], config, 'movie', 'tt0133093', 3000, {});
+    await fetchExternalStreams(['torrentio'], config, 'movie', 'tt0133093', 3000, {});
+    assert.equal(health.isCoolingDown('torrentio', config), false, 'a slow source is not a broken source');
+  } finally {
+    axios.get = originalGet;
+    health.resetSourceHealth();
+  }
+});
+
+test('a budget timeout does not cool a native indexer down', async () => {
+  health.resetSourceHealth();
+  const originalGet = axios.get;
+  axios.get = async () => {
+    const err: any = new Error('timeout of 3000ms exceeded');
+    err.code = 'ECONNABORTED';
+    throw err;
+  };
+  const runtime = {
+    knabenMetadata: Promise.resolve({ title: 'The Matrix', year: 1999 }),
+    token: 'synthetic-token', origin: 'https://qa.invalid',
+  };
+  try {
+    const run = () => startExternalStreams(['piratebay'], { pmApiKey: 'synthetic-pm' }, 'movie', 'tt0133093', 3000, runtime).promise;
+    await run();
+    await run();
+    assert.equal(health.isCoolingDown('piratebay', { pmApiKey: 'synthetic-pm' }), false);
+  } finally {
+    axios.get = originalGet;
+    health.resetSourceHealth();
+  }
+});

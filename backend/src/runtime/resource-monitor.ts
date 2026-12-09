@@ -7,6 +7,20 @@ const metrics = require('../library/metrics.ts');
 
 let timer: ReturnType<typeof setInterval> | null = null;
 
+function cacheSizes(): Record<string, number> {
+  const out: Record<string, number> = {};
+  const add = (mod: { cacheStats?: () => Record<string, number> }) => {
+    try {
+      const stats = mod?.cacheStats?.();
+      if (stats) Object.assign(out, stats);
+    } catch { /* diagnostics must never break the app */ }
+  };
+  try { add(require('../media/tmdb.ts') as { cacheStats?: () => Record<string, number> }); } catch { /* not loaded */ }
+  try { add(require('../catalog/builder.ts') as { cacheStats?: () => Record<string, number> }); } catch { /* not loaded */ }
+  try { add(require('../catalog/franchise-collections.ts') as { cacheStats?: () => Record<string, number> }); } catch { /* not loaded */ }
+  return out;
+}
+
 function resourceSnapshot() {
   const memory = process.memoryUsage();
   const pool = db.poolStats();
@@ -17,6 +31,7 @@ function resourceSnapshot() {
     cache: cache.memoryStats(),
     database: { enabled: pool.enabled, total: pool.total, idle: pool.idle, waiting: pool.waiting, max: pool.max },
     jobs: jobs.queueStats(),
+    caches: cacheSizes(),
     library: { syncs: library.syncs, syncErrors: library.syncErrors, probeChanged: library.probeChanged, probeUnchanged: library.probeUnchanged, probeUnknown: library.probeUnknown },
   };
 }

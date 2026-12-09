@@ -11,6 +11,7 @@ const { guessMediaInfo } = require('../media/parser.ts');
 const { resolveMatch } = require('../matching/resolve.ts');
 const { matchCustomStreams, customStreamsFingerprint } = require('../media/custom-streams.ts');
 const NodeCache = require('node-cache');
+const { boundNodeCache } = require('../runtime/bounded-node-cache.ts');
 // AIOStreams-compatible stream formatter engine (works in Node + browser).
 const formatter = require('../streams/formatter.ts');
 
@@ -31,12 +32,12 @@ const { hashShort } = require('../runtime/cache-fingerprint.ts');
 const MATCH_CACHE_TTL = 24 * 60 * 60; // 24h
 const NULL_MATCH_TTL  = 5 * 60;        // 5 min: null (failed) matches retry quickly
 const MATCH_REDIS_PREFIX = 'matchcache:';
-const memMatchCache = new NodeCache({ stdTTL: MATCH_CACHE_TTL, checkperiod: 60 });
+const memMatchCache = boundNodeCache(new NodeCache({ stdTTL: MATCH_CACHE_TTL, checkperiod: 60 }), Math.max(100, parseInt(process.env.MATCH_CACHE_MAX, 10) || 10000));
 // Coalesce duplicate player requests and briefly remember a proven miss. This
 // keeps one user's very large library from triggering a full re-scan for every
 // Nuvio retry while an upstream provider is slow.
 const streamBuildInFlight = new Map();
-const streamMissCache = new NodeCache({ stdTTL: 45, checkperiod: 15 });
+const streamMissCache = boundNodeCache(new NodeCache({ stdTTL: 45, checkperiod: 15 }), Math.max(100, parseInt(process.env.STREAM_MISS_CACHE_MAX, 10) || 2000));
 const MAX_OWNED_LINKS_PER_REQUEST = 8;
 const MAX_OWNED_FILES_PER_ITEM = 3;
 
@@ -224,7 +225,7 @@ async function resolveSplitTarget(tmdbApiKey, title, target, lang, fallbackResul
 const PACK_NULL_TTL = 24 * 60 * 60; // file lists are immutable: no episodes inside stays negative
 const PACK_OUTER_SCORE = 75; // outer title must strongly match before spending a file listing
 const PACK_INNER_SCORE = 65; // inner-title match must be plausible, never a stretch
-const packEpisodeProbeCache = new NodeCache({ stdTTL: PACK_NULL_TTL, checkperiod: 600, useClones: true });
+const packEpisodeProbeCache = boundNodeCache(new NodeCache({ stdTTL: PACK_NULL_TTL, checkperiod: 600, useClones: true }), Math.max(100, parseInt(process.env.PACK_PROBE_CACHE_MAX, 10) || 5000));
 const packEpisodeProbeInFlight = new Map();
 
 // Pure aggregation over inner file names: null when nothing usable, else
@@ -548,7 +549,7 @@ async function savePersistentCache() {
 loadPersistentCache();
 setInterval(savePersistentCache, 60_000).unref?.();
 
-const omdbCache    = new NodeCache({ stdTTL: 86400, checkperiod: 3600 });
+const omdbCache    = boundNodeCache(new NodeCache({ stdTTL: 86400, checkperiod: 3600 }), Math.max(100, parseInt(process.env.OMDB_CACHE_MAX, 10) || 3000));
 // Per-user index: `${userKey}:series:12345` → [{item, season, episode}].
 // Keyed by user so one user's downloads never leak into another user's
 // seasons/episodes/streams.
@@ -556,14 +557,24 @@ const tmdbindex = new Map();
 // Keyed `${userKey}:${type}:${tmdbId}`. Bounded so a long-running server with
 // many users cannot accumulate an owned-episode index forever; evicting one
 // just re-matches that title (cheap: 24h match cache) on the next request.
-const TMDB_INDEX_MAX_KEYS = Math.max(1000, parseInt(process.env.TMDB_INDEX_MAX, 10) || 20000);
-function setTmdbIndex(key, entries) {
-  tmdbindex.set(key, entries);
-  while (tmdbindex.size > TMDB_INDEX_MAX_KEYS) {
+const TMDB_INDEX_MAX_KEYS = Math.max(1000, parseInt(process.env.TMDB_INDEX_MAX, 10) || 5000);
+const TMDB_INDEX_MAX_ENTRIES = Math.max(5000, parseInt(process.env.TMDB_INDEX_MAX_ENTRIES, 10) || 200000);
+let tmdbIndexEntries = 0;
+function trimTmdbIndex() {
+  while (tmdbindex.size > TMDB_INDEX_MAX_KEYS || tmdbIndexEntries > TMDB_INDEX_MAX_ENTRIES) {
     const oldest = tmdbindex.keys().next().value;
     if (oldest === undefined) break;
+    const removed = tmdbindex.get(oldest);
+    tmdbIndexEntries -= Array.isArray(removed) ? removed.length : 0;
     tmdbindex.delete(oldest);
   }
+}
+function setTmdbIndex(key, entries) {
+  const previous = tmdbindex.get(key);
+  if (Array.isArray(previous)) tmdbIndexEntries -= previous.length;
+  tmdbindex.set(key, entries);
+  tmdbIndexEntries += Array.isArray(entries) ? entries.length : 0;
+  trimTmdbIndex();
 }
 
 // Limit concurrent TMDB API calls to avoid rate-limiting
@@ -603,7 +614,11 @@ function populateTmdbIndexFromMetas(metas, userKey = '') {
     } else {
       const existing = tmdbindex.get(indexKey);
       const already = existing.some(e => e.item.id === entry.item.id && e.item.source === entry.item.source);
-      if (!already) existing.push(entry);
+      if (!already) {
+        existing.push(entry);
+        tmdbIndexEntries += 1;
+        trimTmdbIndex();
+      }
     }
   }
 }
@@ -2264,6 +2279,17 @@ async function applyStreamNotices(streams, { config = {}, tmdbApiKey, tmdbId, ty
   return list;
 }
 
+function cacheStats() {
+  return {
+    tmdbIndexKeys: tmdbindex.size,
+    tmdbIndexEntries,
+    matchCache: memMatchCache.keys().length,
+    omdbCache: omdbCache.keys().length,
+    packCache: packEpisodeProbeCache.keys().length,
+    streamMiss: streamMissCache.keys().length,
+  };
+}
+
 export interface BuilderApi {
   ownedStreamHints: typeof ownedStreamHints;
   wholeItemFileId: typeof wholeItemFileId;
@@ -2275,6 +2301,7 @@ export interface BuilderApi {
   getRealDebridDownloads: any;
   getOmdbRatings: any;
   populateTmdbIndexFromMetas: any;
+  cacheStats: any;
   formatStreamName: any;
   formatStreamDesc: any;
   reformatExternalStream: any;
@@ -2312,4 +2339,4 @@ export interface BuilderApi {
   matchItem: any;
 }
 
-module.exports = { PLAY_PREFIX, playRef, ownedStreamHints, wholeItemFileId, buildCatalog, buildMeta, buildStreams, getRealDebridDownloads, getOmdbRatings, populateTmdbIndexFromMetas, formatStreamName, formatStreamDesc, reformatExternalStream, enhanceMeta, buildErdbUrl, erdbProxyUrl, buildRpdbUrl, buildBetterPosterUrl, getFanartArt, applyStreamNotices, streamNoticesEnabled, noticeKindEnabled, NOTICE_KINDS, makeProviderRateLimitNotice, libraryStreamFmtFp, buildMatchMeta, publishMatchEntry, remapSplitSeason, resolveSplitTarget, canonicalSource, SPLIT_SHOW_SEASON_REMAP, summarizePackEpisodes, shouldProbeEpisodeNamedPack, addOwnedEpisodeAvailability, addOwnedAirDates, ownedDateKey, mergePackEpisodeRange, embeddedPackEntry, probePackEpisodes, isEpisodePackMisreadAsMovie, episodeTitleMatches, episodeFileInfo, embeddedItemFiles, flushMatchCache, matchItem } satisfies BuilderApi;
+module.exports = { PLAY_PREFIX, playRef, ownedStreamHints, wholeItemFileId, buildCatalog, buildMeta, buildStreams, getRealDebridDownloads, getOmdbRatings, populateTmdbIndexFromMetas, cacheStats, formatStreamName, formatStreamDesc, reformatExternalStream, enhanceMeta, buildErdbUrl, erdbProxyUrl, buildRpdbUrl, buildBetterPosterUrl, getFanartArt, applyStreamNotices, streamNoticesEnabled, noticeKindEnabled, NOTICE_KINDS, makeProviderRateLimitNotice, libraryStreamFmtFp, buildMatchMeta, publishMatchEntry, remapSplitSeason, resolveSplitTarget, canonicalSource, SPLIT_SHOW_SEASON_REMAP, summarizePackEpisodes, shouldProbeEpisodeNamedPack, addOwnedEpisodeAvailability, addOwnedAirDates, ownedDateKey, mergePackEpisodeRange, embeddedPackEntry, probePackEpisodes, isEpisodePackMisreadAsMovie, episodeTitleMatches, episodeFileInfo, embeddedItemFiles, flushMatchCache, matchItem } satisfies BuilderApi;

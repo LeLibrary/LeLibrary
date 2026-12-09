@@ -28,13 +28,14 @@
 
 const axios = require('axios');
 const NodeCache = require('node-cache');
+const { boundNodeCache } = require('../runtime/bounded-node-cache.ts');
 const crypto = require('crypto');
 const cache = require('../runtime/cache.ts');
 const { searchMetadata, titleScore, getImdbId } = require('../media/tmdb.ts');
 const { guessMediaInfo } = require('../media/parser.ts');
 const { isJunkVideo } = require('../providers/torbox.ts');
 
-const detailCache = new NodeCache({ stdTTL: 86400, checkperiod: 3600 });
+const detailCache = boundNodeCache(new NodeCache({ stdTTL: 86400, checkperiod: 3600 }), Math.max(100, parseInt(process.env.COLL_DETAIL_CACHE_MAX, 10) || 3000));
 // `${userKey}:${lang}` → Map(collectionId → full meta) so meta requests don't
 // re-run the whole build.
 const collMetaCache = new Map();
@@ -561,6 +562,14 @@ async function refreshCollectionsProjection({ userKey, downloads, films = null, 
   }
 }
 
+function cacheStats() {
+  return {
+    collCache: collMetaCache.size,
+    sagaCache: movieSagaCache.size,
+    collDetail: detailCache.keys().length,
+  };
+}
+
 export interface FranchiseCollectionsApi {
   enhancedPosterUrl: any;
   posterForVideo: any;
@@ -570,6 +579,7 @@ export interface FranchiseCollectionsApi {
   cacheCollections: any;
   getCollectionMeta: any;
   getCollections: any;
+  cacheStats: any;
   collectionsBuilt: any;
   getCollectionForMovie: any;
   getMovieDetail: any;
@@ -578,4 +588,4 @@ export interface FranchiseCollectionsApi {
   filterOfficialCollectionMembers: any;
 }
 
-module.exports = { enhancedPosterUrl, posterForVideo, ensureCollections, buildCollectionsCatalog, buildCollectionsFromMatched, cacheCollections, getCollectionMeta, getCollections, collectionsBuilt, getCollectionForMovie, getMovieDetail, refreshCollectionsProjection, collectionKey, filterOfficialCollectionMembers } satisfies FranchiseCollectionsApi;
+module.exports = { enhancedPosterUrl, posterForVideo, ensureCollections, buildCollectionsCatalog, buildCollectionsFromMatched, cacheCollections, getCollectionMeta, getCollections, collectionsBuilt, getCollectionForMovie, getMovieDetail, cacheStats, refreshCollectionsProjection, collectionKey, filterOfficialCollectionMembers } satisfies FranchiseCollectionsApi;

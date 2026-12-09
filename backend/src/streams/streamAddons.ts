@@ -38,6 +38,15 @@ function logOutcome(runtime: any, source: string, outcome: string, started: numb
   } catch { /* logging must never break playback */ }
 }
 
+// A client-budget timeout is not a broken source: the source may simply be
+// slower than the selected "Search time limit". Keeping it out of the shared
+// health map stops Fast 3s from cooling down a healthy index for two minutes.
+function isTimeoutError(err: any): boolean {
+  const code = String(err?.code || '');
+  if (code === 'ECONNABORTED' || code === 'ETIMEDOUT' || code === 'ERR_CANCELED') return true;
+  return /timeout/i.test(String(err?.message || ''));
+}
+
 const SERVICE_NAMES = {
   torbox: 'torbox',
   realdebrid: 'realdebrid',
@@ -401,6 +410,10 @@ async function fetchAddonStreams(addonId: any, config: any, type: any, ttId: any
           return rows;
         })
         .catch((err: any) => {
+          if (isTimeoutError(err)) {
+            logOutcome(runtime, addonId, 'timeout', started, 0);
+            return [];
+          }
           const status = Number(err?.response?.status);
           const outcome = status === 429 ? 'ratelimit' : 'error';
           recordOutcome(addonId, config, outcome, retryAfterMs(err?.response?.headers));
@@ -712,6 +725,10 @@ function startExternalStreams(addonIds: any, config: any, type: any, ttId: strin
     const reportOutcome = (outcome: 'ok' | 'error', err?: any) => {
       if (reported) return;
       reported = true;
+      if (outcome === 'error' && isTimeoutError(err)) {
+        logOutcome(runtime, id, 'timeout', started, 0);
+        return;
+      }
       const status = Number(err?.response?.status);
       const label = status === 429 ? 'ratelimit' : outcome;
       recordOutcome(id, config, label, retryAfterMs(err?.response?.headers));
@@ -720,6 +737,7 @@ function startExternalStreams(addonIds: any, config: any, type: any, ttId: strin
     // Every source except the AIOStreams connector shares the health map;
     // the connector cools down on its own fingerprint.
     if (id !== AIOSTREAMS_ID && isCoolingDown(id, config)) {
+      console.log(`[StreamAddons] ${id} cooling down; skipped`);
       logOutcome(runtime, id, 'cooldown', started, 0);
       return [];
     }
