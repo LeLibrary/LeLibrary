@@ -211,6 +211,11 @@ export function buildEditSaveBody(input: EditSaveInput): Record<string, unknown>
     config.filterMaxSize = parseGb(input.filterSets.maxSizeGb);
     config.filterCachedOnly = input.filterSets.cachedOnly;
     config.filterCachedStrict = input.filterSets.cachedOnlyStrict;
+    // The legacy streamFilters object has keys the modern fields cannot
+    // overwrite (min/max quality, exclusions, sizes, cached-only). Clear it
+    // whenever filters are saved, or an old narrow set keeps dropping every
+    // external result after the user picks Everything (issue #38).
+    clearConfig.push('streamFilters');
   }
   if (input.homeOrderTouched) {
     if (input.homeOrder.length > 0) config.homeOrder = [...input.homeOrder];

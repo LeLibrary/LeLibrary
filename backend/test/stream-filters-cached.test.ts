@@ -99,3 +99,19 @@ test('filters read the release name from the addon title when behaviorHints is m
   assert.deepEqual(applyStreamFilters([torrentio], savedStreamFilters({ filterSources: ['BluRay'] })), [torrentio]);
   assert.deepEqual(applyStreamFilters([torrentio], { codecs: ['HEVC'], hdr: ['HDR10'], audio: ['Atmos'] }), [torrentio]);
 });
+
+test('a modern filter save ignores the legacy streamFilters object whole', () => {
+  // Issue #38: a legacy object (minQuality / exclusions / cached-only) survived
+  // an "Everything" save because the modern fields only overwrite their own
+  // keys, and kept dropping every external TV result.
+  const stale = {
+    streamFilters: { minQuality: '2160p', excludeQualities: ['WEB-DL'], cachedOnly: true, minSizeGB: 50 },
+    filterResolutions: [], filterQualities: [], filterSources: [],
+    filterCodecs: [], filterHdr: [], filterAudio: [], filterMinSize: 0, filterMaxSize: 0,
+  };
+  assert.deepEqual(savedStreamFilters(stale), { resolutions: [], includeQualities: [], includeSources: [], codecs: [], hdr: [], audio: [] });
+  const row = { name: 'Show S03E01', title: 'Show.S03E01.1080p.WEB-DL.mkv', url: 'https://example.com/a.mkv' };
+  assert.equal(applyStreamFilters([row], savedStreamFilters(stale)).length, 1);
+  // Legacy-only configs (old self-contained tokens) still use the object.
+  assert.equal(savedStreamFilters({ streamFilters: { minQuality: '1080p' } }).minQuality, '1080p');
+});

@@ -323,6 +323,7 @@ describe('edit save body', () => {
       mediaSets: { codecs: ['HEVC'], hdr: ['HDR10'], audio: ['TrueHD'] },
     });
     expect(body).toEqual({
+      clearConfig: ['streamFilters'],
       config: {
         filterResolutions: ['4K'],
         filterResOrder: EMPTY_FILTER_SETS.resolutionOrder,

@@ -310,8 +310,18 @@ function detectAudio(fname) {
 // Translate the saved Setup fields into the filter object the stream builder
 // already understands. Kept pure so the cache fingerprint and the filter path
 // cannot drift apart.
+//
+// The legacy `streamFilters` object (old tokens) is only a fallback: once a
+// setup carries any modern filter field, the legacy object is ignored whole.
+// Otherwise keys the modern fields cannot overwrite (minQuality, maxQuality,
+// excludeQualities, cachedOnly, sizes) survive an "Everything" save forever
+// and keep dropping every external result (issue #38).
 function savedStreamFilters(config = {}) {
-  const filters = (config && typeof config.streamFilters === 'object' && config.streamFilters)
+  const modernFields = ['filterResolutions', 'filterQualities', 'filterSources', 'filterCodecs',
+    'filterHdr', 'filterAudio', 'filterResOrder', 'filterMinSize', 'filterMaxSize',
+    'filterCachedOnly', 'filterCachedStrict'];
+  const hasModern = modernFields.some((field) => config && field in config);
+  const filters = (!hasModern && config && typeof config.streamFilters === 'object' && config.streamFilters)
     ? { ...config.streamFilters } : {};
   if (Array.isArray(config?.filterResolutions)) filters.resolutions = config.filterResolutions;
   if (Array.isArray(config?.filterQualities)) filters.includeQualities = config.filterQualities;
