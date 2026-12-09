@@ -57,6 +57,9 @@ function nameTokens(value: unknown): string[] {
 // Gallerist (issue #35) and every unrelated 2026 release survived. Every
 // distinctive word must now appear as a whole word, not a substring: a title
 // of "Doc" must not accept "The Good Doctor" or "Doctor Who" (issue #37).
+// A franchise title with a colon is also matched by its subtitle: "The Lord of
+// the Rings: The Rings of Power" releases are commonly named just "The Rings
+// of Power" (issue #38), and requiring "lord" dropped every one of them.
 // Anime searches are exempt because their releases are often romaji while the
 // metadata title is English.
 function hitMatchesTitle(name: unknown, title: unknown, anime = false): boolean {
@@ -64,7 +67,16 @@ function hitMatchesTitle(name: unknown, title: unknown, anime = false): boolean 
   const words = nameTokens(name);
   if (!words.length) return true; // non-Latin release name: nothing to compare
   const tokens = titleTokens(title);
-  if (tokens.length) return tokens.every((token) => words.includes(token));
+  if (tokens.length && tokens.every((token) => words.includes(token))) return true;
+  // Try each colon-separated segment (the full title, then the subtitle) with
+  // the same whole-word rule. Only a segment with its own distinctive words
+  // can match, so "The Beast" still fails "The Gallerist".
+  const segments = String(title == null ? '' : title).split(':').slice(1);
+  for (const segment of segments) {
+    const segmentTokens = titleTokens(segment);
+    if (segmentTokens.length && segmentTokens.every((token) => words.includes(token))) return true;
+  }
+  if (tokens.length) return false;
   const wanted = normaliseTitle(title);
   if (!wanted) return true;
   return normaliseTitle(name).includes(wanted);

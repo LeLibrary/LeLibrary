@@ -75,6 +75,12 @@ test('a numeric title only keeps releases that carry it whole', () => {
   assert.equal(hitMatchesTitle('The Lord of the Rings The Rings of Power S01E01', 'The Gallerist'), false);
   assert.equal(hitMatchesTitle('The Gallerist 2026 1080p WEB-DL', 'The Gallerist'), true);
   assert.equal(hitMatchesTitle('The.Gallerist.2026.1080p.WEBRip.x265', 'The Gallerist'), true);
+  // A franchise title also matches by its subtitle (issue #38): releases for
+  // The Rings of Power use the subtitle, not the full Lord of the Rings name.
+  assert.equal(hitMatchesTitle('The.Rings.of.Power.S03E01.1080p', 'The Lord of the Rings: The Rings of Power'), true);
+  assert.equal(hitMatchesTitle('The.Fellowship.of.the.Ring.2001.1080p', 'The Lord of the Rings: The Fellowship of the Ring'), true);
+  assert.equal(hitMatchesTitle('Strange.New.Worlds.S01E01.1080p', 'Star Trek: Strange New Worlds'), true);
+  assert.equal(hitMatchesTitle('The.Beast.2026.1080p', 'The Gallerist'), false);
   // A multi-word title needs every distinctive word, not just one.
   assert.equal(hitMatchesTitle('The.Lord.of.the.Rings.S01E01', 'The Lord of the Rings'), true);
   // Anime titles are often romaji while metadata is English: never drop them.

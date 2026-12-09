@@ -2,9 +2,9 @@
 
 Notes for the current version. Every earlier version is on [GitHub Releases](https://github.com/LeLibrary/LeLibrary/releases).
 
-## [6.3.3]
+## [6.3.4]
 
 ### Fixes
 
-- The hosted franchise collection cache is capped at 10 libraries by default and now reports total collection and saga entries. The previous minimum kept 100 full library projections, which was the largest remaining heap holder after 6.3.2.
-- Hosted Node starts with `--expose-gc`, and the resource monitor collects when the heap passes 1.2 GB, so metadata garbage is reclaimed before the 2 GB V8 limit. The TMDB and collection cache defaults are lower too.
+- Series releases that use a franchise subtitle now match the show: "The Rings of Power" is accepted for "The Lord of the Rings: The Rings of Power". The 6.3 title check required every word and dropped those TV results while movies worked (issue #38).
+- Includes the 6.3.3 heap and cache fix (bounded collection maps and forced GC) and the 6.3.2 source-health timeout fix.
