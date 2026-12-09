@@ -103,7 +103,6 @@
     "Debrid": "Debrid",
     "Posters, matching and search": "Posters, matching and search",
     "MDBList": "MDBList",
-    "Resolutions, qualities and files": "Resolutions, qualities and files",
     "Sources beyond your library": "Sources beyond your library",
     "A direct link for one title": "A direct link for one title",
     "Language, order, search, anime, notices, row names and Nuvio playback.": "Language, order, search, anime, notices, row names and Nuvio playback.",
@@ -362,7 +361,6 @@
     "Leave this screen?": "Leave this screen?",
     "Let the artwork carry the identity.": "Let the artwork carry the identity.",
     "Library order": "Library order",
-    "Library playback filters": "Library playback filters",
     "Library providers": "Library providers",
     "Lists": "Lists",
     "Live preview": "Live preview",
@@ -2320,6 +2318,8 @@
     "Sign in to Easynews to use this Usenet source.": "Sign in to Easynews to use this Usenet source.",
     "Easynews login saved and the source is on.": "Easynews login saved and the source is on.",
     "Easynews login saved": "Easynews login saved",
-    "Sign in to Easynews to finish adding this Usenet source. Saving the login turns it on.": "Sign in to Easynews to finish adding this Usenet source. Saving the login turns it on."
+    "Sign in to Easynews to finish adding this Usenet source. Saving the login turns it on.": "Sign in to Easynews to finish adding this Usenet source. Saving the login turns it on.",
+    "Resolutions, qualities, files and cached state": "Resolutions, qualities and files",
+    "Stream filters": "Library playback filters"
   }
 }

@@ -25,6 +25,7 @@ import { badgeForSnapshot, snapshotToFullDraft, useEditSnapshot, type EditMode }
 import { EMPTY_METADATA_EXTRAS, MetadataExtras, type MetadataExtrasDraft } from '@/features/setup/full/MetadataExtras';
 import { NUVIO_USENET_HOME_SOURCES, nuvioUsenetSpecials } from '@/features/setup/shared/collection-doc';
 import { EMPTY_FILTER_SETS, FilterSets, type FilterSetsDraft } from '@/features/setup/full/FilterSets';
+import { EMPTY_MEDIA_SETS, FilterMediaSets, mediaSetsSummary, type MediaSetsDraft } from '@/features/setup/partial/FilterMediaSets';
 import { CustomStreamsSection } from '@/features/setup/full/CustomStreamsSection';
 import { cleanWatchlistDraft, type WatchlistDraftMap } from '@/features/setup/resolver/api';
 import { BADGE_PACKS, DEFAULT_BADGE_PACK } from '@/features/setup/shared/BadgePackPicker';
@@ -116,6 +117,7 @@ export function isFullDirty(state: {
   packs: string[];
   meta: MetadataExtrasDraft;
   filterSets: FilterSetsDraft;
+  mediaSets?: MediaSetsDraft;
   addons: string[];
   customStreams: CustomStreamRow[];
   watchlist: WatchlistDraftMap;
@@ -132,6 +134,7 @@ export function isFullDirty(state: {
     !same(state.posters, EMPTY_POSTERS) ||
     !same(state.meta, EMPTY_METADATA_EXTRAS) ||
     !same(state.filterSets, EMPTY_FILTER_SETS) ||
+    !same(state.mediaSets ?? EMPTY_MEDIA_SETS, EMPTY_MEDIA_SETS) ||
     state.badgePack !== DEFAULT_BADGE_PACK
   );
 }
@@ -193,6 +196,7 @@ export function FullSetupPage({ edit, previewOpen }: { edit?: EditMode; previewO
   const [packs, setPacks] = useState<string[]>(restored?.packs ?? []);
   const [meta, setMeta] = useState<MetadataExtrasDraft>(restored?.meta ? { ...EMPTY_METADATA_EXTRAS, ...restored.meta } : EMPTY_METADATA_EXTRAS);
   const [filterSets, setFilterSets] = useState(restored?.filterSets ?? EMPTY_FILTER_SETS);
+  const [mediaSets, setMediaSets] = useState<MediaSetsDraft>(restored?.mediaSets ?? EMPTY_MEDIA_SETS);
   const [addons, setAddons] = useState<string[]>(restored?.addons ?? []);
   const [customStreams, setCustomStreams] = useState<CustomStreamRow[]>(restored?.customStreams ?? []);
   // Opt-in Nuvio player choices; absent/off leaves the user's Nuvio alone.
@@ -284,10 +288,10 @@ export function FullSetupPage({ edit, previewOpen }: { edit?: EditMode; previewO
     if (edit) return;
     saveFullDraft({
       platform, rdCatalog, name, keys, formatting, posters, homeRows,
-      badgePack, customBadgeUrl, collections, packs, meta, filterSets,
+      badgePack, customBadgeUrl, collections, packs, meta, filterSets, mediaSets,
       addons, customStreams, nuvioPlayback, nuvioHideUnreleased, libraryRows, customAddons, customIndexers, externalTimeoutMs, earlyReturnOnOwned, preferredGroups, maxPerResolution, watchlist, pushConn,
     });
-  }, [edit, platform, rdCatalog, name, keys, formatting, posters, homeRows, badgePack, customBadgeUrl, collections, packs, meta, filterSets, addons, customStreams, nuvioPlayback, nuvioHideUnreleased, libraryRows, customAddons, customIndexers, externalTimeoutMs, earlyReturnOnOwned, preferredGroups, maxPerResolution, watchlist, pushConn]);
+  }, [edit, platform, rdCatalog, name, keys, formatting, posters, homeRows, badgePack, customBadgeUrl, collections, packs, meta, filterSets, mediaSets, addons, customStreams, nuvioPlayback, nuvioHideUnreleased, libraryRows, customAddons, customIndexers, externalTimeoutMs, earlyReturnOnOwned, preferredGroups, maxPerResolution, watchlist, pushConn]);
 
   useRestoreToast(!edit && restored !== null && fullDraftHasContent(restored));
 
@@ -295,7 +299,7 @@ export function FullSetupPage({ edit, previewOpen }: { edit?: EditMode; previewO
   useEditSnapshot(edit, seed ? {
     ...seed, name, keys, platform, rdCatalog, connection: pushConn, posters, formatting,
     badgePack: badgeForSnapshot(seed, badgePack, customBadgeUrl, (id) => BADGE_PACKS.find((entry) => entry.id === id)?.url ?? ''),
-    meta, filterSets, homeRows, homeOrder, collections, packs, addons, customStreams, nuvioPlayback, nuvioHideUnreleased, libraryRows, customAddons, customIndexers, externalTimeoutMs, earlyReturnOnOwned, preferredGroups, maxPerResolution,
+    meta, filterSets, mediaSets, homeRows, homeOrder, collections, packs, addons, customStreams, nuvioPlayback, nuvioHideUnreleased, libraryRows, customAddons, customIndexers, externalTimeoutMs, earlyReturnOnOwned, preferredGroups, maxPerResolution,
   } : (null as never));
 
   // Revealing a saved key fills this page's own field (the eye on an empty
@@ -321,6 +325,7 @@ export function FullSetupPage({ edit, previewOpen }: { edit?: EditMode; previewO
     setPacks([]);
     setMeta(EMPTY_METADATA_EXTRAS);
     setFilterSets(EMPTY_FILTER_SETS);
+    setMediaSets(EMPTY_MEDIA_SETS);
     setAddons([]);
     setCustomStreams([]);
     setNuvioPlayback(EMPTY_NUVIO_PLAYBACK);
@@ -385,9 +390,13 @@ export function FullSetupPage({ edit, previewOpen }: { edit?: EditMode; previewO
         filterResOrder: filterSets.resolutionOrder,
         filterQualities: filterSets.qualities,
         filterSources: filterSets.sources,
+        filterCodecs: mediaSets.codecs,
+        filterHdr: mediaSets.hdr,
+        filterAudio: mediaSets.audio,
         ...(parseGb(filterSets.minSizeGb) > 0 ? { filterMinSize: parseGb(filterSets.minSizeGb) } : {}),
         ...(parseGb(filterSets.maxSizeGb) > 0 ? { filterMaxSize: parseGb(filterSets.maxSizeGb) } : {}),
         ...(filterSets.cachedOnly ? { filterCachedOnly: true } : {}),
+        ...(filterSets.cachedOnlyStrict ? { filterCachedStrict: true } : {}),
         streamAddons: addons,
         customAddons,
         customIndexers,
@@ -615,8 +624,8 @@ export function FullSetupPage({ edit, previewOpen }: { edit?: EditMode; previewO
               <PostersSection draft={posters} keys={keys} onDraft={setPosters} onKeys={setKeys} savedServices={edit?.savedServices} />
             </Accordion>
             <Accordion title="Formatting" icon="🎨" summary={[presetLabel, BADGE_PACKS.find((entry) => entry.id === badgePack)?.name ?? badgePack]}>
-              <h3 className="qs-sub"><strong>Library playback filters</strong><span>Resolutions, qualities and files</span></h3>
-              <FilterSets draft={filterSets} onChange={setFilterSets} />
+              <h3 className="qs-sub"><strong>Stream filters</strong><span>Resolutions, qualities, files and cached state</span></h3>
+              <FilterSets draft={filterSets} onChange={setFilterSets} advancedSummary={mediaSetsSummary(mediaSets)} advanced={<FilterMediaSets draft={mediaSets} onChange={setMediaSets} />} />
               <h3 className="qs-sub"><strong>Badge packs</strong><span>Nuvio</span></h3>
               <BadgePackStrip
                 pack={badgePack} customUrl={customBadgeUrl}

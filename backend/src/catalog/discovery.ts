@@ -236,8 +236,26 @@ function streamFilename(stream) {
   return (stream && stream.name) || '';
 }
 
+// Community addons (Torrentio, Comet, the AIOStreams family) put the file size
+// in their title line ("💾 18.45 GB") and leave behaviorHints.videoSize empty.
+// Without reading it, the Min/Max size chips silently did nothing for those
+// rows and the size sort had nothing to sort by.
+const SIZE_TEXT = /(?:💾|💽|📦)\s*([\d]+(?:[.,]\d+)?)\s*(B|KB|MB|GB|TB|KIB|MIB|GIB|TIB)\b/i;
+const SIZE_UNITS = { b: 1, kb: 1024, mb: 1024 ** 2, gb: 1024 ** 3, tb: 1024 ** 4, kib: 1024, mib: 1024 ** 2, gib: 1024 ** 3, tib: 1024 ** 4 };
+
+function parseSizeText(text) {
+  const match = SIZE_TEXT.exec(String(text || ''));
+  if (!match) return 0;
+  const value = Number(String(match[1]).replace(',', '.'));
+  const unit = SIZE_UNITS[String(match[2]).toLowerCase()];
+  return Number.isFinite(value) && value > 0 && unit ? value * unit : 0;
+}
+
 function streamSize(stream) {
-  return Number(stream && (stream.size || (stream.behaviorHints && stream.behaviorHints.videoSize))) || 0;
+  const direct = Number(stream && (stream.size || (stream.behaviorHints && stream.behaviorHints.videoSize))) || 0;
+  if (direct > 0) return direct;
+  if (!stream) return 0;
+  return parseSizeText(stream.title) || parseSizeText(stream.description);
 }
 
 // Owned copies are always instantly available; external addons mark cached
@@ -270,40 +288,59 @@ function normalizeRes(label) { return RES_ALIASES[String(label).toLowerCase().tr
 // Include sets use the exact chip vocabulary from the Setup filters. An empty
 // set means "all included"; a row whose tag cannot be detected is dropped only
 // when the person actually picked a narrower set.
+// Include sets say "only these values". They must never drop a row whose value
+// could not be read from the release name: most indexer names omit the codec,
+// audio or source tag, and the 6.3 include gate treated "no tag" as "not
+// allowed", so a saved Codecs/HDR/Audio choice erased every external result and
+// left only the cloud copy (issue #38). A detected value is still enforced.
 function matchesInclude(include, detected) {
   if (!Array.isArray(include) || include.length === 0) return true;
+  if (!Array.isArray(detected) || detected.length === 0) return true;
   const keys = new Set(detected.map((value) => String(value).toLowerCase()));
   return include.some((value) => keys.has(String(value).toLowerCase()));
 }
 
+// Scene names write the codec every way: HEVC / H265 / x265, H.264 / H 264 /
+// x264. The first release-name reader only knew the unseparated forms, so a
+// perfectly normal "H 264" row was "unknown" (issue #38).
 function detectCodecs(fname) {
   const out = [];
   if (/\b(AV1)\b/i.test(fname)) out.push('AV1');
-  if (/\b(HEVC|H265|X265)\b/i.test(fname)) out.push('HEVC');
-  if (/\b(AVC|H264|X264)\b/i.test(fname)) out.push('AVC');
+  if (/\b(HEVC|H[ ._-]?265|X[ ._-]?265)\b/i.test(fname)) out.push('HEVC');
+  if (/\b(AVC1?|H[ ._-]?264|X[ ._-]?264)\b/i.test(fname)) out.push('AVC');
   if (/\b(XVID|DIVX)\b/i.test(fname)) out.push('XviD');
   return out;
 }
 
+// SDR is the default format, not a marker: a release with no HDR tag IS SDR.
+// Before this, picking the "SDR" chip (which is always part of the full set)
+// made every ordinary 1080p episode invisible (issue #38).
 function detectHdr(fname) {
+  const name = String(fname || '');
   const out = [];
-  if (/\b(DV|DOLBY.?VISION)\b/i.test(fname)) out.push('Dolby Vision');
-  if (/HDR10\+/i.test(fname)) out.push('HDR10+');
-  else if (/\bHDR10\b/i.test(fname)) out.push('HDR10');
-  else if (/\bHDR\b/i.test(fname)) out.push('HDR');
-  if (/\bSDR\b/i.test(fname)) out.push('SDR');
+  if (/\b(DV|DOVI|DOLBY[ ._-]?VISION)\b/i.test(name)) out.push('Dolby Vision');
+  if (/HDR10(\+|PLUS)/i.test(name)) out.push('HDR10+');
+  else if (/\bHDR10\b/i.test(name)) out.push('HDR10');
+  else if (/\bHDR\b/i.test(name)) out.push('HDR');
+  if (out.length === 0 && /\bHLG\b/i.test(name)) out.push('HDR');
+  if (out.length === 0) out.push('SDR');
   return out;
 }
 
 function detectAudio(fname) {
+  const name = String(fname || '');
   const out = [];
   const patterns = [
-    ['TrueHD Atmos', /\bTRUEHD.?ATMOS\b/i], ['TrueHD', /\bTRUEHD\b/i],
-    ['DTS-HD MA', /\bDTS.?HD.?MA\b/i], ['DTS-HD', /\bDTS.?HD\b/i], ['DTS', /\bDTS\b/i],
-    ['Atmos', /\bATMOS\b/i], ['DD+ 5.1', /\bDD\+?\s?5\.1\b/i], ['DD 5.1', /\bDD\s?5\.1\b/i],
+    ['TrueHD Atmos', /\bTRUEHD[ ._-]?ATMOS\b/i], ['TrueHD', /\bTRUEHD\b/i],
+    ['DTS-HD MA', /\bDTS[ ._-]?HD[ ._-]?MA\b/i], ['DTS-HD', /\bDTS[ ._-]?HD\b/i], ['DTS', /\bDTS\b/i],
+    ['Atmos', /\bATMOS\b/i],
+    // DDP5.1 / DDP5 1 / DD+5.1 / EAC3 5.1 are all the DD+ 5.1 chip; DD5.1 and
+    // AC3 5.1 are plain DD 5.1.
+    ['DD+ 5.1', /\b(DD\+|DDP|EAC3|E-?AC-?3|EC3)[ ._-]?5[ .]?1\b/i],
+    ['DD 5.1', /\b(DD|AC3)[ ._-]?5[ .]?1\b/i],
     ['AAC', /\bAAC\b/i], ['FLAC', /\bFLAC\b/i],
   ];
-  for (const [name, pattern] of patterns) if (pattern.test(fname)) out.push(name);
+  for (const [label, pattern] of patterns) if (pattern.test(name) && !out.includes(label)) out.push(label);
   return out;
 }
 
@@ -543,7 +580,7 @@ function discoveryStreamKeyParts(config = {}) {
   const extraFp = [preferredGroups.length ? JSON.stringify(preferredGroups) : '', resCaps ? JSON.stringify(resCaps) : ''].join('|');
   // Stream notices toggle joins the fingerprint so flipping it invalidates
   // cached streams instead of serving stale notice rows.
-  const fmtFp = ':' + hashShort(['notice-v4', 'play-v1', 'filter-title-v2', config.streamPreset || '', config.streamNameTemplate || '', config.streamDescTemplate || '', config.streamNotices || '', JSON.stringify(config.streamNoticeTypes || ''), JSON.stringify(filters), sortKey, String(MAX_DISCOVERY_STREAMS), extraFp].join('|'));
+  const fmtFp = ':' + hashShort(['notice-v4', 'play-v1', 'filter-title-v3', config.streamPreset || '', config.streamNameTemplate || '', config.streamDescTemplate || '', config.streamNotices || '', JSON.stringify(config.streamNoticeTypes || ''), JSON.stringify(filters), sortKey, String(MAX_DISCOVERY_STREAMS), extraFp].join('|'));
   return { filters, sortKey, fmtFp, preferredGroups, resCaps };
 }
 

@@ -57,15 +57,15 @@ function summary(selected: string[], total: number): string {
 }
 
 // Presets cover what most people want; anything else shows as "Custom".
-// Each one only sets resolutions, their order, quality tags and sizes; the
-// cached-only switch and the advanced codec/HDR/audio sets stay as they are.
-// Everything is the exception: it also turns cached-only off, because "every
-// file" that still drops every not-yet-cached indexer row reads as broken
-// (issue #38).
+// Each one only sets resolutions, their order, quality tags, sources and sizes;
+// the cached-only switches and the advanced codec/HDR/audio sets stay exactly as
+// they are. Cached-only is a separate safety choice, never a preset side
+// effect: clearing it here is what told the issue #38 reporter that "Everything"
+// meant "also show torrents that must download first".
 export interface FilterPreset { id: string; name: string; hint: string; values: Pick<FilterSetsDraft, 'resolutions' | 'resolutionOrder' | 'qualities' | 'sources' | 'minSizeGb' | 'maxSizeGb'> }
 const NO_CAM = ['BluRay REMUX', 'BluRay', 'WEB-DL', 'WEBRip', 'HDRip', 'DVDRip', 'HDTV'];
 export const FILTER_PRESETS: FilterPreset[] = [
-  { id: 'everything', name: 'Everything', hint: 'Every file, best first', values: { resolutions: [], resolutionOrder: [...ALL_RES], qualities: [], sources: [], minSizeGb: '', maxSizeGb: '' } },
+  { id: 'everything', name: 'Everything', hint: 'Any resolution, quality or size', values: { resolutions: [], resolutionOrder: [...ALL_RES], qualities: [], sources: [], minSizeGb: '', maxSizeGb: '' } },
   { id: 'best', name: 'Best quality', hint: '4K and 1080p, no cam copies', values: { resolutions: ['4K', '2K', '1080p'], resolutionOrder: [...ALL_RES], qualities: ['BluRay REMUX', 'BluRay', 'WEB-DL', 'WEBRip'], sources: [], minSizeGb: '', maxSizeGb: '' } },
   { id: 'balanced', name: 'Save space', hint: '1080p first, up to 15 GB', values: { resolutions: ['1080p', '720p'], resolutionOrder: ['1080p', '720p', '4K', '2K', '480p', '360p', '240p'], qualities: NO_CAM, sources: [], minSizeGb: '', maxSizeGb: '15' } },
   { id: 'small', name: 'Smallest files', hint: '720p first, up to 4 GB', values: { resolutions: ['1080p', '720p', '480p'], resolutionOrder: ['720p', '1080p', '480p', '4K', '2K', '360p', '240p'], qualities: NO_CAM, sources: [], minSizeGb: '', maxSizeGb: '4' } },
@@ -74,10 +74,9 @@ export const FILTER_PRESETS: FilterPreset[] = [
 export function presetOf(draft: FilterSetsDraft): string {
   const same = (a: string[], b: string[]) => a.length === b.length && a.every((value, index) => value === b[index]);
   const sameSet = (a: string[], b: string[]) => a.length === b.length && a.every((value) => b.includes(value));
-  const match = FILTER_PRESETS.find(({ id, values }) => sameSet(draft.resolutions, values.resolutions)
+  const match = FILTER_PRESETS.find(({ values }) => sameSet(draft.resolutions, values.resolutions)
     && same(draft.resolutionOrder, values.resolutionOrder) && sameSet(draft.qualities, values.qualities)
-    && sameSet(draft.sources, values.sources) && draft.minSizeGb.trim() === values.minSizeGb && draft.maxSizeGb.trim() === values.maxSizeGb
-    && (id !== 'everything' || (!draft.cachedOnly && !draft.cachedOnlyStrict)));
+    && sameSet(draft.sources, values.sources) && draft.minSizeGb.trim() === values.minSizeGb && draft.maxSizeGb.trim() === values.maxSizeGb);
   return match ? match.id : 'custom';
 }
 
@@ -93,11 +92,15 @@ export function filterSummaryParts(draft: FilterSetsDraft): string[] {
   return parts;
 }
 
-export function FilterSets({ draft, onChange, advanced }: {
+export function FilterSets({ draft, onChange, advanced, advancedSummary }: {
   draft: FilterSetsDraft;
   onChange: (next: FilterSetsDraft) => void;
   // Settle In's codec / HDR / audio sets, shown in the Advanced fold.
   advanced?: ReactNode;
+  // One-line summary of those sets, e.g. "Codecs 3 of 4". Kept visible even
+  // when the fold is closed: an active codec/HDR limit that nobody can see is
+  // how "Everything" still looked filtered (issue #38).
+  advancedSummary?: string;
 }) {
   const [dragging, setDragging] = useState<string | null>(null);
 
@@ -143,8 +146,7 @@ export function FilterSets({ draft, onChange, advanced }: {
   }
 
   function applyPreset(preset: FilterPreset) {
-    const cached = preset.id === 'everything' ? { cachedOnly: false, cachedOnlyStrict: false } : {};
-    onChange({ ...draft, ...preset.values, ...cached, resolutions: [...preset.values.resolutions], resolutionOrder: [...preset.values.resolutionOrder], qualities: [...preset.values.qualities], sources: [...preset.values.sources] });
+    onChange({ ...draft, ...preset.values, resolutions: [...preset.values.resolutions], resolutionOrder: [...preset.values.resolutionOrder], qualities: [...preset.values.qualities], sources: [...preset.values.sources] });
   }
 
   function chips(kind: FilterKind, values: string[], selected: string[]) {
@@ -253,7 +255,7 @@ export function FilterSets({ draft, onChange, advanced }: {
       </details>
       {advanced && (
         <details className="pf-fold">
-          <summary><strong>Advanced</strong><small>Codecs, HDR and audio</small></summary>
+          <summary><strong>Advanced</strong><small className="cg-accordion-summary">{advancedSummary || 'Codecs, HDR and audio'}</small></summary>
           <div className="pf-fold-body">{advanced}</div>
         </details>
       )}

@@ -8,15 +8,12 @@ describe('playback filter presets', () => {
   it('every preset is recognised after applying it, and keeps cached-only as it was', () => {
     for (const preset of FILTER_PRESETS) {
       const applied = { ...EMPTY_FILTER_SETS, cachedOnly: true, ...preset.values };
-      if (preset.id === 'everything') {
-        // Everything clears cached-only too (issue #38), so a draft that still
-        // has it on is Custom, not Everything.
-        expect(presetOf(applied)).toBe('custom');
-        expect(presetOf({ ...applied, cachedOnly: false })).toBe('everything');
-      } else {
-        expect(presetOf(applied)).toBe(preset.id);
-        expect(applied.cachedOnly).toBe(true);
-      }
+      // Cached-only is a separate safety switch. No preset may turn it off:
+      // "Everything" means any resolution/quality/size, not "also download
+      // uncached torrents" (issue #38 reporter, 2026-12-09).
+      expect(presetOf(applied)).toBe(preset.id);
+      expect(applied.cachedOnly).toBe(true);
+      expect(presetOf({ ...applied, cachedOnlyStrict: true })).toBe(preset.id);
     }
   });
   it('any other change shows as custom', () => {

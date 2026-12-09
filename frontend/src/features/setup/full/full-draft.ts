@@ -5,6 +5,7 @@ import type { IndexerBoxRef } from '@/features/setup/shared/indexer-boxes';
 import type { PostersDraft } from '@/features/setup/shared/PostersSection';
 import type { MetadataExtrasDraft } from '@/features/setup/full/MetadataExtras';
 import type { FilterSetsDraft } from '@/features/setup/full/FilterSets';
+import type { MediaSetsDraft } from '@/features/setup/partial/FilterMediaSets';
 import type { CollectionDoc, HomeRowDoc } from '@/features/setup/shared/collection-doc';
 import type { CustomStreamRow, SetupKeysDraft } from '@/features/setup/shared/config-contract';
 import type { WatchlistDraftMap } from '@/features/setup/resolver/api';
@@ -55,6 +56,8 @@ export interface FullDraft {
   packs: string[];
   meta: MetadataExtrasDraft;
   filterSets: FilterSetsDraft;
+  // Codec / HDR / audio include sets (absent in older drafts = all included).
+  mediaSets?: MediaSetsDraft;
   addons: string[];
   customStreams: CustomStreamRow[];
   watchlist: WatchlistDraftMap;

@@ -351,6 +351,7 @@ export function snapshotToFullDraft(snapshot: TierSnapshot): FullDraft {
     packs: snapshot.packs,
     meta: snapshot.meta,
     filterSets: snapshot.filterSets,
+    mediaSets: snapshot.mediaSets,
     addons: snapshot.addons,
     customStreams: snapshot.customStreams,
     watchlist: {},

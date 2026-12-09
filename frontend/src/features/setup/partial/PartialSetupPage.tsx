@@ -27,7 +27,7 @@ import {
 import '@/features/setup/shared/tier/tier.css';
 import { badgeForSnapshot, snapshotToPartialDraft, useEditSnapshot, type EditMode } from '@/features/setup/shared/edit-mode';
 import { EMPTY_FILTER_SETS, FilterSets, type FilterSetsDraft } from '@/features/setup/full/FilterSets';
-import { EMPTY_MEDIA_SETS, FilterMediaSets, type MediaSetsDraft } from '@/features/setup/partial/FilterMediaSets';
+import { EMPTY_MEDIA_SETS, FilterMediaSets, mediaSetsSummary, type MediaSetsDraft } from '@/features/setup/partial/FilterMediaSets';
 import { DEFAULT_BADGE_PACK, BADGE_PACKS } from '@/features/setup/shared/BadgePackPicker';
 import {
   EMPTY_METADATA_EXTRAS,
@@ -383,6 +383,7 @@ export function PartialSetupPage({ edit, previewOpen }: { edit?: EditMode; previ
         ...(parseGb(filterSets.minSizeGb) > 0 ? { filterMinSize: parseGb(filterSets.minSizeGb) } : {}),
         ...(parseGb(filterSets.maxSizeGb) > 0 ? { filterMaxSize: parseGb(filterSets.maxSizeGb) } : {}),
         ...(filterSets.cachedOnly ? { filterCachedOnly: true } : {}),
+        ...(filterSets.cachedOnlyStrict ? { filterCachedStrict: true } : {}),
       })),
       keys: Object.keys(watchlistKeys).length > 0
         ? { ...cleanKeys(keys), watchlist: watchlistKeys }
@@ -592,8 +593,8 @@ export function PartialSetupPage({ edit, previewOpen }: { edit?: EditMode; previ
               <PostersSection draft={posters} keys={keys} onDraft={setPosters} onKeys={setKeys} savedServices={edit?.savedServices} />
             </Accordion>
             <Accordion title="Formatting" icon="🎨" summary={[presetLabel, BADGE_PACKS.find((entry) => entry.id === badgePack)?.name ?? badgePack]}>
-              <h3 className="qs-sub"><strong>Library playback filters</strong><span>Resolutions, qualities and files</span></h3>
-              <FilterSets draft={filterSets} onChange={setFilterSets} advanced={<FilterMediaSets draft={mediaSets} onChange={setMediaSets} />} />
+              <h3 className="qs-sub"><strong>Stream filters</strong><span>Resolutions, qualities, files and cached state</span></h3>
+              <FilterSets draft={filterSets} onChange={setFilterSets} advancedSummary={mediaSetsSummary(mediaSets)} advanced={<FilterMediaSets draft={mediaSets} onChange={setMediaSets} />} />
               <h3 className="qs-sub"><strong>Badge packs</strong><span>Nuvio</span></h3>
               <BadgePackStrip
                 pack={badgePack} customUrl={customBadgeUrl}

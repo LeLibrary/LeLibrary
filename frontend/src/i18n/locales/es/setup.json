@@ -103,7 +103,6 @@
     "Debrid": "Debrid",
     "Posters, matching and search": "Pósteres, identificación y búsqueda",
     "MDBList": "MDBList",
-    "Resolutions, qualities and files": "Resoluciones, calidades y archivos",
     "Sources beyond your library": "Fuentes más allá de tu biblioteca",
     "A direct link for one title": "Un enlace directo para un título",
     "Language, order, search, anime, notices, row names and Nuvio playback.": "Idioma, orden, búsqueda, anime, avisos, nombres de filas y reproducción en Nuvio.",
@@ -362,7 +361,6 @@
     "Leave this screen?": "¿Salir de esta pantalla?",
     "Let the artwork carry the identity.": "Deja que la ilustración defina la identidad.",
     "Library order": "Orden de la biblioteca",
-    "Library playback filters": "Filtros de reproducción de la biblioteca",
     "Library providers": "Proveedores de biblioteca",
     "Lists": "Listas",
     "Live preview": "Vista previa en vivo",
@@ -2320,6 +2318,8 @@
     "Sign in to Easynews to use this Usenet source.": "Inicia sesión en Easynews para usar esta fuente Usenet.",
     "Easynews login saved and the source is on.": "Acceso de Easynews guardado y la fuente está activada.",
     "Easynews login saved": "Acceso de Easynews guardado",
-    "Sign in to Easynews to finish adding this Usenet source. Saving the login turns it on.": "Inicia sesión en Easynews para terminar de añadir esta fuente Usenet. Al guardar el acceso se activa."
+    "Sign in to Easynews to finish adding this Usenet source. Saving the login turns it on.": "Inicia sesión en Easynews para terminar de añadir esta fuente Usenet. Al guardar el acceso se activa.",
+    "Resolutions, qualities, files and cached state": "Resoluciones, calidades, archivos y estado en caché",
+    "Stream filters": "Filtros de streams"
   }
 }

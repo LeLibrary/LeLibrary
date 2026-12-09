@@ -31,6 +31,19 @@ export function mediaSummary(selected: string[], total: number): string {
   return selected.length === 0 ? 'All included' : `${selected.length} of ${total} included`;
 }
 
+// Kept visible on the closed Advanced fold, so a narrowed codec/HDR/audio set
+// is never invisible behind a preset that looks like "Everything" (issue #38).
+export function mediaSetsSummary(draft: MediaSetsDraft): string {
+  const parts: string[] = [];
+  const add = (label: string, selected: string[], total: number) => {
+    if (selected.length > 0 && selected.length < total) parts.push(`${label} ${selected.length} of ${total}`);
+  };
+  add('Codecs', draft.codecs, ALL_CODECS.length);
+  add('HDR', draft.hdr, ALL_HDR.length);
+  add('Audio', draft.audio, ALL_AUDIO.length);
+  return parts.length > 0 ? parts.join(' · ') : 'All codecs, HDR and audio';
+}
+
 function chips(values: string[], selected: string[], onToggle: (value: string) => void) {
   return (
     <div className="stream-filter-chips">
