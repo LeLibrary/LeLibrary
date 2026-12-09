@@ -22,6 +22,14 @@ function cacheSizes(): Record<string, number> {
 }
 
 function resourceSnapshot() {
+  // When Node is started with --expose-gc (the hosted compose file sets it),
+  // collect before the heap reaches --max-old-space-size. The metadata and
+  // collection caches can leave a lot of garbage between major collections;
+  // 60s is enough to keep the process below the container's V8 abort point.
+  const collect = (globalThis as { gc?: () => void }).gc;
+  if (typeof collect === 'function' && process.memoryUsage().heapUsed > 1_200_000_000) {
+    try { collect(); } catch { /* best effort */ }
+  }
   const memory = process.memoryUsage();
   const pool = db.poolStats();
   const library = metrics.snapshot().counters;

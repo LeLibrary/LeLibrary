@@ -35,7 +35,7 @@ const { searchMetadata, titleScore, getImdbId } = require('../media/tmdb.ts');
 const { guessMediaInfo } = require('../media/parser.ts');
 const { isJunkVideo } = require('../providers/torbox.ts');
 
-const detailCache = boundNodeCache(new NodeCache({ stdTTL: 86400, checkperiod: 3600 }), Math.max(100, parseInt(process.env.COLL_DETAIL_CACHE_MAX, 10) || 3000));
+const detailCache = boundNodeCache(new NodeCache({ stdTTL: 86400, checkperiod: 3600 }), Math.max(10, parseInt(process.env.COLL_DETAIL_CACHE_MAX, 10) || 100));
 // `${userKey}:${lang}` → Map(collectionId → full meta) so meta requests don't
 // re-run the whole build.
 const collMetaCache = new Map();
@@ -48,7 +48,7 @@ const MIN_OWNED = 2; // only show collections with ≥2 owned movies
 // Per-user meta/saga maps are bounded: a server with many accounts should not
 // accumulate every account's built collections forever. Eviction only forces a
 // rebuild when that account is next seen.
-const COLL_META_MAX_KEYS = Math.max(100, parseInt(process.env.COLL_META_MAX, 10) || 2000);
+const COLL_META_MAX_KEYS = Math.max(10, parseInt(process.env.COLL_META_MAX, 10) || 100);
 function capMapSize(map) {
   while (map.size > COLL_META_MAX_KEYS) {
     const oldest = map.keys().next().value;
@@ -563,9 +563,15 @@ async function refreshCollectionsProjection({ userKey, downloads, films = null, 
 }
 
 function cacheStats() {
+  let collMetaItems = 0;
+  for (const map of collMetaCache.values()) collMetaItems += map.size;
+  let sagaItems = 0;
+  for (const map of movieSagaCache.values()) sagaItems += map.size;
   return {
     collCache: collMetaCache.size,
+    collMetaItems,
     sagaCache: movieSagaCache.size,
+    sagaItems,
     collDetail: detailCache.keys().length,
   };
 }
