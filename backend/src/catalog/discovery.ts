@@ -179,7 +179,7 @@ async function buildDiscoveryMeta({ tmdbApiKey, tmdbId, type, lang, enhance = {}
 // cachedOnly, excludeQualities }) and config.streamSort ('', 'cached-quality',
 // 'quality', 'size', 'cached-size').
 
-const QUALITY_ORDER = { '4k': 5, '1440p': 4, '1080p': 3, '720p': 2, '576p': 1, '480p': 1 };
+const QUALITY_ORDER = { '4k': 5, '1440p': 4, '1080p': 3, '720p': 2, '576p': 1, '480p': 1, '360p': 0, '240p': 0 };
 
 function streamQuality(name = '') {
   const u = String(name || '').toUpperCase();
@@ -189,6 +189,11 @@ function streamQuality(name = '') {
   if (/\b720P\b/.test(u)) return '720p';
   if (/\b576P\b/.test(u)) return '576p';
   if (/\b480P\b/.test(u)) return '480p';
+  // The Setup filter chips offer 360p and 240p too: if they cannot be read
+  // here, choosing them can never match anything (found by the issue #38
+  // regression suite).
+  if (/\b360P\b/.test(u)) return '360p';
+  if (/\b240P\b/.test(u)) return '240p';
   return '';
 }
 
