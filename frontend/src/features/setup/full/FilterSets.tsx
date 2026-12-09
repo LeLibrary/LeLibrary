@@ -59,6 +59,9 @@ function summary(selected: string[], total: number): string {
 // Presets cover what most people want; anything else shows as "Custom".
 // Each one only sets resolutions, their order, quality tags and sizes; the
 // cached-only switch and the advanced codec/HDR/audio sets stay as they are.
+// Everything is the exception: it also turns cached-only off, because "every
+// file" that still drops every not-yet-cached indexer row reads as broken
+// (issue #38).
 export interface FilterPreset { id: string; name: string; hint: string; values: Pick<FilterSetsDraft, 'resolutions' | 'resolutionOrder' | 'qualities' | 'sources' | 'minSizeGb' | 'maxSizeGb'> }
 const NO_CAM = ['BluRay REMUX', 'BluRay', 'WEB-DL', 'WEBRip', 'HDRip', 'DVDRip', 'HDTV'];
 export const FILTER_PRESETS: FilterPreset[] = [
@@ -71,9 +74,10 @@ export const FILTER_PRESETS: FilterPreset[] = [
 export function presetOf(draft: FilterSetsDraft): string {
   const same = (a: string[], b: string[]) => a.length === b.length && a.every((value, index) => value === b[index]);
   const sameSet = (a: string[], b: string[]) => a.length === b.length && a.every((value) => b.includes(value));
-  const match = FILTER_PRESETS.find(({ values }) => sameSet(draft.resolutions, values.resolutions)
+  const match = FILTER_PRESETS.find(({ id, values }) => sameSet(draft.resolutions, values.resolutions)
     && same(draft.resolutionOrder, values.resolutionOrder) && sameSet(draft.qualities, values.qualities)
-    && sameSet(draft.sources, values.sources) && draft.minSizeGb.trim() === values.minSizeGb && draft.maxSizeGb.trim() === values.maxSizeGb);
+    && sameSet(draft.sources, values.sources) && draft.minSizeGb.trim() === values.minSizeGb && draft.maxSizeGb.trim() === values.maxSizeGb
+    && (id !== 'everything' || (!draft.cachedOnly && !draft.cachedOnlyStrict)));
   return match ? match.id : 'custom';
 }
 
@@ -139,7 +143,8 @@ export function FilterSets({ draft, onChange, advanced }: {
   }
 
   function applyPreset(preset: FilterPreset) {
-    onChange({ ...draft, ...preset.values, resolutions: [...preset.values.resolutions], resolutionOrder: [...preset.values.resolutionOrder], qualities: [...preset.values.qualities], sources: [...preset.values.sources] });
+    const cached = preset.id === 'everything' ? { cachedOnly: false, cachedOnlyStrict: false } : {};
+    onChange({ ...draft, ...preset.values, ...cached, resolutions: [...preset.values.resolutions], resolutionOrder: [...preset.values.resolutionOrder], qualities: [...preset.values.qualities], sources: [...preset.values.sources] });
   }
 
   function chips(kind: FilterKind, values: string[], selected: string[]) {

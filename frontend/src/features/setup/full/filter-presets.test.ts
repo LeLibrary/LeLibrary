@@ -8,8 +8,15 @@ describe('playback filter presets', () => {
   it('every preset is recognised after applying it, and keeps cached-only as it was', () => {
     for (const preset of FILTER_PRESETS) {
       const applied = { ...EMPTY_FILTER_SETS, cachedOnly: true, ...preset.values };
-      expect(presetOf(applied)).toBe(preset.id);
-      expect(applied.cachedOnly).toBe(true);
+      if (preset.id === 'everything') {
+        // Everything clears cached-only too (issue #38), so a draft that still
+        // has it on is Custom, not Everything.
+        expect(presetOf(applied)).toBe('custom');
+        expect(presetOf({ ...applied, cachedOnly: false })).toBe('everything');
+      } else {
+        expect(presetOf(applied)).toBe(preset.id);
+        expect(applied.cachedOnly).toBe(true);
+      }
     }
   });
   it('any other change shows as custom', () => {

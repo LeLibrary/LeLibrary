@@ -694,11 +694,13 @@ async function buildDiscoveryStreams({ config, tmdbApiKey, type, id, lang, custo
   }));
 
   let streams = dedupeStreamsV2([...ownedTagged, ...externalFmt]);
+  const afterDedupeExternal = streams.filter((s: any) => !s._owned).length;
   if (sortKey) streams = applyStreamSort(streams, sortKey, preferredGroups, filters.resolutionOrder);
   // Per-resolution caps (a setup choice; absent = unlimited). Owned copies
   // and the user's own custom links are never capped; the MAX trim below
   // keeps the same guarantee.
   if (resCaps) streams = applyResolutionCaps(streams, resCaps);
+  const afterCapsExternal = streams.filter((s: any) => !s._owned).length;
   // Trim the external tail to keep the payload small. Owned copies survive.
   if (streams.length > MAX_DISCOVERY_STREAMS) {
     const before = streams.length;
@@ -717,6 +719,13 @@ async function buildDiscoveryStreams({ config, tmdbApiKey, type, id, lang, custo
     return true;
   });
   streams.push(...personal);
+  // Diagnosis for "only cloud shows" (issue #38): rows arrived but a later
+  // stage dropped every one. Log the stage counts and the applied filter
+  // object (the user's own filter choices, never credentials) so the next
+  // report names the exact stage instead of another guess.
+  if (allExternal.length > 0 && afterCapsExternal === 0 && personal.length === 0) {
+    console.log(`[Stream] external dropped ${id}: fetched=${allExternal.length} afterFilters=${externalFiltered.length} afterDedupe=${afterDedupeExternal} afterCaps=${afterCapsExternal} filters=${JSON.stringify(filters)} resCaps=${JSON.stringify(resCaps)}`);
+  }
   streams = await addNotices(streams, { config: noticeConfig, tmdbApiKey, tmdbId, type });
 
   return { streams, ownedCount: ownedStreams.length, externalCount: allExternal.length, customCount: personal.length, earlyReturned };

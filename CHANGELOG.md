@@ -2,8 +2,9 @@
 
 Notes for the current version. Every earlier version is on [GitHub Releases](https://github.com/LeLibrary/LeLibrary/releases).
 
-## [6.3.5]
+## [6.3.6]
 
 ### Fixes
 
-- Choosing Everything in the filters now really clears old saved filter values. A legacy saved filter object could survive the save (its min/max quality, exclusions, sizes and cached-only keys have no modern replacement), so it kept dropping every external TV result even though the editor showed Everything. Modern filter fields now win over the legacy object as a whole, and saving filters clears the legacy object. Movies showing only one result were the same stale filter set (issue #38).
+- The Everything filter preset now also turns Cached only and Strictly cached off. It previously left those switches on, so a setup with Cached only saved kept dropping every not-yet-cached indexer result even on Everything (issue #38).
+- Stream results log the dropped stage when external streams arrive but none are shown (fetched, after filters, after dedupe, after caps, with the applied filter object), so a report names the exact stage (issue #38).
