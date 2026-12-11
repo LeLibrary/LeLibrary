@@ -621,6 +621,8 @@ async function buildDiscoveryStreams({ config, tmdbApiKey, type, id, lang, custo
   // this module, so a top-level import would cycle.
   const hydrateOwned = runtime.hydrateOwnedIndex
     || ((args) => require('../library/engine.ts').hydrateOwnedIndex(args));
+  const indexedEngine = runtime.isIndexed
+    || (() => require('../library/engine.ts').isIndexed());
   const fetchExternal = runtime.fetchExternalStreams || fetchExternalStreams;
   const addNotices = runtime.applyStreamNotices || applyStreamNotices;
   const streamCache = runtime.cache || cache;
@@ -649,7 +651,17 @@ async function buildDiscoveryStreams({ config, tmdbApiKey, type, id, lang, custo
           // stream builder reads an in-process index that only meta/library
           // requests filled, so a title opened from another addon (Cinemeta,
           // the player's own library) found nothing and showed no cloud copy.
-          await time('pg:owned-hydrate', () => hydrateOwned({ userKey, tmdbId })).catch(() => 0);
+          const hydrated = await time('pg:owned-hydrate', () => hydrateOwned({ userKey, tmdbId })).catch(() => -1);
+          // Indexed engine: no indexed rows for this title means there is no
+          // owned copy. Never fall through to the legacy provider scan here.
+          // buildStreams would fetchDownloads() and match every file in the
+          // account for a title that cannot be owned, on every cold request.
+          // With a 4,000-title library that made opening an unowned tt: title
+          // (the normal discovery case) take seconds before a response.
+          if (indexedEngine() && hydrated === 0) {
+            await streamCache.set(ownedKey, { streams: [] }, 60);
+            return [];
+          }
           // Custom mappings are appended after external streams below. Keep
           // this owned-only bridge free of mapping rows so they cannot be
           // duplicated or sorted into the owned block.
