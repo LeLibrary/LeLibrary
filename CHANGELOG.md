@@ -2,12 +2,11 @@
 
 Notes for the current version. Every earlier version is on [GitHub Releases](https://github.com/LeLibrary/LeLibrary/releases).
 
-## [6.3.7]
+## [6.3.8]
 
 ### Fixes
 
-- Saved stream filters no longer hide releases they cannot read. A release with no HDR tag now counts as SDR, so choosing SDR, HDR, Dolby Vision and HDR10 keeps ordinary 1080p episodes instead of dropping every one of them. This is what made TV shows look cloud-only while films partly worked (issue #38).
-- Codec and audio filters recognise the common scene spellings, including H.264, H 264, x.264, x265, DDP5.1, EAC3 and AC3 5.1.
-- Min and max size filters and the size sort now read the size that Torrentio, Comet and similar addons write in the result title.
-- Choosing Everything no longer turns Cached only or Strictly cached off. Cached only is a separate choice and keeps working with any preset.
-- Strictly cached now saves on both the Settle In and Move In pages, and Move In can edit and clear the codec, HDR and audio filters again. A narrowed Advanced filter is shown on the closed section, so it cannot silently filter results.
+- Opening a search or discovery title you do not own no longer makes the server scan your whole cloud library first. The owned-copy check now answers immediately when the title is not in your library. On a large library that step took almost nine seconds before the stream list could even start.
+- The in-memory cache no longer holds whole catalog pages and series metadata without a byte limit. That was the cause of the repeated restarts and the slow patches on the hosted instance. It now stays inside a fixed budget, with large values served from the cache database instead.
+- New episodes and new downloads appear in series pages and stream lists as soon as the library syncs, instead of waiting for a previously cached metadata or stream response.
+- The 360p and 240p resolution filters now match releases. They were offered in the setup screen but never detected.
