@@ -573,6 +573,23 @@ function applyStreamSort(streams, sort = 'cached-quality', groups, resolutionOrd
 // discovery filters + sort order, so they all go into the cache-key fingerprint
 // (changing any of them must invalidate cached streams). Shared with app.ts so
 // the cached-response key and the builder's fmtFp always agree.
+// A library projection change (a new file or a new match) must invalidate the
+// cached stream responses for that setup. Without it, a file that already
+// appears in Recently Added can stay hidden from its episode for the full
+// stream TTL, because the response was built before the sync (reported
+// 2026-12-11: the file was indexed at 16:07, the stream list was still the
+// 14:03 one). The revision is in-memory and resets on restart, which at worst
+// causes one extra rebuild.
+function libraryRevision(config = {}) {
+  try {
+    const userKey = require('../providers/index.ts').getUserKey(config);
+    if (!userKey) return 0;
+    return Number(require('../library/engine.ts').projectionKey(userKey)) || 0;
+  } catch {
+    return 0;
+  }
+}
+
 function discoveryStreamKeyParts(config = {}) {
   // Every saved filter field, not just the four the original fingerprint saw:
   // changing a codec/HDR/audio chip must invalidate cached streams too.
@@ -580,12 +597,13 @@ function discoveryStreamKeyParts(config = {}) {
   const sortKey = (config && config.streamSort) || 'owned-size';
   const preferredGroups = cleanPreferredGroups(config?.preferredGroups);
   const resCaps = normalizeResCaps(config?.maxPerResolution);
+  const libRev = libraryRevision(config);
   // Sort- and cap-affecting extras join the fingerprint only when set, so
   // default setups keep their existing cached streams (no global miss).
   const extraFp = [preferredGroups.length ? JSON.stringify(preferredGroups) : '', resCaps ? JSON.stringify(resCaps) : ''].join('|');
   // Stream notices toggle joins the fingerprint so flipping it invalidates
   // cached streams instead of serving stale notice rows.
-  const fmtFp = ':' + hashShort(['notice-v4', 'play-v1', 'filter-title-v3', config.streamPreset || '', config.streamNameTemplate || '', config.streamDescTemplate || '', config.streamNotices || '', JSON.stringify(config.streamNoticeTypes || ''), JSON.stringify(filters), sortKey, String(MAX_DISCOVERY_STREAMS), extraFp].join('|'));
+  const fmtFp = ':' + hashShort(['notice-v4', 'play-v1', 'filter-title-v3', config.streamPreset || '', config.streamNameTemplate || '', config.streamDescTemplate || '', config.streamNotices || '', JSON.stringify(config.streamNoticeTypes || ''), JSON.stringify(filters), sortKey, String(MAX_DISCOVERY_STREAMS), extraFp, libRev ? `lib:${libRev}` : ''].join('|'));
   return { filters, sortKey, fmtFp, preferredGroups, resCaps };
 }
 

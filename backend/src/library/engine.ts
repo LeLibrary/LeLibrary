@@ -695,6 +695,11 @@ function catalogResultKey(userKey, catalogFp, identityVersion, fingerprint) {
 // Mark a scope's projection changed: the next catalog read builds fresh pages.
 // Called from runSync (content added/changed/removed) and drainOnce (newly
 // matched rows). No-op for unknown scopes.
+function projectionKey(scopeId) {
+  const rec = registry.get(String(scopeId || ''));
+  return rec ? Number(rec.catalogFp) || 0 : 0;
+}
+
 function noteProjectionChange(scopeId) {
   const rec = registry.get(scopeId);
   if (!rec) return null;
@@ -1032,6 +1037,7 @@ export interface EngineApi {
   search: any;
   hydrateOwnedIndex: any;
   noteProjectionChange: any;
+  projectionKey: any;
   catalogResultKey: any;
   status: any;
   health: any;
@@ -1056,6 +1062,7 @@ module.exports = {
   search,
   hydrateOwnedIndex,
   noteProjectionChange,
+  projectionKey,
   catalogResultKey,
   status,
   health,

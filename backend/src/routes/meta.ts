@@ -133,15 +133,23 @@ async function handleMeta(req: any, res: any, deps: MetaDeps): Promise<void> {
   // so they must not collide with the owned-filtered library/franchise metas.
   const discovery = !!ttId;
   // Match-derived rows carry the match version so table/resolver changes
-  // orphan stale metas instead of serving them for the TTL.
-  const cacheKey = cache.makeKey('meta', 'v3', `torbox:${type}:${tmdbId}`, discovery ? 'tt' : '', lang, userKey, posterFp(config), matchVersion());
+  // orphan stale metas instead of serving them for the TTL. Owned metas also
+  // carry the library projection revision: a new episode/file must rebuild the
+  // series meta instead of hiding behind yesterday's cached episode list
+  // ("Recently Added shows it, the show does not", 2026-12-11).
+  const libraryRev = !discovery && libraryEngine.isIndexed() ? libraryEngine.projectionKey(userKey) : 0;
+  const cacheKey = cache.makeKey('meta', 'v3', `torbox:${type}:${tmdbId}`, discovery ? 'tt' : '', lang, userKey, posterFp(config), matchVersion(), libraryRev ? `lib${libraryRev}` : '');
   const cached   = await cache.get(cacheKey);
   markClientIntegrationStage(req, 'cache');
 
   if (cached) {
     console.log(`[Meta] Cache hit: ${id} → ${cached.meta?.videos?.length || 0} eps`);
-    setPrivateResponseCache(res, 86400, 86400, 604800);
-    return res.json(withCacheHints(discovery ? { meta: { ...cached.meta, id: ttId } } : cached, { cacheMaxAge: 86400, staleRevalidate: 86400, staleError: 604800 }));
+    // Owned metas change whenever the library does, so the client may only hold
+    // them briefly; the server copy above is revision-keyed, so a revalidation
+    // is normally a cheap hit. Discovery metas keep the full day.
+    const clientTtl = discovery ? 86400 : 300;
+    setPrivateResponseCache(res, clientTtl, clientTtl, 604800);
+    return res.json(withCacheHints(discovery ? { meta: { ...cached.meta, id: ttId } } : cached, { cacheMaxAge: clientTtl, staleRevalidate: clientTtl, staleError: 604800 }));
   }
 
   // Index-first: seed the owned-episode index from the persisted local library
@@ -165,6 +173,10 @@ async function handleMeta(req: any, res: any, deps: MetaDeps): Promise<void> {
     // blip) gets a 5-minute TTL so it rebuilds once the source is reachable
     // again: otherwise a temporary outage empties detail pages for a day.
     const metaTtl = (!meta || (type !== 'movie' && (!meta.videos || meta.videos.length === 0))) ? 300 : 86400;
+    // Owned metas: tell the client to revalidate after 5 minutes. The server
+    // copy is keyed by the library revision, so this is normally a cache hit
+    // and never a TMDB rebuild unless the library actually changed.
+    const clientTtl = discovery ? metaTtl : Math.min(metaTtl, 300);
 
     await cache.set(cacheKey, result, metaTtl);
     markClientIntegrationStage(req, 'cache-write');
@@ -200,8 +212,8 @@ async function handleMeta(req: any, res: any, deps: MetaDeps): Promise<void> {
       }
     }
 
-    setPrivateResponseCache(res, metaTtl, metaTtl, 604800);
-    res.json(withCacheHints(discovery ? { meta: { ...result.meta, id: ttId } } : result, { cacheMaxAge: metaTtl, staleRevalidate: metaTtl, staleError: 604800 }));
+    setPrivateResponseCache(res, clientTtl, clientTtl, 604800);
+    res.json(withCacheHints(discovery ? { meta: { ...result.meta, id: ttId } } : result, { cacheMaxAge: clientTtl, staleRevalidate: clientTtl, staleError: 604800 }));
 
     // Playback links are deliberately created only by the stream route below.
     // Nuvio opens several metadata pages while browsing, and prefetching each
