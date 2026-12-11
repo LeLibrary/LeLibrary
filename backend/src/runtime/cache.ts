@@ -16,6 +16,24 @@ let isConnected = false;
 // entry expired.
 const MEM_CACHE_MAX_KEYS = Math.max(100, parseInt(process.env.MEM_CACHE_MAX_KEYS, 10) || 10000);
 const memCache = new NodeCache({ stdTTL: 3600, checkperiod: 600, useClones: true });
+// The key cap alone does not bound the mirror: one catalog page or series meta
+// can be hundreds of KB, and 10,000 of those grew old_space past 1.2 GB on the
+// hosted instance (measured 2026-12-11), which is what pushed the process into
+// its 2 GB heap limit every hour or two. Keep the mirror inside a byte budget
+// instead, and never mirror a single huge value: it stays in Redis, which is
+// local and still fast. The default is 8% of the V8 heap limit (min 32 MB, max
+// 256 MB), so a small self-hosted container gets a smaller mirror too.
+function heapLimitMb() {
+  try {
+    const v8 = require('v8');
+    return Math.round(v8.getHeapStatistics().heap_size_limit / (1024 * 1024));
+  } catch {
+    return 512;
+  }
+}
+const DEFAULT_MIRROR_BYTES = Math.round(Math.min(256, Math.max(32, heapLimitMb() * 0.08)) * 1024 * 1024);
+const MEM_CACHE_MAX_BYTES = Math.max(64 * 1024, parseInt(process.env.MEM_CACHE_MAX_BYTES, 10) || DEFAULT_MIRROR_BYTES);
+const MEM_CACHE_MAX_ENTRY_BYTES = Math.max(64 * 1024, parseInt(process.env.MEM_CACHE_MAX_ENTRY_BYTES, 10) || 512 * 1024);
 // Cap how long a Redis-read value may live in the in-memory mirror. Most hot
 // reads are written here with their own TTL by set(); this only bounds values
 // first seen via a Redis read, so a long-lived key still re-syncs hourly.
@@ -34,44 +52,80 @@ function mirrorTtl(pttlMs) {
 // mirror cannot steadily consume process memory. Redis remains authoritative;
 // an evicted mirror entry is simply read from Redis again.
 const memKeyOrder = new Map();
+// key -> approximated serialized bytes. `memBytes` is the running total the
+// byte budget evicts against.
+const memKeyBytes = new Map();
+const memKeyForced = new Set();
+let memBytes = 0;
 
-function rememberMemKey(key) {
-  if (memKeyOrder.has(key)) memKeyOrder.delete(key);
-  memKeyOrder.set(key, true);
+function dropMemEntry(key) {
+  const bytes = memKeyBytes.get(key);
+  if (bytes !== undefined) { memBytes -= bytes; memKeyBytes.delete(key); }
+  memKeyForced.delete(key);
+  memKeyOrder.delete(key);
+  memCache.del(key);
 }
 
-function setMemCache(key, value, ttl) {
-  if (!memCache.has(key)) {
-    while (memKeyOrder.size >= MEM_CACHE_MAX_KEYS) {
-      const oldest = memKeyOrder.keys().next().value;
-      if (oldest === undefined) break;
-      memKeyOrder.delete(oldest);
-      memCache.del(oldest);
+function jsonByteSize(value) {
+  try {
+    const json = JSON.stringify(value);
+    return json === undefined ? 0 : json.length;
+  } catch {
+    return 0;
+  }
+}
+
+function setMemCache(key, value, ttl, bytes, options = {}) {
+  const force = options?.force === true;
+  const size = Number.isFinite(bytes) && bytes > 0 ? Math.round(bytes) : 1;
+  if (!force && size > MEM_CACHE_MAX_ENTRY_BYTES) {
+    // Too large to be worth a mirror slot: Redis already holds it.
+    dropMemEntry(key);
+    return false;
+  }
+  if (memCache.has(key) || memKeyBytes.has(key)) dropMemEntry(key);
+  if (!force) {
+    while (memKeyOrder.size > 0 && (memKeyOrder.size >= MEM_CACHE_MAX_KEYS || memBytes + size > MEM_CACHE_MAX_BYTES)) {
+      let victim;
+      for (const candidate of memKeyOrder.keys()) {
+        if (!memKeyForced.has(candidate)) { victim = candidate; break; }
+      }
+      // Only durable setMem() entries are left; never evict those.
+      if (victim === undefined) break;
+      dropMemEntry(victim);
     }
   }
   memCache.set(key, value, ttl);
-  rememberMemKey(key);
+  memKeyOrder.set(key, true);
+  memKeyBytes.set(key, size);
+  if (force) memKeyForced.add(key);
+  memBytes += size;
+  return true;
 }
 
 // Memory-mirror-only write: updates the in-process cache without touching
 // Redis. For operator data that Redis holds WITHOUT expiry (self-hosted saved
 // setups), where the normal set() would wrongly apply SETEX to the durable
-// copy.
+// copy. These entries bypass the size caps: they are the only copy in memory.
 function setMem(key, value, ttl) {
-  setMemCache(key, value, ttl);
+  setMemCache(key, value, ttl, jsonByteSize(value), { force: true });
   return true;
 }
 
 function getMemCache(key) {
   const value = memCache.get(key);
-  if (value === undefined) memKeyOrder.delete(key);
-  else rememberMemKey(key);
+  if (value === undefined) {
+    if (memKeyBytes.has(key)) dropMemEntry(key);
+    else memKeyOrder.delete(key);
+    return value;
+  }
+  // Refresh the LRU position without changing the accounting.
+  if (memKeyOrder.has(key)) { memKeyOrder.delete(key); memKeyOrder.set(key, true); }
   return value;
 }
 
 function delMemCache(key) {
-  memKeyOrder.delete(key);
-  memCache.del(key);
+  dropMemEntry(key);
 }
 
 // Large values (whole provider library snapshots run to tens of MB) are stored
@@ -83,11 +137,24 @@ function delMemCache(key) {
 const COMPRESS_MIN_BYTES = Math.max(1024, parseInt(process.env.CACHE_COMPRESS_MIN_BYTES, 10) || 256 * 1024);
 const GZ_PREFIX = 'gz1:';
 
-async function encodeValue(value) {
+async function encodeEntry(value) {
   const json = JSON.stringify(value);
-  if (json === undefined || json.length < COMPRESS_MIN_BYTES) return json;
+  if (json === undefined || json.length < COMPRESS_MIN_BYTES) return { data: json, bytes: json === undefined ? 0 : json.length };
   const packed = await gzipAsync(Buffer.from(json), { level: 3 });
-  return GZ_PREFIX + packed.toString('base64');
+  return { data: GZ_PREFIX + packed.toString('base64'), bytes: json.length };
+}
+
+// The encoded string only, for the compression diagnostics/tests.
+async function encodeValue(value) {
+  return (await encodeEntry(value)).data;
+}
+
+// Estimated heap cost of a value read from Redis, where only the encoded string
+// is available. A gzip value is base64 of compressed bytes; the parsed object
+// it decodes to is several times larger, so count it conservatively.
+function mirrorBytes(data) {
+  if (typeof data !== 'string') return 1;
+  return data.startsWith(GZ_PREFIX) ? data.length * 4 : data.length;
 }
 
 async function decodeValue(data) {
@@ -186,7 +253,7 @@ async function get(key) {
     const value = await decodeValue(data);
     // Mirror for the value's real remaining lifetime so the next read is
     // local; Redis is only consulted again once the mirror entry expires.
-    setMemCache(key, value, mirrorTtl(pttl));
+    setMemCache(key, value, mirrorTtl(pttl), mirrorBytes(data));
     return value;
   } catch (err) {
     console.error(`[Cache] Error fetching ${key}:`, err.message);
@@ -225,7 +292,7 @@ async function mget(keys) {
       const value = await decodeValue(data);
       found.set(key, value);
       const pttl = results[index + 1] && results[index + 1][1];
-      setMemCache(key, value, mirrorTtl(pttl));
+      setMemCache(key, value, mirrorTtl(pttl), mirrorBytes(data));
     }
   } catch (err) {
     console.error(`[Cache] Error fetching ${missing.length} keys:`, err.message);
@@ -236,16 +303,17 @@ async function mget(keys) {
 async function set(key, value, ttl = 3600) {
   const client = getRedisClient();
   if (!client) {
-    setMemCache(key, value, ttl);
+    setMemCache(key, value, ttl, jsonByteSize(value));
     return true;
   }
   try {
-    await client.setex(key, ttl, await encodeValue(value));
-    setMemCache(key, value, ttl); // mirror in memory for fast reads
+    const encoded = await encodeEntry(value);
+    await client.setex(key, ttl, encoded.data);
+    setMemCache(key, value, ttl, encoded.bytes); // mirror in memory for fast reads
     return true;
   } catch (err) {
     console.error(`[Cache] Error storing ${key}:`, err.message);
-    setMemCache(key, value, ttl);
+    setMemCache(key, value, ttl, jsonByteSize(value));
     return false;
   }
 }
@@ -261,13 +329,18 @@ async function mset(entries) {
     && Object.hasOwn(entry, 'value') && Number(entry.ttl) > 0
   ));
   if (!clean.length) return 0;
-  for (const entry of clean) setMemCache(entry.key, entry.value, entry.ttl);
   const client = getRedisClient();
-  if (!client) return clean.length;
+  if (!client) {
+    for (const entry of clean) setMemCache(entry.key, entry.value, entry.ttl, jsonByteSize(entry.value));
+    return clean.length;
+  }
   try {
-    const encoded = await Promise.all(clean.map((entry) => encodeValue(entry.value)));
+    const encoded = await Promise.all(clean.map((entry) => encodeEntry(entry.value)));
+    for (let index = 0; index < clean.length; index += 1) {
+      setMemCache(clean[index].key, clean[index].value, clean[index].ttl, encoded[index].bytes);
+    }
     const pipe = client.pipeline();
-    clean.forEach((entry, index) => pipe.setex(entry.key, entry.ttl, encoded[index]));
+    clean.forEach((entry, index) => pipe.setex(entry.key, entry.ttl, encoded[index].data));
     await pipe.exec();
     return clean.length;
   } catch (err) {
@@ -344,7 +417,7 @@ async function touchPattern(pattern, ttl) {
     // memCache: bump the TTL on matching in-memory keys
     const regex = new RegExp('^' + pattern.replace(/\*/g, '.*') + '$');
     for (const k of memCache.keys()) {
-      if (regex.test(k)) { const v = getMemCache(k); if (v !== undefined) setMemCache(k, v, ttl); }
+      if (regex.test(k)) { const v = getMemCache(k); if (v !== undefined) setMemCache(k, v, ttl, memKeyBytes.get(k), { force: memKeyForced.has(k) }); }
     }
     return 0;
   }
@@ -357,7 +430,7 @@ async function touchPattern(pattern, ttl) {
     // Mirror in memCache
     const regex = new RegExp('^' + pattern.replace(/\*/g, '.*') + '$');
     for (const k of memCache.keys()) {
-      if (regex.test(k)) { const v = getMemCache(k); if (v !== undefined) setMemCache(k, v, ttl); }
+      if (regex.test(k)) { const v = getMemCache(k); if (v !== undefined) setMemCache(k, v, ttl, memKeyBytes.get(k), { force: memKeyForced.has(k) }); }
     }
     if (count) console.log(`[Cache] TOUCH → ${pattern} (${count} keys, TTL ${ttl}s)`);
     return count;
@@ -418,7 +491,7 @@ async function getStats() {
 
 function memoryStats() {
   const stats = memCache.getStats();
-  return { keys: stats.keys, keyBytes: stats.ksize, estimatedValueBytes: stats.vsize, maxKeys: MEM_CACHE_MAX_KEYS };
+  return { keys: stats.keys, keyBytes: stats.ksize, estimatedValueBytes: memBytes, maxKeys: MEM_CACHE_MAX_KEYS, maxBytes: MEM_CACHE_MAX_BYTES, maxEntryBytes: MEM_CACHE_MAX_ENTRY_BYTES };
 }
 
 function makeKey(prefix, ...parts) {
