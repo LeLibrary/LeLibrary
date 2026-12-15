@@ -128,6 +128,17 @@ const MIGRATIONS = [
      ON lib_items (scope_id, last_seen_at)`,
   `CREATE INDEX IF NOT EXISTS lib_items_search_idx
      ON lib_items USING gin (to_tsvector('simple', coalesce(search_text, '')))`,
+  // Shared-fix requeue looks up exact release keys (info hash / normalised
+  // name) only on failed rows across every other library. Without these
+  // partial expression indexes that UPDATE scanned the whole lib_items table
+  // (~15 s on hosted, past the browser's fix timeout). Keep the expressions
+  // identical to shared-fixes.ts's requeue queries.
+  `CREATE INDEX IF NOT EXISTS lib_items_retry_hash_idx
+     ON lib_items (lower(raw->>'hash'))
+     WHERE removed_at IS NULL AND match_status IN ('failed','skipped')`,
+  `CREATE INDEX IF NOT EXISTS lib_items_retry_name_idx
+     ON lib_items (lower(regexp_replace(btrim(name), '\\s+', ' ', 'g')))
+     WHERE removed_at IS NULL AND match_status IN ('failed','skipped')`,
   `CREATE INDEX IF NOT EXISTS lib_items_catalog_fast_idx
      ON lib_items (scope_id, media_type, first_seen_at ASC)
      WHERE removed_at IS NULL AND match_status = 'matched'`,

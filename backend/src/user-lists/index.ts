@@ -65,6 +65,9 @@ async function buildUserListCatalog(input: UserListCatalogInput, ctxIn?: Partial
     else if (ref.provider === 'history') {
       const { historyRowItems } = require('../watch-history/index.ts') as { historyRowItems: (c: Config, l: string, t: 'movie' | 'series') => Promise<ListItem[]> };
       items = await historyRowItems(config, ref.list, ref.type);
+    } else if (ref.provider === 'personal') {
+      const personal = require('./personal.ts') as import('./personal.ts').PersonalApi;
+      items = await personal.personalRowItems(ctx, config, ref.list, ref.type);
     } else if (ref.provider === 'anilist') items = await anilist.anilistRowItems(ctx, anilistAuth(config), ref.list, ref.type, metaDeps?.idMap ? { idMap: metaDeps.idMap as never } : {});
   } catch (err) {
     ctx.log(`[user-lists] ${ref.provider} ${ref.list.startsWith('list.') ? 'list' : ref.list} failed: status=${rt.statusOf(err) || 'error'}`);

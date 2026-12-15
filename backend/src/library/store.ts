@@ -334,6 +334,26 @@ async function matchedMovieFilms(scopeId) {
   return rows.map((row) => ({ tmdbId: Number(row.tmdb_id) }));
 }
 
+// Recently added matched titles of one kind, for the personal recommendation
+// fallback when the setup has no watch-history seeds. Returns TMDB ids only.
+async function recentMatchedTmdb(scopeId, type, limit = 12) {
+  const pool = db.getPool();
+  if (!pool || !scopeId) return [];
+  const kinds = type === 'movie' ? ['movie'] : ['series', 'anime'];
+  const capped = Math.max(1, Math.min(50, Math.trunc(Number(limit) || 12)));
+  const { rows } = await pool.query(
+    `SELECT tmdb_id
+       FROM lib_items
+      WHERE scope_id = $1 AND removed_at IS NULL AND match_status = 'matched'
+        AND tmdb_id IS NOT NULL AND media_type = ANY($2::text[])
+      GROUP BY tmdb_id
+      ORDER BY max(first_seen_at) DESC
+      LIMIT $3`,
+    [scopeId, kinds, capped]
+  ).catch(() => ({ rows: [] }));
+  return rows.map((row) => Number(row.tmdb_id)).filter((id) => Number.isInteger(id) && id > 0);
+}
+
 async function failedMatchRows(scopeId, limit = 500) {
   const pool = db.getPool();
   if (!pool) return [];
@@ -793,6 +813,39 @@ async function saveMatch(id, { status, tmdbId = null, imdbId = null, matchMeta =
   );
 }
 
+// The owner renamed this item in the provider's cloud. Update the local row
+// to the new parsed identity and put it back in the automatic matching queue;
+// any earlier owner match/ignore override is cleared. Never calls a provider.
+async function applyRename(scopeId, row, newName) {
+  const pool = await ensure();
+  const raw = row.raw && typeof row.raw === 'object' && !Array.isArray(row.raw) ? { ...row.raw } : {};
+  if (Object.prototype.hasOwnProperty.call(raw, 'name') || !Object.prototype.hasOwnProperty.call(raw, 'filename')) raw.name = newName;
+  if (Object.prototype.hasOwnProperty.call(raw, 'filename')) raw.filename = newName;
+  const record = buildRecord(raw, row.source_id);
+  await pool.query(
+    `UPDATE lib_items SET
+        name = $4, norm_title = $5, search_text = $6, media_type = $7,
+        is_series = $8, is_anime = $9, year = $10, season = $11, episode = $12,
+        season_start = $13, season_end = $14, episode_end = $15,
+        raw = $16, content_hash = $17,
+        match_status = 'pending', match_attempts = 0, match_error = NULL,
+        match_next_retry_at = NULL, match_version = NULL, match_meta = NULL,
+        tmdb_id = NULL, imdb_id = NULL, kitsu_id = NULL,
+        identity_status = 'pending', entity_key = NULL, identity_error = NULL,
+        search_alt = NULL, removed_at = NULL, last_seen_at = now(), synced_at = now()
+      WHERE scope_id = $1 AND provider = $2 AND source_id = $3`,
+    [scopeId, row.provider, row.source_id,
+      record.name, record.norm_title, record.search_text, record.media_type,
+      record.is_series, record.is_anime, record.year, record.season, record.episode,
+      record.season_start, record.season_end, record.episode_end,
+      JSON.stringify(raw), record.content_hash]
+  );
+  await pool.query(
+    'DELETE FROM lib_match_overrides WHERE scope_id = $1 AND provider = $2 AND source_id = $3',
+    [scopeId, row.provider, row.source_id]
+  );
+}
+
 async function markMatchSkipped(scopeId) {
   const pool = await ensure();
   await pool.query(
@@ -1139,6 +1192,7 @@ export interface StoreApi {
   requeueSearchFailures: any;
   keepPreviousMatch: any;
   matchedMovieFilms: any;
+  recentMatchedTmdb: any;
   failedMatchRows: any;
   massRemovalDecision: any;
   reconcile: any;  counts: any;
@@ -1146,6 +1200,7 @@ export interface StoreApi {
   aggregateQueueStats: any;
   claimMatchJobs: any;
   saveMatch: any;
+  applyRename: any;
   markMatchSkipped: any;
   catalogRows: any;
   scopeLastSync: any;
@@ -1183,6 +1238,7 @@ module.exports = {
   requeueSearchFailures,
   keepPreviousMatch,
   matchedMovieFilms,
+  recentMatchedTmdb,
   failedMatchRows,
   massRemovalDecision,
   reconcile,
@@ -1191,6 +1247,7 @@ module.exports = {
   aggregateQueueStats,
   claimMatchJobs,
   saveMatch,
+  applyRename,
   markMatchSkipped,
   catalogRows,
   metadataRows,

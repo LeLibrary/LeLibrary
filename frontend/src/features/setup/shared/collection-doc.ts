@@ -838,8 +838,8 @@ export const DISCOVERY_ROWS: BrowserSource[] = [
 // service is connected or filled in (the draft or the saved setup).
 // `history` (v6): Continue Watching / Up Next, shown while a Watch history
 // source is on (the Watch history card).
-export type UserListService = 'simkl' | 'mdblist' | 'anilist' | 'trakt' | 'history';
-export interface UserListServices { simkl: boolean; mdblist: boolean; anilist: boolean; trakt?: boolean; history?: boolean }
+export type UserListService = 'simkl' | 'mdblist' | 'anilist' | 'trakt' | 'history' | 'personal';
+export interface UserListServices { simkl: boolean; mdblist: boolean; anilist: boolean; trakt?: boolean; history?: boolean; personal?: boolean }
 
 export const USER_LIST_GROUPS: Record<UserListService, string> = {
   simkl: 'Your Simkl lists',
@@ -847,6 +847,7 @@ export const USER_LIST_GROUPS: Record<UserListService, string> = {
   anilist: 'Your AniList lists',
   trakt: 'Your Trakt lists',
   history: 'Watch history',
+  personal: 'For you',
 };
 
 export function isUserListGroup(category: string): boolean {
@@ -877,6 +878,9 @@ export const USER_LIST_ROWS: (BrowserSource & { service: UserListService })[] = 
   userRow('history', 'ul-history-continue-movie', 'lelibrary-user-history-continue-movie', 'Continue Watching', 'movie'),
   userRow('history', 'ul-history-continue-series', 'lelibrary-user-history-continue-series', 'Continue Watching', 'series'),
   userRow('history', 'ul-history-upnext-series', 'lelibrary-user-history-upnext-series', 'Up Next', 'series'),
+  userRow('personal', 'ul-personal-recommended-movie', 'lelibrary-user-personal-recommended-movie', 'Recommended Movies', 'movie'),
+  userRow('personal', 'ul-personal-recommended-series', 'lelibrary-user-personal-recommended-series', 'Recommended Series', 'series'),
+  userRow('personal', 'ul-personal-newepisodes-series', 'lelibrary-user-personal-newepisodes-series', 'New Episodes', 'series'),
   // Trakt is no longer offered; a setup already connected keeps its rows.
   userRow('trakt', 'watchlist-trakt-movie', 'torbox-watchlist-trakt-movie', 'Trakt Watchlist', 'movie'),
   userRow('trakt', 'watchlist-trakt-series', 'torbox-watchlist-trakt-series', 'Trakt Watchlist', 'series'),

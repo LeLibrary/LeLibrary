@@ -5,7 +5,7 @@ import { toast } from '@/features/setup/shared/Toast';
 import { setupCopy, setupCount } from '@/features/setup/shared/setup-copy';
 import {
   episodeLabel, fetchLibraryItems, fetchLibraryStats, fetchLibrarySummary, fetchSeasonEpisodes, fetchShowSeasons, fixItem, formatSize,
-  episodeOptionLabel, ignoreItem, parsedEpisode, retryMatching, searchSeed, searchTmdb, undoFix,
+  episodeOptionLabel, ignoreItem, parsedEpisode, renameItem, retryMatching, searchSeed, searchTmdb, undoFix,
   type FixMediaType, type LibraryItem, type LibraryStats, type LibrarySummary, type LibraryView, type SeasonEpisode, type ShowSeason, type TmdbChoice,
 } from '@/features/setup/library/library-api';
 import { LibraryGlance } from '@/features/setup/library/LibraryGlance';
@@ -324,6 +324,78 @@ function FixDialog({ uuid, editToken, item, onClose, onFixed }: {
   );
 }
 
+// Rename one item in the provider's cloud. The notice is deliberate: this
+// action sends a provider API request using the key saved in the setup.
+function RenameDialog({ uuid, editToken, item, onClose, onRenamed }: {
+  uuid: string;
+  editToken: string;
+  item: LibraryItem;
+  onClose: () => void;
+  onRenamed: () => void;
+}) {
+  const provider = PROVIDER_NAMES[item.provider] ?? item.provider;
+  const [name, setName] = useState(item.name);
+  const [busy, setBusy] = useState(false);
+  const [error, setError] = useState<string | null>(null);
+  const trimmed = name.trim();
+  const unchanged = trimmed === item.name.trim();
+
+  useEffect(() => {
+    function onKey(event: KeyboardEvent) { if (event.key === 'Escape' && !busy) onClose(); }
+    window.addEventListener('keydown', onKey);
+    return () => window.removeEventListener('keydown', onKey);
+  }, [busy, onClose]);
+
+  async function save(event?: React.FormEvent) {
+    event?.preventDefault();
+    if (!trimmed || unchanged || busy) return;
+    setBusy(true);
+    setError(null);
+    try {
+      await renameItem(uuid, editToken, item.id, trimmed);
+      toast(setupCopy('Renamed in {{provider}}. Matching will try again shortly.', 'Renamed in {{provider}}. Matching will try again shortly.', { provider }));
+      onRenamed();
+    } catch (err) {
+      setError(apiErrorCopy(err, setupCopy('Could not rename this item. Try again.', 'Could not rename this item. Try again.')));
+      setBusy(false);
+    }
+  }
+
+  return (
+    <div className="app-modal lib-fix-modal" role="dialog" aria-modal="true" aria-labelledby="lib-rename-title" onClick={(event) => { if (event.target === event.currentTarget && !busy) onClose(); }}>
+      <div className="app-modal-box lib-fix-box">
+        <div className="app-modal-head">
+          <h3 id="lib-rename-title">{setupCopy('Rename in {{provider}}', 'Rename in {{provider}}', { provider })}</h3>
+          <button type="button" className="eye-btn" aria-label="Close" onClick={onClose} disabled={busy}>✕</button>
+        </div>
+        <div className="lib-fix-file">
+          <code className="lib-file" data-i18n-preserve>{item.name}</code>
+        </div>
+        <p className="lib-rename-note">
+          {setupCopy('This sends one request to {{provider}} using the {{provider}} API key saved in this setup. It renames the item in your {{provider}} account, then LeLibrary tries matching it again with the new name.', 'This sends one request to {{provider}} using the {{provider}} API key saved in this setup. It renames the item in your {{provider}} account, then LeLibrary tries matching it again with the new name.', { provider })}
+        </p>
+        <form onSubmit={(event) => void save(event)}>
+          <label className="setup-field">
+            <span>{setupCopy('New name in {{provider}}', 'New name in {{provider}}', { provider })}</span>
+            <input
+              type="text" value={name} maxLength={190} autoComplete="off" spellCheck={false} autoFocus
+              onChange={(event) => { setName(event.target.value); setError(null); }}
+              data-i18n-preserve
+            />
+          </label>
+          <div className="app-modal-actions">
+            <button type="button" className="setup-secondary" onClick={onClose} disabled={busy}>{setupCopy('Cancel', 'Cancel')}</button>
+            <button type="submit" className="setup-primary" disabled={busy || !trimmed || unchanged}>
+              {busy ? setupCopy('Renaming…', 'Renaming…') : setupCopy('Rename item', 'Rename item')}
+            </button>
+          </div>
+        </form>
+        {error && <p className="setup-error" role="alert">{error}</p>}
+      </div>
+    </div>
+  );
+}
+
 export function LibraryPanel({ uuid, editToken }: { uuid: string; editToken: string | null }) {
   const [summary, setSummary] = useState<LibrarySummary | null>(null);
   const [summaryError, setSummaryError] = useState<string | null>(null);
@@ -334,6 +406,7 @@ export function LibraryPanel({ uuid, editToken }: { uuid: string; editToken: str
   const [total, setTotal] = useState(0);
   const [loading, setLoading] = useState(false);
   const [fixing, setFixing] = useState<LibraryItem | null>(null);
+  const [renaming, setRenaming] = useState<LibraryItem | null>(null);
   const [retrying, setRetrying] = useState(false);
   const request = useRef(0);
 
@@ -593,6 +666,9 @@ export function LibraryPanel({ uuid, editToken }: { uuid: string; editToken: str
                   {item.status === 'matched' ? 'Change' : 'Fix match'}
                 </button>
               )}
+              {(summary?.renameProviders ?? []).includes(item.provider) && (
+                <button type="button" className="setup-secondary" onClick={() => setRenaming(item)}>Rename</button>
+              )}
               {item.status !== 'ignored' && (
                 <button type="button" className="setup-secondary" onClick={() => void act(() => ignoreItem(uuid, editToken, item.id), setupCopy('Ignored. It no longer shows anywhere.', 'Ignored. It no longer shows anywhere.'))}>Ignore</button>
               )}
@@ -617,6 +693,13 @@ export function LibraryPanel({ uuid, editToken }: { uuid: string; editToken: str
           uuid={uuid} editToken={editToken} item={fixing}
           onClose={() => setFixing(null)}
           onFixed={() => { setFixing(null); void refreshAll(); }}
+        />
+      )}
+      {renaming && editToken && (
+        <RenameDialog
+          uuid={uuid} editToken={editToken} item={renaming}
+          onClose={() => setRenaming(null)}
+          onRenamed={() => { setRenaming(null); void refreshAll(); }}
         />
       )}
     </section>

@@ -9,7 +9,9 @@
 // offered (an API app needs Trakt VIP); its old rows answer empty.
 
 // `history` (v6): Continue Watching / Up Next from the Watch history card.
-export type UserListProvider = 'simkl' | 'mdblist' | 'anilist' | 'history';
+// `personal` (6.4): TMDB-powered Recommended rows and New Episodes, seeded
+// from the setup's own watch history or library. They need a TMDB key only.
+export type UserListProvider = 'simkl' | 'mdblist' | 'anilist' | 'history' | 'personal';
 export type UserListType = 'movie' | 'series';
 
 export interface UserListRef {
@@ -18,6 +20,7 @@ export interface UserListRef {
   // mdblist: watchlist|upnext|list.{id}
   // anilist: current|planning|completed
   // history: continue|upnext
+  // personal: recommended|newepisodes
   list: string;
   type: UserListType;
   // The old torbox-watchlist-* id this ref was parsed from, if any.
@@ -46,9 +49,11 @@ const ROW_DEFS: UserListRowDef[] = [
   { provider: 'anilist', list: 'completed', types: ['series', 'movie'], title: 'AniList Completed' },
   { provider: 'history', list: 'continue', types: ['movie', 'series'], title: 'Continue Watching' },
   { provider: 'history', list: 'upnext', types: ['series'], title: 'Up Next' },
+  { provider: 'personal', list: 'recommended', types: ['movie', 'series'], title: 'Recommended' },
+  { provider: 'personal', list: 'newepisodes', types: ['series'], title: 'New Episodes' },
 ];
 
-const ID_PATTERN = /^lelibrary-user-(simkl|mdblist|anilist|history)-([a-z]+|list\.\d{1,12})-(movie|series)$/;
+const ID_PATTERN = /^lelibrary-user-(simkl|mdblist|anilist|history|personal)-([a-z]+|list\.\d{1,12})-(movie|series)$/;
 const ALIAS_PATTERN = /^torbox-watchlist-([a-z]+)-(movie|series)$/;
 const ALIAS_TARGET: Record<string, { provider: UserListProvider; list: string }> = {
   simkl: { provider: 'simkl', list: 'plantowatch' },
@@ -110,7 +115,7 @@ function watchlistToken(config: Record<string, unknown>, provider: string): stri
   return token;
 }
 
-export interface UserListServices { simkl: boolean; mdblist: boolean; anilist: boolean; history: boolean }
+export interface UserListServices { simkl: boolean; mdblist: boolean; anilist: boolean; history: boolean; personal: boolean }
 
 // Which personal list services one engine config can serve.
 function userListServices(config: Record<string, unknown> | null | undefined): UserListServices {
@@ -122,7 +127,14 @@ function userListServices(config: Record<string, unknown> | null | undefined): U
     anilist: Boolean(watchlistToken(c, 'anilist')),
     // Continue Watching / Up Next: at least one history source switched on.
     history: (require('../watch-history/config.ts') as { effectiveWatchHistory: (c: Record<string, unknown>) => { read: unknown[] } }).effectiveWatchHistory(c).read.length > 0,
+    // Recommended / New Episodes: TMDB powers them; no other connection needed.
+    personal: typeof c['tmdbApiKey'] === 'string' && Boolean((c['tmdbApiKey'] as string).trim()),
   };
+}
+
+function rowTitle(def: UserListRowDef, type?: UserListType): string {
+  if (def.provider === 'personal' && def.list === 'recommended' && type) return type === 'movie' ? 'Recommended Movies' : 'Recommended Series';
+  return def.title;
 }
 
 // Default display title of a row (manifest name, Home row title).
@@ -131,7 +143,8 @@ function userListTitle(ref: UserListRef, listName = ''): string {
     const name = String(listName || '').trim();
     return (name || 'MDBList list').slice(0, 80);
   }
-  return rowDef(ref.provider, ref.list)?.title || 'Your list';
+  const def = rowDef(ref.provider, ref.list);
+  return (def && rowTitle(def, ref.type)) || 'Your list';
 }
 
 // Every fixed row a set of services offers, in picker order.
@@ -139,7 +152,7 @@ function fixedRowsFor(services: UserListServices): { id: string; provider: UserL
   const out: { id: string; provider: UserListProvider; list: string; type: UserListType; title: string }[] = [];
   for (const def of ROW_DEFS) {
     if (!services[def.provider]) continue;
-    for (const type of def.types) out.push({ id: userListId(def.provider, def.list, type), provider: def.provider, list: def.list, type, title: def.title });
+    for (const type of def.types) out.push({ id: userListId(def.provider, def.list, type), provider: def.provider, list: def.list, type, title: rowTitle(def, type) });
   }
   return out;
 }

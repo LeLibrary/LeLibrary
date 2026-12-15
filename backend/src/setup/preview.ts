@@ -144,7 +144,7 @@ export interface DraftCatalogDeps {
 
 export type DraftCatalogKind =
   | { kind: 'library' }
-  | { kind: 'personal'; service: 'simkl' | 'mdblist' | 'anilist' | 'trakt' | 'history' }
+  | { kind: 'personal'; service: 'simkl' | 'mdblist' | 'anilist' | 'trakt' | 'history' | 'personal' }
   | { kind: 'discovery'; list: 'trending' | 'popular'; apiType: 'movie' | 'tv' }
   | { kind: 'lib'; libId: string }
   | { kind: 'curated'; type: 'movie' | 'series'; source: string }
@@ -487,10 +487,10 @@ function classifyDraftCatalog(type: string, catalogId: string): DraftCatalogKind
   if (new RegExp(`^(?:${cats})-(?:movies|series|anime)(?:-(?:4k|hdr|new|added|top|short|long|family|world|decades|genres|g-[a-z0-9-]+))?$`).test(catalogId)) return { kind: 'library' };
   // Personal lists (and the old watchlist ids) need the setup's own
   // connection or key: never read for a draft.
-  const personal = catalogId.match(/^(?:lelibrary-user-(simkl|mdblist|anilist|history)-[a-z.0-9]+|torbox-watchlist-([a-z]+))-(?:movie|series)$/);
+  const personal = catalogId.match(/^(?:lelibrary-user-(simkl|mdblist|anilist|history|personal)-[a-z.0-9]+|torbox-watchlist-([a-z]+))-(?:movie|series)$/);
   if (personal) {
     const service = personal[1] || personal[2] || '';
-    if (service === 'simkl' || service === 'mdblist' || service === 'anilist' || service === 'trakt' || service === 'history') return { kind: 'personal', service };
+    if (service === 'simkl' || service === 'mdblist' || service === 'anilist' || service === 'trakt' || service === 'history' || service === 'personal') return { kind: 'personal', service };
   }
   if (/^(?:torbox-collections|torbox-collection-[A-Za-z0-9_-]+|collection-\d+|torbox-watchlist-[a-z]+-(?:movie|series)|lelibrary-import-(?:movie|series)(?:,imp_[a-f0-9]{64})?|lelibrary-search-[a-z-]+)$/.test(catalogId)) {
     return { kind: 'library' };
@@ -562,6 +562,7 @@ const PERSONAL_LABEL: Record<string, string> = {
   anilist: 'Your AniList rows show here once the setup is saved',
   trakt: 'Your list shows here once the setup is saved',
   history: 'Your watch history shows here once the setup is saved',
+  personal: 'Your recommendations and new episodes show here once the setup is saved',
 };
 
 async function buildDraftCatalog(input: DraftCatalogInput, deps: DraftCatalogDeps = {}): Promise<DraftCatalogResult> {

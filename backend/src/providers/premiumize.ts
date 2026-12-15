@@ -441,6 +441,35 @@ async function getPremiumizeStreamLink(apiKey, itemId, fileId) {
   return file?.link || null;
 }
 
+// Rename one Premiumize cloud item: a file uses /item/rename, a folder uses
+// /folder/rename. Cloud path ids (`d:`) have no folder id here, so they are
+// not renamed through this path.
+function premiumizeRenameRequest(itemId, name) {
+  const dec = pmDecodeItemId(itemId);
+  if (dec?.kind === 'file') return { path: '/item/rename', form: { id: dec.fileId, name } };
+  if (dec?.kind === 'folderId') return { path: '/folder/rename', form: { id: dec.folderId, name } };
+  return null;
+}
+
+async function renamePremiumizeItem(apiKey, itemId, name) {
+  if (!apiKey) return { error: 'API key invalid', status: 401 };
+  const dec = pmDecodeItemId(itemId);
+  let finalName = name;
+  if (dec?.kind === 'file') {
+    // The library display name drops the real file extension. Keep the
+    // existing extension so a renamed file stays playable.
+    const details = await pmRequest(apiKey, 'GET', '/item/details', { id: dec.fileId });
+    if (details.error) return { error: details.error, status: details.status };
+    const ext = /\.[A-Za-z0-9]{2,5}$/.exec(String(details.data?.name || ''))?.[0] || '';
+    if (ext && !finalName.toLowerCase().endsWith(ext.toLowerCase())) finalName += ext;
+  }
+  const edit = premiumizeRenameRequest(itemId, finalName);
+  if (!edit) return { error: 'This Premiumize item cannot be renamed from here.', status: 400 };
+  const result = await pmRequest(apiKey, 'POST', edit.path, {}, edit.form);
+  if (result.error) return { error: result.error, status: result.status };
+  return { ok: true, name: finalName };
+}
+
 // Verification: PIN-aware: a new-IP device-authorization prompt is surfaced
 // as { needPin: true, pin, deviceUrl } so the UI can walk the user through it.
 async function verifyPremiumizeKey(apiKey) {
@@ -468,4 +497,4 @@ export interface PremiumizeApi {
   verifyPremiumizeKey: (apiKey: string) => Promise<any>;
 }
 
-module.exports = { getPremiumizeDownloads, getPremiumizeFiles, getPremiumizeStreamLink, verifyPremiumizeKey } satisfies PremiumizeApi
+module.exports = { getPremiumizeDownloads, getPremiumizeFiles, getPremiumizeStreamLink, verifyPremiumizeKey, renamePremiumizeItem, premiumizeRenameRequest } satisfies PremiumizeApi

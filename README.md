@@ -65,8 +65,12 @@ LeLibrary turns downloads from TorBox, Real-Debrid, AllDebrid, Premiumize, Debri
 - Includes twelve themed collection presets built from TMDB, with covers and
   backdrops. They create Nuvio Home rows, so they are offered only there.
 - Home row presets add a curated set of shelves in one click, including a
-  LeLibrary Special that pulls your core library rows, and append to your
-  current Home without duplicating rows.
+  LeLibrary Special that pulls your core library rows and a For you preset that
+  adds Continue Watching, Up Next, New Episodes and Recommended Movies/Series
+  from your history and library.
+- On the Library page you can fix or ignore a match, or rename the item in
+  TorBox or Premiumize (using that provider's saved API key) so it matches
+  again.
 - Stream settings use one ordered source list with Sources, Accounts and Rules
   tabs; folders can also be reordered on touch screens.
 - **Check my install** on the finish and edit pages checks the manifest and one

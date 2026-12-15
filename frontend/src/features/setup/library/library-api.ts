@@ -26,6 +26,8 @@ export interface LibrarySummary {
   unreachableProviders?: string[];
   hasPassword: boolean;
   canFix: boolean;
+  // Providers whose API supports renaming an item from the Library page.
+  renameProviders?: string[];
   tmdbKeyProblem?: 'missing' | 'rejected' | null;
 }
 
@@ -108,20 +110,28 @@ export function searchTmdb(uuid: string, editToken: string, params: { q: string;
   return apiClient.get<{ results: TmdbChoice[] }>(`${base(uuid)}/search?${query}`, auth(editToken));
 }
 
+// Saving a fix can wait on TMDB lookups, so give it more room than the 15 s
+// default. The server no longer awaits shared-fix requeue work on this path.
+const ACTION_TIMEOUT_MS = 30_000;
+
 export function fixItem(uuid: string, editToken: string, id: number, body: { tmdbId: number; mediaType: FixMediaType; season: number | null; episode: number | null }): Promise<{ ok: boolean }> {
-  return apiClient.post<{ ok: boolean }>(`${base(uuid)}/items/${id}/fix`, body, auth(editToken));
+  return apiClient.post<{ ok: boolean }>(`${base(uuid)}/items/${id}/fix`, body, { ...auth(editToken), timeoutMs: ACTION_TIMEOUT_MS });
 }
 
 export function ignoreItem(uuid: string, editToken: string, id: number): Promise<{ ok: boolean }> {
-  return apiClient.post<{ ok: boolean }>(`${base(uuid)}/items/${id}/ignore`, {}, auth(editToken));
+  return apiClient.post<{ ok: boolean }>(`${base(uuid)}/items/${id}/ignore`, {}, { ...auth(editToken), timeoutMs: ACTION_TIMEOUT_MS });
 }
 
 export function undoFix(uuid: string, editToken: string, id: number): Promise<{ ok: boolean }> {
-  return apiClient.delete<{ ok: boolean }>(`${base(uuid)}/items/${id}/fix`, undefined, auth(editToken));
+  return apiClient.delete<{ ok: boolean }>(`${base(uuid)}/items/${id}/fix`, undefined, { ...auth(editToken), timeoutMs: ACTION_TIMEOUT_MS });
 }
 
 export function retryMatching(uuid: string, editToken: string): Promise<{ ok: boolean; requeued: number }> {
-  return apiClient.post<{ ok: boolean; requeued: number }>(`${base(uuid)}/retry`, {}, auth(editToken));
+  return apiClient.post<{ ok: boolean; requeued: number }>(`${base(uuid)}/retry`, {}, { ...auth(editToken), timeoutMs: ACTION_TIMEOUT_MS });
+}
+
+export function renameItem(uuid: string, editToken: string, id: number, name: string): Promise<{ ok: boolean; name: string }> {
+  return apiClient.post<{ ok: boolean; name: string }>(`${base(uuid)}/items/${id}/rename`, { name }, { ...auth(editToken), timeoutMs: ACTION_TIMEOUT_MS });
 }
 
 // Hash-only names make a useless search box: start empty instead.

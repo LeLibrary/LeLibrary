@@ -20,6 +20,15 @@ export interface HomeRowPreset {
 
 export const HOME_ROW_PRESETS: HomeRowPreset[] = [
   {
+    id: 'for-you', label: 'For you', icon: '💫',
+    hint: 'Continue watching and up next, plus new episodes and recommendations from your history.',
+    catalogIds: [
+      'lelibrary-user-history-continue-movie', 'lelibrary-user-history-continue-series',
+      'lelibrary-user-history-upnext-series', 'lelibrary-user-personal-newepisodes-series',
+      'lelibrary-user-personal-recommended-movie', 'lelibrary-user-personal-recommended-series',
+    ],
+  },
+  {
     id: 'lelibrary-special', label: 'LeLibrary Special', icon: '📚',
     hint: 'Every LeLibrary shelf: your library, new and top rated, 4K/HDR, family and genres.',
     libraryOnly: true,

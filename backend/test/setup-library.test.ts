@@ -36,6 +36,7 @@ test('every library route needs this setup\'s own edit token', async () => {
       ['GET', `${base}/${UUID}/library/search?q=x`],
       ['POST', `${base}/${UUID}/library/items/1/fix`],
       ['POST', `${base}/${UUID}/library/items/1/ignore`],
+      ['POST', `${base}/${UUID}/library/items/1/rename`],
       ['DELETE', `${base}/${UUID}/library/items/1/fix`],
       ['POST', `${base}/${UUID}/library/retry`],
     ];
@@ -73,6 +74,37 @@ test('library votes are one-way hashes of the library id', () => {
   assert.match(voter, /^[a-f0-9]{24}$/);
   assert.ok(!voter.includes('451786d00ac7'));
   assert.equal(voter, shared.voterFor('451786d00ac7'));
+});
+
+test('the shared-fix requeue has partial expression indexes for its two lookups', () => {
+  const db = require('../src/library/db.ts');
+  const sql = db.MIGRATIONS.join('\n');
+  assert.match(sql, /lib_items_retry_hash_idx[\s\S]*?lower\(raw->>'hash'\)[\s\S]*?match_status IN \('failed','skipped'\)/);
+  assert.match(sql, /lib_items_retry_name_idx[\s\S]*?regexp_replace\(btrim\(name\)[\s\S]*?match_status IN \('failed','skipped'\)/);
+});
+
+test('rename helpers: only supported providers, validated names and exact API payloads', () => {
+  const rename = require('../src/providers/rename.ts');
+  assert.deepEqual(rename.supportedProviders(), ['torbox', 'premiumize']);
+  assert.equal(rename.supportFor('realdebrid'), null);
+  assert.equal(rename.validateRenameName('torbox', { name: 'old name' }, ' New Name 2024 ').name, 'New Name 2024');
+  assert.equal(rename.validateRenameName('torbox', { name: 'old name' }, 'x').ok, false);
+  assert.equal(rename.validateRenameName('torbox', { name: 'old name' }, 'old name').ok, false);
+  assert.equal(rename.validateRenameName('torbox', { name: 'old' }, 'bad/name').ok, false);
+  assert.equal(rename.validateRenameName('torbox', { name: 'old' }, 'bad\nname').ok, false);
+  assert.equal(rename.validateRenameName('realdebrid', { name: 'old' }, 'new').ok, false);
+  assert.equal(rename.validateRenameName('premiumize', { name: 'Film.mkv', source_id: 'f:42' }, 'Film 2024').ok, false);
+  assert.equal(rename.validateRenameName('premiumize', { name: 'Film.mkv', source_id: 'f:42' }, 'Film 2024.mkv').ok, true);
+
+  const torbox = require('../src/providers/torbox.ts');
+  assert.deepEqual(torbox.torboxEditRequest('torrent', 7, 'Dune').body, { torrent_id: 7, name: 'Dune' });
+  assert.deepEqual(torbox.torboxEditRequest('usenet', 7, 'Dune').body, { usenet_download_id: 7, name: 'Dune' });
+  assert.deepEqual(torbox.torboxEditRequest('webdl', 7, 'Dune').body, { webdl_id: 7, name: 'Dune' });
+  const pm = require('../src/providers/premiumize.ts');
+  assert.deepEqual(pm.premiumizeRenameRequest('f:99', 'New Name'), { path: '/item/rename', form: { id: '99', name: 'New Name' } });
+  const folderId = Buffer.from('folder-abc').toString('base64url');
+  assert.deepEqual(pm.premiumizeRenameRequest(`g:${folderId}`, 'Shows'), { path: '/folder/rename', form: { id: 'folder-abc', name: 'Shows' } });
+  assert.equal(pm.premiumizeRenameRequest('d:somepath', 'Shows'), null);
 });
 
 export interface SetupLibraryTestModule {};

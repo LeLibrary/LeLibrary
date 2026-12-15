@@ -20,6 +20,8 @@ const { createEditSessionStore, bearerToken } = require('../setup/edit-sessions.
 const review = require('../library/review.ts') as ReviewApi;
 const overrides = require('../library/overrides.ts') as OverridesApi;
 const sharedFixes = require('../library/shared-fixes.ts') as import('../library/shared-fixes.ts').SharedFixesApi;
+const libraryStore = require('../library/store.ts') as { applyRename: (scopeId: string, row: Record<string, any>, name: string) => Promise<void> };
+const renameProviders = require('../providers/rename.ts') as import('../providers/rename.ts').RenameApi;
 
 export interface SetupLibraryRoutesOptions {
   basePath?: string;
@@ -95,7 +97,7 @@ function mountSetupLibraryRoutes(app: Express, { basePath = '/api/setup', editSe
     // Providers whose key is currently parked: the Library tab hides their
     // rows instead of showing a stale library as if it were live.
     const unreachableProviders = require('../providers/index.ts').rejectedProviders(ctx.config);
-    res.json({ ...summary, hasPassword: ctx.hasPassword, canFix: Boolean(ctx.tmdbApiKey), unreachableProviders });
+    res.json({ ...summary, hasPassword: ctx.hasPassword, canFix: Boolean(ctx.tmdbApiKey), unreachableProviders, renameProviders: renameProviders.supportedProviders() });
   });
 
   // Library at a glance: size, 4K/HDR share, added this week (cached 10 min).
@@ -233,8 +235,11 @@ function mountSetupLibraryRoutes(app: Express, { basePath = '/api/setup', editSe
     // Teach LeLibrary this release for everyone (see library/shared-fixes.ts).
     const keys = sharedFixes.releaseKeys(row.raw, row.name);
     await sharedFixes.vote(ctx.scopeId, keys, { tmdbId, mediaType: override.mediaType, season: override.season, episode: override.episode }).catch(() => {});
-    const others = await sharedFixes.requeueFailedElsewhere(ctx.scopeId, keys).catch(() => 0);
-    if (others) setTimeout(() => ctx.engine.drainOnce().catch(() => {}), 0).unref?.();
+    // Requeueing matching failures in other libraries is shared-fix upkeep,
+    // not part of saving this fix: never hold the response open for it.
+    void sharedFixes.requeueFailedElsewhere(ctx.scopeId, keys)
+      .then((others) => { if (others) setTimeout(() => ctx.engine.drainOnce().catch(() => {}), 0).unref?.(); })
+      .catch(() => {});
     await refreshProjection(ctx);
     res.json({ ok: true });
   });
@@ -267,6 +272,35 @@ function mountSetupLibraryRoutes(app: Express, { basePath = '/api/setup', editSe
     await refreshProjection(ctx);
     setTimeout(() => ctx.engine.drainOnce().catch(() => {}), 0).unref?.();
     res.json({ ok: true });
+  });
+
+  // Rename one item in the provider's cloud, then queue it for matching with
+  // the new name. The client shows the owner an explicit notice that this
+  // sends a provider API request using the setup's saved provider key.
+  router.post('/:uuid/library/items/:id/rename', rateLimited(60_000, 30), async (req: Request, res: Response) => {
+    const ctx = await context(req, res);
+    if (!ctx) return;
+    const id = Number(req.params['id']);
+    const row = Number.isInteger(id) ? await review.itemForFix(ctx.scopeId, id) : null;
+    if (!row) { res.status(404).json({ error: 'File not found in this library' }); return; }
+    const support = renameProviders.supportFor(row.provider);
+    if (!support) { res.status(409).json({ error: 'This provider does not support renaming from LeLibrary.', code: 'rename-unsupported' }); return; }
+    const body = (req.body || {}) as Record<string, unknown>;
+    const checked = renameProviders.validateRenameName(row.provider, row, body['name']);
+    if (!checked.ok) { res.status(400).json({ error: checked.error }); return; }
+    const renamed = await renameProviders.renameProviderItem({
+      provider: row.provider, config: ctx.config, row, name: checked.name,
+    }).catch(() => ({ ok: false as const, status: 502, error: `${support.label} could not rename this item. Try again shortly.` }));
+    if (!renamed.ok) {
+      console.warn(`[Library] rename failed provider=${support.provider} status=${renamed.status || 'error'}`);
+      res.status(renamed.status).json({ error: renamed.error });
+      return;
+    }
+    const finalName = renamed.name || checked.name;
+    await libraryStore.applyRename(ctx.scopeId, row, finalName);
+    await refreshProjection(ctx);
+    setTimeout(() => ctx.engine.drainOnce().catch(() => {}), 0).unref?.();
+    res.json({ ok: true, name: finalName });
   });
 
   // Ask the matcher to try every unmatched file again now.

@@ -238,6 +238,7 @@ export function PartialSetupPage({ edit, previewOpen }: { edit?: EditMode; previ
     savedServices: edit?.savedServices ?? [],
     watchlistDraft: watchlist,
     mdblistKey: keys.mdblistKey ?? '',
+    tmdbKey: keys.tmdbApiKey ?? '',
     history: historyRowsOn(meta.watchHistory, historyAvailable),
   });
   // Settings the Nuvio profile already has are filled in after sign-in.

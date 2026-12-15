@@ -292,6 +292,26 @@ async function fetchDownloadSources(apiKey, params = { bypass_cache: true }, {
   });
 }
 
+// Rename one TorBox item through the family's own edit endpoint. TorBox has
+// separate IDs for torrents, usenet downloads and web downloads; the family
+// comes from the item's `source` field. A successful edit only changes the
+// display name in the user's account (never the cached database).
+function torboxEditRequest(family, id, name) {
+  const kind = String(family || 'torrent');
+  if (kind === 'usenet') return { path: '/usenet/editusenetdownload', body: { usenet_download_id: Number(id), name } };
+  if (kind === 'webdl') return { path: '/webdl/editwebdownload', body: { webdl_id: Number(id), name } };
+  return { path: '/torrents/edittorrent', body: { torrent_id: Number(id), name } };
+}
+
+async function editTorBoxItem(apiKey, family, id, name) {
+  if (!apiKey || apiKey.length < 10) return { error: 'API key invalid', status: 401 };
+  if (!Number.isInteger(Number(id)) || Number(id) <= 0) return { error: 'Invalid item id', status: 400 };
+  const edit = torboxEditRequest(family, id, name);
+  const result = await dataRequest('PUT', edit.path, apiKey, {}, edit.body);
+  if (result.error) return { error: result.error, status: result.status };
+  return { ok: true };
+}
+
 async function getTorBoxDownloads(apiKey, { requireFresh = false } = {}) {
   const params = { bypass_cache: true };
 
@@ -549,7 +569,7 @@ export interface TorboxApi {
   torboxRateStatus: () => { inFlight: number; queued: number; ratePerAccountEndpoint: number };
 }
 
-module.exports = { torboxListPage, torboxCachedListing, getTorBoxDownloads, getTorBoxStreamLink, getTorBoxFiles, getTorBoxPlaybackStatus, getTorBoxPlan, verifyTorBoxKey, hasTorBoxUsenet, isVideoFile, isJunkVideo, torboxRateStatus } satisfies TorboxApi
+module.exports = { torboxListPage, torboxCachedListing, getTorBoxDownloads, getTorBoxStreamLink, getTorBoxFiles, getTorBoxPlaybackStatus, getTorBoxPlan, verifyTorBoxKey, hasTorBoxUsenet, isVideoFile, isJunkVideo, torboxRateStatus, editTorBoxItem, torboxEditRequest } satisfies TorboxApi
 
 function torboxRateStatus() {
   return { inFlight: tbInFlight, queued: tbQueue.length, ratePerAccountEndpoint: TB_RATE_LIMIT };

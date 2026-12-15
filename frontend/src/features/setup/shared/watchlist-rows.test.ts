@@ -57,13 +57,25 @@ describe('"Your lists" rows in the pickers', () => {
   });
 
   it('services come from the draft (create) or the saved setup (edit)', () => {
-    expect(userListServicesFrom({}, null)).toEqual({ simkl: false, mdblist: false, anilist: false, trakt: false, history: false });
+    expect(userListServicesFrom({}, null)).toEqual({ simkl: false, mdblist: false, anilist: false, trakt: false, history: false, personal: false });
     expect(userListServicesFrom({ history: true }, null).history).toBe(true);
+    expect(userListServicesFrom({ tmdbKey: ' synthetic-tmdb ' }, null).personal).toBe(true);
+    expect(userListServicesFrom({ savedServices: ['tmdbApiKey'] }, null).personal).toBe(true);
     expect(userListServicesFrom({ mdblistKey: ' typed ', watchlistDraft: { simkl: { access_token: 'synthetic' }, anilist: { access_token: 'synthetic-ani' } } }, null))
-      .toEqual({ simkl: true, mdblist: true, anilist: true, trakt: false, history: false });
+      .toEqual({ simkl: true, mdblist: true, anilist: true, trakt: false, history: false, personal: false });
     expect(userListServicesFrom({ savedServices: ['mdblistKey'] }, {
       simkl: { connected: true, configured: true }, trakt: { connected: true, configured: true, legacy: true }, anilist: { connected: false, configured: true },
-    })).toEqual({ simkl: true, mdblist: true, anilist: false, trakt: true, history: false });
+    })).toEqual({ simkl: true, mdblist: true, anilist: false, trakt: true, history: false, personal: false });
+  });
+
+  it('personal shelves need a TMDB key and include the recommendations, new episodes and For you preset', () => {
+    const rows = userListBrowserRows({ ...none, personal: true });
+    expect(rows.map((row) => row.catalogId)).toEqual([
+      'lelibrary-user-personal-recommended-movie',
+      'lelibrary-user-personal-recommended-series',
+      'lelibrary-user-personal-newepisodes-series',
+    ]);
+    expect(rows.map((row) => row.name)).toEqual(['Recommended Movies', 'Recommended Series', 'New Episodes']);
   });
 
   it('MDBList lists come from the typed key first, else the saved setup', () => {

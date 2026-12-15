@@ -119,14 +119,25 @@ async function bestFor(keysList: ReleaseKeys[]): Promise<(SharedFix | null)[]> {
 async function requeueFailedElsewhere(scopeId: string, keys: ReleaseKeys): Promise<number> {
   if (!keys.hash && !keys.name) return 0;
   const pool = await store.ensure();
-  const { rowCount } = await pool.query(
-    `UPDATE lib_items SET match_version = NULL, match_next_retry_at = NULL
-      WHERE scope_id <> $1 AND removed_at IS NULL
-        AND (match_status = 'failed' OR (match_status = 'skipped' AND match_error IS NOT NULL))
-        AND (($2::text IS NOT NULL AND lower(raw->>'hash') = $2) OR ($3::text IS NOT NULL AND lower(regexp_replace(btrim(name), '\\s+', ' ', 'g')) = $3))`,
-    [scopeId, keys.hash, keys.name]
-  );
-  return rowCount || 0;
+  let total = 0;
+  // Two indexed lookups instead of one full-table scan: the partial expression
+  // indexes lib_items_retry_hash_idx / lib_items_retry_name_idx in db.ts match
+  // these exact expressions. An OR of both expressions over 700k+ rows took
+  // ~15 s on hosted and timed out the browser's fix request.
+  const base = `UPDATE lib_items SET match_version = NULL, match_next_retry_at = NULL
+      WHERE removed_at IS NULL AND scope_id <> $1
+        AND (match_status = 'failed' OR (match_status = 'skipped' AND match_error IS NOT NULL))`;
+  if (keys.hash) {
+    const { rowCount } = await pool.query(`${base}
+        AND lower(raw->>'hash') = $2`, [scopeId, keys.hash]);
+    total += rowCount || 0;
+  }
+  if (keys.name) {
+    const { rowCount } = await pool.query(`${base}
+        AND lower(regexp_replace(btrim(name), '\\s+', ' ', 'g')) = $2`, [scopeId, keys.name]);
+    total += rowCount || 0;
+  }
+  return total;
 }
 
 // How many agreeing libraries a shared fix needs before it is used for

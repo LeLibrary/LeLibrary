@@ -273,6 +273,7 @@ export function FullSetupPage({ edit, previewOpen }: { edit?: EditMode; previewO
     savedServices: edit?.savedServices ?? [],
     watchlistDraft: watchlist,
     mdblistKey: keys.mdblistKey ?? '',
+    tmdbKey: keys.tmdbApiKey ?? '',
     history: historyRowsOn(meta.watchHistory, historyAvailable),
   });
   const [confirmReset, setConfirmReset] = useState(false);

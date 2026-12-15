@@ -536,6 +536,59 @@ async function getRecommendations(apiKey, tmdbId, type, lang = 'en-US') {
   } catch { tmdbCache.set(cacheKey, [], 600); return []; }
 }
 
+// Lightweight TV detail for personal "New Episodes" rows: just the show's
+// display fields and its next scheduled episode. Cached 6 h in the bounded
+// shared TV detail cache; failures are cached briefly to avoid retry storms.
+async function getAiringInfo(apiKey, tmdbId, lang = 'en-US') {
+  const id = Number(tmdbId);
+  if (!Number.isInteger(id) || id <= 0 || !apiKey) return null;
+  const cacheKey = `airing:v1:${id}:${lang}`;
+  const cached = tmdbCache.get(cacheKey);
+  if (cached !== undefined) return cached;
+  try {
+    const auth = tmdbAuth(apiKey);
+    const res = await axios.get(`${TMDB_BASE}/tv/${id}`, {
+      headers: auth.headers,
+      params: { ...auth.params, language: lang, append_to_response: 'content_ratings' },
+      timeout: 8000,
+    });
+    const d = res.data && typeof res.data === 'object' ? res.data : {};
+    const rawNext = d.next_episode_to_air && typeof d.next_episode_to_air === 'object' ? d.next_episode_to_air : null;
+    const next = rawNext && Number.isInteger(Number(rawNext.season_number)) && Number(rawNext.episode_number) > 0
+      ? {
+        season: Number(rawNext.season_number),
+        episode: Number(rawNext.episode_number),
+        name: typeof rawNext.name === 'string' ? rawNext.name.slice(0, 200) : '',
+        airDate: typeof rawNext.air_date === 'string' ? rawNext.air_date : null,
+      }
+      : null;
+    let certification = null;
+    const langCode = String(lang || 'en-US').split('-')[1] || 'US';
+    const ratings = Array.isArray(d.content_ratings?.results) ? d.content_ratings.results : [];
+    const rating = ratings.find((r) => r && r.iso_3166_1 === 'US') || ratings.find((r) => r && r.iso_3166_1 === langCode) || ratings[0];
+    if (rating && typeof rating.rating === 'string' && rating.rating) certification = rating.rating;
+    const genres = (Array.isArray(d.genres) ? d.genres : [])
+      .map((g) => Number(g && g.id)).filter((g) => Number.isInteger(g) && g > 0);
+    const value = {
+      name: typeof d.name === 'string' ? d.name.slice(0, 200) : '',
+      poster: typeof d.poster_path === 'string' ? d.poster_path : null,
+      year: Number(String(d.first_air_date || '').slice(0, 4)) || null,
+      originalLanguage: typeof d.original_language === 'string' ? d.original_language : '',
+      genres,
+      adult: d.adult === true,
+      certification,
+      isAnime: typeof d.original_language === 'string' && d.original_language === 'ja' && genres.includes(16),
+      next,
+    };
+    if (!value.name) { tmdbCache.set(cacheKey, null, 600); return null; }
+    tmdbCache.set(cacheKey, value, 21600);
+    return value;
+  } catch {
+    tmdbCache.set(cacheKey, null, 600);
+    return null;
+  }
+}
+
 async function fetchSeasonVideos(auth, tmdbId, season, lang, fallbackPoster, idBase) {
   const seasonKey = sharedCache.makeKey('tmdbseason:v1', tmdbId, season.season_number, lang);
   const lastGoodKey = sharedCache.makeKey('tmdbseason-lkg:v1', tmdbId, season.season_number, lang);
@@ -1204,6 +1257,7 @@ export interface TmdbApi {
   searchPersonCredits: any;
   discoverByGenre: any;
   getRecommendations: any;
+  getAiringInfo: any;
   findByImdbId: any;
   getMetadata: any;
   imdbToTmdb: any;
@@ -1227,4 +1281,4 @@ export interface TmdbApi {
   cacheStats: any;
 }
 
-module.exports = { withMatchRequestCounter, searchMetadata, searchCandidates, searchPersonCredits, discoverByGenre, getRecommendations, findByImdbId, getMetadata, imdbToTmdb, imdbToTmdbCached, findEpisodeByAirDate, getSeasonEpisodeCounts, getSeriesSeasons, getSeasonEpisodes, getSeriesPickerFallback, seriesSeasonsFromVideos, seasonEpisodesFromVideos, titleScore, pickBestResult, clearCaches, getTrending, getPopular, getImdbId, getImdbIds, getMovieReleaseInfo, isTmdbAnimeItem, cacheStats } satisfies TmdbApi;
+module.exports = { withMatchRequestCounter, searchMetadata, searchCandidates, searchPersonCredits, discoverByGenre, getRecommendations, getAiringInfo, findByImdbId, getMetadata, imdbToTmdb, imdbToTmdbCached, findEpisodeByAirDate, getSeasonEpisodeCounts, getSeriesSeasons, getSeasonEpisodes, getSeriesPickerFallback, seriesSeasonsFromVideos, seasonEpisodesFromVideos, titleScore, pickBestResult, clearCaches, getTrending, getPopular, getImdbId, getImdbIds, getMovieReleaseInfo, isTmdbAnimeItem, cacheStats } satisfies TmdbApi;

@@ -74,6 +74,9 @@
 .lib-episode { display: grid; grid-template-columns: 1fr 1fr; gap: 10px; }
 .lib-episode .setup-field { margin: 0; }
 .lib-hint { grid-column: 1 / -1; margin: 0; color: var(--muted); font-size: 0.76rem; line-height: 1.5; }
+.lib-rename-note { margin: 0; padding: 11px 12px; border: 1px solid rgba(245, 158, 11, 0.35); border-radius: 10px; background: rgba(245, 158, 11, 0.06); color: var(--text); font-size: 0.8rem; line-height: 1.5; }
+.lib-fix-box form { display: flex; flex-direction: column; gap: 12px; }
+.lib-fix-box form .app-modal-actions { margin-top: 0; }
 
 /* Settings / Library switch on the edit page. Not sticky: the tier page has
    its own sticky step bar, and two stacked bars hid each other. */

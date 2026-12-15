@@ -84,6 +84,9 @@ test('row ids: the v6 ids, the old watchlist aliases, and nothing else', () => {
   assert.deepEqual(rows.parseUserListId('lelibrary-user-simkl-upnext-series'), { provider: 'simkl', list: 'upnext', type: 'series' });
   assert.deepEqual(rows.parseUserListId('lelibrary-user-mdblist-list.4242-movie'), { provider: 'mdblist', list: 'list.4242', type: 'movie' });
   assert.deepEqual(rows.parseUserListId('lelibrary-user-anilist-planning-movie'), { provider: 'anilist', list: 'planning', type: 'movie' });
+  assert.deepEqual(rows.parseUserListId('lelibrary-user-personal-recommended-movie'), { provider: 'personal', list: 'recommended', type: 'movie' });
+  assert.deepEqual(rows.parseUserListId('lelibrary-user-personal-newepisodes-series'), { provider: 'personal', list: 'newepisodes', type: 'series' });
+  assert.equal(rows.parseUserListId('lelibrary-user-personal-newepisodes-movie'), null);
   assert.deepEqual(rows.parseUserListId('torbox-watchlist-simkl-movie'), { provider: 'simkl', list: 'plantowatch', type: 'movie', alias: 'torbox-watchlist-simkl-movie' });
   assert.deepEqual(rows.parseUserListId('torbox-watchlist-mdblist-series'), { provider: 'mdblist', list: 'watchlist', type: 'series', alias: 'torbox-watchlist-mdblist-series' });
   // Trakt is dropped: its old rows are recognised (answered empty), not served.
@@ -102,14 +105,27 @@ test('AniList is Connect only: there is no username rule or normaliser left', ()
 });
 
 test('services: a Simkl connection, an MDBList key and a live AniList connection', () => {
-  assert.deepEqual(rows.userListServices({}), { simkl: false, mdblist: false, anilist: false, history: false });
+  assert.deepEqual(rows.userListServices({}), { simkl: false, mdblist: false, anilist: false, history: false, personal: false });
   assert.deepEqual(rows.userListServices({
     watchlist: { simkl: { access_token: SIMKL_TOKEN }, anilist: { access_token: ANILIST_TOKEN } },
     mdblistKey: MDB_KEY,
-  }), { simkl: true, mdblist: true, anilist: true, history: true });
+  }), { simkl: true, mdblist: true, anilist: true, history: true, personal: false });
+  assert.equal(rows.userListServices({ tmdbApiKey: 'synthetic-tmdb' }).personal, true);
   assert.equal(rows.userListServices({ watchlist: { anilist: { access_token: ANILIST_TOKEN, expires_at: Date.now() - 1000 } } }).anilist, false, 'expired AniList token');
   // A saved username from before v6.1 powers nothing.
   assert.equal(rows.userListServices({ anilistUser: 'Neo_99' }).anilist, false);
+});
+
+test('personal row titles are type-aware and fixed rows list them in picker order', () => {
+  assert.equal(rows.userListTitle({ provider: 'personal', list: 'recommended', type: 'movie' }), 'Recommended Movies');
+  assert.equal(rows.userListTitle({ provider: 'personal', list: 'recommended', type: 'series' }), 'Recommended Series');
+  assert.equal(rows.userListTitle({ provider: 'personal', list: 'newepisodes', type: 'series' }), 'New Episodes');
+  const fixed = rows.fixedRowsFor({ simkl: false, mdblist: false, anilist: false, history: false, personal: true });
+  assert.deepEqual(fixed.map((row) => [row.id, row.title]), [
+    ['lelibrary-user-personal-recommended-movie', 'Recommended Movies'],
+    ['lelibrary-user-personal-recommended-series', 'Recommended Series'],
+    ['lelibrary-user-personal-newepisodes-series', 'New Episodes'],
+  ]);
 });
 
 // ── Simkl ─────────────────────────────────────────────────────────────────
@@ -693,6 +709,8 @@ test('draft preview: personal rows are samples with a label, never fetched', asy
     ['lelibrary-user-simkl-upnext-series', 'series', 'simkl'],
     ['lelibrary-user-mdblist-list.42-movie', 'movie', 'mdblist'],
     ['lelibrary-user-anilist-current-series', 'series', 'anilist'],
+    ['lelibrary-user-personal-recommended-movie', 'movie', 'personal'],
+    ['lelibrary-user-personal-newepisodes-series', 'series', 'personal'],
     ['torbox-watchlist-mdblist-movie', 'movie', 'mdblist'],
   ]) {
     const out = await buildDraftCatalog({ type, catalogId: id, config: {} }, { serverKey: () => { throw new Error('must not build'); } });
