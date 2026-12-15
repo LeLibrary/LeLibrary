@@ -124,7 +124,12 @@ export function presetSources(preset: HomeRowPreset, available: BrowserSource[])
 
   const ids = preset.catalogIds ?? [];
   for (const id of ids) {
-    const match = available.find((source) => source.catalogId === id);
+    // Preset ids come from catalogdefs (`trending_movies`), while the live
+    // registry serves every source as `lib-<id>`. Match both so the menu
+    // counts real rows instead of treating every preset as already added.
+    const match = available.find((source) => (
+      source.catalogId === id || source.catalogId === `lib-${id}` || source.id === id || source.id === `lib-${id}`
+    ));
     if (match) add(match);
   }
   return selected;
@@ -132,13 +137,17 @@ export function presetSources(preset: HomeRowPreset, available: BrowserSource[])
 
 // Pure: append the preset after the current Home, never reorder or drop what
 // is already there, and skip rows already on Home (identity is catalogId +
-// type + addonId, exactly like the picker's own toggle).
-export function presetRows(preset: HomeRowPreset, available: BrowserSource[], current: HomeRowDoc[]): { rows: HomeRowDoc[]; added: number } {
+// type + addonId, exactly like the picker's own toggle). `total` is how many
+// preset rows exist in this setup at all; callers use it to distinguish
+// "Added" from "Unavailable".
+export function presetRows(preset: HomeRowPreset, available: BrowserSource[], current: HomeRowDoc[]): { rows: HomeRowDoc[]; added: number; total: number } {
+  const sources = presetSources(preset, available);
   const known = new Set(current.map((row) => sourceKey(row.source)));
-  const fresh = presetSources(preset, available).filter((source) => !known.has(sourceKey(source)));
-  if (fresh.length === 0) return { rows: current, added: 0 };
+  const fresh = sources.filter((source) => !known.has(sourceKey(source)));
+  if (fresh.length === 0) return { rows: current, added: 0, total: sources.length };
   return {
     rows: [...current, ...fresh.map((source, index) => homeRowFromSource(source, current.length + index))],
     added: fresh.length,
+    total: sources.length,
   };
 }

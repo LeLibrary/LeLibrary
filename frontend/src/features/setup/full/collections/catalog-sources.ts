@@ -59,9 +59,11 @@ const NO_ROWS: BrowserSource[] = [];
 export function useCatalogSources(prefix: string | null, platform: string, userLists: BrowserSource[] = NO_ROWS): {
   sources: BrowserSource[];
   failed: boolean;
+  loading: boolean;
 } {
   const [registry, setRegistry] = useState<BrowserSource[]>([]);
   const [failed, setFailed] = useState(false);
+  const [loaded, setLoaded] = useState(false);
 
   useEffect(() => {
     let cancelled = false;
@@ -86,13 +88,15 @@ export function useCatalogSources(prefix: string | null, platform: string, userL
           });
         }
         setRegistry(normalized);
+        setLoaded(true);
       })
-      .catch(() => { if (!cancelled) setFailed(true); });
+      .catch(() => { if (!cancelled) { setFailed(true); setLoaded(true); } });
     return () => { cancelled = true; };
   }, []);
 
   return useMemo(() => ({
     sources: [...nativeLibraryRows(prefix, platform), ...DISCOVERY_ROWS, ...userLists, ...registry],
     failed,
-  }), [registry, prefix, platform, failed, userLists]);
+    loading: !loaded,
+  }), [registry, prefix, platform, failed, userLists, loaded]);
 }

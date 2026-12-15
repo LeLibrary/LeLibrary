@@ -42,6 +42,28 @@ describe('Home row presets', () => {
     ]);
   });
 
+  it('matches the live registry ids, which carry the lib- prefix', () => {
+    const essentials = HOME_ROW_PRESETS.find((preset) => preset.id === 'essentials')!;
+    const registry = available
+      .filter((row) => row.catalogId !== 'torbox-movies' && !row.nativeLibrary)
+      .map((row) => ({ ...row, catalogId: `lib-${row.catalogId}` }));
+    expect(presetSources(essentials, registry).map((row) => row.catalogId)).toEqual([
+      'lib-trending_movies', 'lib-trending_series', 'lib-tmdb_popular_movies', 'lib-tmdb_popular_series',
+      'lib-new_latest_releases_movies', 'lib-new_latest_airing_shows_series', 'lib-trending_imdb_top100_movies',
+    ]);
+  });
+
+  it('reports unavailable presets separately from already-added rows', () => {
+    const essentials = HOME_ROW_PRESETS.find((preset) => preset.id === 'essentials')!;
+    const none = presetRows(essentials, [], []);
+    expect(none.added).toBe(0);
+    expect(none.total).toBe(0);
+    const all = presetSources(essentials, available).map((row, index) => homeRowFromSource(row, index));
+    const added = presetRows(essentials, available, all);
+    expect(added.added).toBe(0);
+    expect(added.total).toBeGreaterThan(0);
+  });
+
   it('LeLibrary Special includes the core library shelves and collections, not every genre', () => {
     const special = HOME_ROW_PRESETS.find((preset) => preset.id === 'lelibrary-special')!;
     const ids = presetSources(special, available).map((row) => row.catalogId);

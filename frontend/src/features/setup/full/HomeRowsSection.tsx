@@ -97,7 +97,7 @@ export function HomeRowsSection({ rows, onChange, platform, prefix, lang, hasMdb
     () => userListPickerRows(userLists.services, mdblistLists.lists),
     [userLists.services, mdblistLists.lists],
   );
-  const { sources: all, failed } = useCatalogSources(prefix, platform, personalRows);
+  const { sources: all, failed, loading: loadingSources } = useCatalogSources(prefix, platform, personalRows);
   const region = regionForLang(lang);
   const base = useMemo(() => homePickerSources(all, region), [all, region]);
   const [query, setQuery] = useState('');
@@ -116,6 +116,23 @@ export function HomeRowsSection({ rows, onChange, platform, prefix, lang, hasMdb
     document.body.style.overflow = 'hidden';
     return () => { document.removeEventListener('keydown', onKey); document.body.style.overflow = overflow; };
   }, [addOpen, importOpen]);
+  // Close the preset dropdown when tapping outside it or pressing Escape.
+  useEffect(() => {
+    function onPointerDown(event: PointerEvent) {
+      const menu = presetMenu.current;
+      if (!menu?.open) return;
+      if (event.target instanceof Node && !menu.contains(event.target)) menu.removeAttribute('open');
+    }
+    function onKey(event: KeyboardEvent) {
+      if (event.key === 'Escape') presetMenu.current?.removeAttribute('open');
+    }
+    document.addEventListener('pointerdown', onPointerDown);
+    document.addEventListener('keydown', onKey);
+    return () => {
+      document.removeEventListener('pointerdown', onPointerDown);
+      document.removeEventListener('keydown', onKey);
+    };
+  }, []);
 
   const browser = useMemo(() => [...base, ...imported], [base, imported]);
   const chosen = useMemo(
@@ -138,6 +155,10 @@ export function HomeRowsSection({ rows, onChange, platform, prefix, lang, hasMdb
     const preset = HOME_ROW_PRESETS.find((entry) => entry.id === id);
     if (!preset) return;
     const result = presetRows(preset, browser, rows);
+    if (result.total === 0) {
+      toast(setupCopy('No rows from that preset are available for this setup.', 'No rows from that preset are available for this setup.'), 'error');
+      return;
+    }
     if (result.added === 0) {
       toast(setupCopy('Those rows are already on your Home.', 'Those rows are already on your Home.'));
       return;
@@ -298,10 +319,12 @@ export function HomeRowsSection({ rows, onChange, platform, prefix, lang, hasMdb
               </summary>
               <div className="hr-preset-menu" role="menu">
                 {HOME_ROW_PRESETS.map((preset) => {
-                  const count = presetRows(preset, browser, rows).added;
+                  const result = presetRows(preset, browser, rows);
+                  const count = result.added;
+                  const unavailable = !loadingSources && result.total === 0;
                   return (
                     <button
-                      type="button" key={preset.id} role="menuitem" disabled={count === 0}
+                      type="button" key={preset.id} role="menuitem" disabled={loadingSources || count === 0}
                       onClick={() => applyPreset(preset.id)}
                     >
                       <span className="hr-preset-icon" aria-hidden="true">{preset.icon}</span>
@@ -309,7 +332,15 @@ export function HomeRowsSection({ rows, onChange, platform, prefix, lang, hasMdb
                         <strong>{setupCopy(preset.label, preset.label)}</strong>
                         <small>{setupCopy(preset.hint, preset.hint)}</small>
                       </span>
-                      <b>{count > 0 ? setupCopy('{{count}} rows', '{{count}} rows', { count }) : setupCopy('Added', 'Added')}</b>
+                      <b>
+                        {loadingSources
+                          ? setupCopy('Loading…', 'Loading…')
+                          : unavailable
+                            ? setupCopy('Unavailable', 'Unavailable')
+                            : count > 0
+                              ? setupCopy('{{count}} rows', '{{count}} rows', { count })
+                              : setupCopy('Added', 'Added')}
+                      </b>
                     </button>
                   );
                 })}
