@@ -11,6 +11,7 @@ const { handleConfiguredManifest } = require('./manifest.ts') as ManifestApi;
 const { handleCatalog } = require('./catalog.ts') as CatalogApi;
 const { handleMeta } = require('./meta.ts') as MetaApi;
 const { handleStream } = require('./stream.ts') as StreamApi;
+const { handleCollectionsProfile } = require('./collections.ts') as import('./collections.ts').CollectionsApi;
 const crypto = require('node:crypto') as typeof import('node:crypto');
 const { getClientIntegration } = require('../client-integrations/index.ts') as {
   getClientIntegration: (id: unknown, options?: Record<string, unknown>) => any;
@@ -105,7 +106,7 @@ async function runClientIntegration(req: any, res: any, routeClass: string, hand
     const body = typeof adapter.response === 'function'
       ? adapter.response({ route: routeClass, body: outcome.body, context: { type: req.params.type } })
       : outcome.body;
-    const count = Array.isArray(body?.streams) ? body.streams.length : Array.isArray(body?.metas) ? body.metas.length : body?.meta ? 1 : 0;
+    const count = Array.isArray(body) ? body.length : Array.isArray(body?.streams) ? body.streams.length : Array.isArray(body?.metas) ? body.metas.length : body?.meta ? 1 : 0;
     const stages = finishClientIntegrationStages(req);
     res.setHeader('Server-Timing', clientIntegrationTimingHeader(stages));
     console.log(`[ClientIntegration] id=${requestId} client=${adapter.id} route=${routeClass} type=${req.params.type || 'none'} namespace=${integrationIdNamespace(req.params.id)} latencyMs=${Date.now() - started} stages=${clientIntegrationTimingLog(stages)} count=${count} outcome=ok`);
@@ -129,6 +130,11 @@ app.get('/:token/i/:client/catalog/:type/:catalogId.json', (req: any, res: any) 
 app.get('/:token/i/:client/catalog/:type/:catalogId/:extra.json', (req: any, res: any) => runClientIntegration(req, res, 'catalog', (fReq: any, fRes: any) => handleCatalog(fReq, fRes, { resolveConfig }), { metas: [] }));
 app.get('/:token/i/:client/meta/:type/:id.json', (req: any, res: any) => runClientIntegration(req, res, 'meta', (fReq: any, fRes: any) => handleMeta(fReq, fRes, { resolveConfig }), { meta: null }));
 app.get('/:token/i/:client/stream/:type/:id.json', (req: any, res: any) => runClientIntegration(req, res, 'stream', (fReq: any, fRes: any) => handleStream(fReq, fRes, { resolveConfig }), { streams: [] }));
+// Nuvio-style folders document next to the manifest, for clients (sUP) that
+// install a facade link and resolve collections.json as a sibling resource.
+const runCollections = (fReq: any, fRes: any) => handleCollectionsProfile(fReq, fRes, { resolveConfig });
+app.get('/:token/i/:client/collections.json', (req: any, res: any) => runClientIntegration(req, res, 'collections', runCollections, []));
+app.get('/:token/i/:client/nuvio-collections.json', (req: any, res: any) => runClientIntegration(req, res, 'collections', runCollections, []));
 }
 
 module.exports = { mountIntegrationRoutes } satisfies IntegrationApi;

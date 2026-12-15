@@ -50,11 +50,11 @@ export interface CollectionsDeps {
 
 export interface CollectionsApi {
   mountCollectionsRoutes: (app: Express, deps: CollectionsDeps) => void;
+  handleCollectionsProfile: (req: any, res: any, deps: CollectionsDeps) => Promise<void>;
 }
 
-function mountCollectionsRoutes(app: Express, deps: CollectionsDeps): void {
+async function handleCollectionsProfile(req: any, res: any, deps: CollectionsDeps): Promise<void> {
   const { resolveConfig } = deps;
-  async function handleNuvioProfile(req: any, res: any) {
     const config = await resolveConfig(req.params.token);
     if (!config) {
       res.setHeader('Cache-Control', 'no-store');
@@ -293,11 +293,13 @@ function mountCollectionsRoutes(app: Express, deps: CollectionsDeps): void {
     const ownedLibraryCollection = buildLibraryCollection(metas, addonId, config);
     if (req.query.owned_only === '1') return res.json(renderCollections([ownedLibraryCollection]));
     res.json(renderCollections([...curated, ...imported, ownedLibraryCollection]));
-  }
-
-  app.get('/:token/collections.json', handleNuvioProfile);
-  app.get('/:token/nuvio-collections/manifest.json', handleNuvioProfile);
-  app.get('/:token/nuvio-collections.json', handleNuvioProfile);
 }
 
-module.exports = { mountCollectionsRoutes } satisfies CollectionsApi;
+function mountCollectionsRoutes(app: Express, deps: CollectionsDeps): void {
+  const handle = (req: any, res: any) => handleCollectionsProfile(req, res, deps);
+  app.get('/:token/collections.json', handle);
+  app.get('/:token/nuvio-collections/manifest.json', handle);
+  app.get('/:token/nuvio-collections.json', handle);
+}
+
+module.exports = { mountCollectionsRoutes, handleCollectionsProfile } satisfies CollectionsApi;

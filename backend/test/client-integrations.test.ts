@@ -151,7 +151,22 @@ test('the app registers every sibling client facade route', () => {
     '/:token/i/:client/catalog/:type/:catalogId/:extra.json',
     '/:token/i/:client/meta/:type/:id.json',
     '/:token/i/:client/stream/:type/:id.json',
+    '/:token/i/:client/collections.json',
+    '/:token/i/:client/nuvio-collections.json',
   ]) assert.ok(paths.includes(path), `missing ${path}`);
+});
+
+test('StreamUp facade serves collections.json as a sibling resource for folder support', async () => {
+  const token = encodeConfig({ provider: 'none' });
+  for (const [routePath, client] of [
+    ['/:token/i/:client/collections.json', 'streamup'],
+    ['/:token/i/:client/nuvio-collections.json', 'streamup'],
+  ]) {
+    const response = await invokeRoute(routePath, { token, client });
+    assert.equal(response.status, 200);
+    assert.ok(Array.isArray(response.body));
+    assert.match(response.headers['Cache-Control'] || '', /no-store/);
+  }
 });
 
 test('STRMR facade delegates an IMDb stream request to the shared Custom Streams lane', async () => {

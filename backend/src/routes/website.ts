@@ -1781,6 +1781,7 @@ const STATUS_CHECKS = [
     if (req.path === '/app' || req.path.startsWith('/app/')) return next();
     // The addon's base manifest (no token) is registered after this router.
     if (req.path === '/manifest.json') return next();
+    // `i/:client/collections.json` is covered by the optional facade prefix.
     if (/^\/[^\/]+\/(?:i\/[a-z0-9-]+\/)?(preview|manifest|catalog|meta|stream|play|knaben|indexer|collections|nuvio-collections|custom-streams|erdb|library|jellyfin)\b/.test(req.path)) return next();
     serveErrorPage(res, req, 404, 'Page Not Found', ERROR_DESCRIPTIONS[404]);
   });
