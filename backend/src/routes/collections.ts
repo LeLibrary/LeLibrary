@@ -80,8 +80,13 @@ async function handleCollectionsProfile(req: any, res: any, deps: CollectionsDep
     // the exact source payload when pushing an imported collection so list IDs,
     // filters and sort order behave exactly like the original community pack.
     function nativeNuvioSources(folder: any) {
-      if (!Array.isArray(folder?.sources)) return [];
-      return folder.sources.filter((source: any) => {
+      // Saved studio folders keep native TMDB/Trakt sources in `nativeSources`;
+      // older imported rows put them in `sources`. Read both.
+      const raw = [
+        ...(Array.isArray(folder?.nativeSources) ? folder.nativeSources : []),
+        ...(Array.isArray(folder?.sources) ? folder.sources : []),
+      ];
+      return raw.filter((source: any) => {
         const provider = String(source?.provider || '').toLowerCase();
         if (provider === 'trakt') return Number.isFinite(Number(source.traktListId)) && Number(source.traktListId) > 0;
         if (provider !== 'tmdb') return false;
@@ -98,8 +103,20 @@ async function handleCollectionsProfile(req: any, res: any, deps: CollectionsDep
       )).map((source: any) => ({ ...source }));
     }
 
+    const savedCollections = (Array.isArray(config.collections) ? config.collections : [])
+      .filter((collection: any) => collection && typeof collection === 'object' && Array.isArray(collection.folders));
     const curatedModule = require('../catalog/curated-collections.ts');
-    const curatedSourceIds = curatedModule.curatedSourceIds(config.nuvioCollectionPacks);
+    const getSourceDefinition = require('../catalog/catalog-source-registry.ts').getSourceDefinition;
+    const savedCuratedSourceIds = savedCollections
+      .flatMap((collection: any) => collection.folders)
+      .flatMap((folder: any) => (Array.isArray(folder?.catalogSources) ? folder.catalogSources : []))
+      .map((source: any) => String(source?.catalogId || ''))
+      .filter((catalogId: string) => catalogId.startsWith('lib-') && !!getSourceDefinition(catalogId.slice(4)))
+      .map((catalogId: string) => catalogId.slice(4));
+    const curatedSourceIds = [...new Set([
+      ...curatedModule.curatedSourceIds(config.nuvioCollectionPacks),
+      ...savedCuratedSourceIds,
+    ])];
     const curatedCatalogIds = new Set(curatedSourceIds.map((id: any) => `lib-${id}`));
     // Nuvio's addon-source schema has no `title` field. It displays `genre`
     // beneath the generic catalogue name, so send a readable label there while
@@ -153,10 +170,12 @@ async function handleCollectionsProfile(req: any, res: any, deps: CollectionsDep
             };
             // `sources` is the current Nuvio model. `catalogSources` is emitted
             // only for legacy folder documents that do not already have sources.
-            if (sources.length) folder.sources = sources;
-            else folder.catalogSources = Array.isArray(f.catalogSources) && f.catalogSources.length
+            const catalogSources = Array.isArray(f.catalogSources) && f.catalogSources.length
               ? f.catalogSources.map(renderCatalogSource)
-              : [{ addonId, catalogId: 'torbox-collections', type: 'movie', genre: '' }];
+              : [];
+            if (sources.length) folder.sources = sources;
+            if (catalogSources.length) folder.catalogSources = catalogSources;
+            else if (!sources.length) folder.catalogSources = [{ addonId, catalogId: 'torbox-collections', type: 'movie', genre: '' }];
             return folder;
           }),
         }));
@@ -194,11 +213,23 @@ async function handleCollectionsProfile(req: any, res: any, deps: CollectionsDep
       return (importedOrder.get(aKey) ?? Number.MAX_SAFE_INTEGER) - (importedOrder.get(bKey) ?? Number.MAX_SAFE_INTEGER);
     });
     imported.forEach(collection => { delete collection._importSourceId; delete collection.enabled; });
-    // Saved Collections Wizard documents were an accounts-era feature (removed
-    // in v5.5): the packs plus the live franchise collection are the tree now.
+    // The studio saves the current collection document in config.collections;
+    // legacy setups also carry nuvioCollectionPacks or importedRows. Emit the
+    // saved document first and skip duplicate ids from the legacy projections.
+    const orderedCollections: any[] = [];
+    const seenCollectionIds = new Set<string>();
+    for (const group of [savedCollections, curated, imported]) {
+      for (const collection of group) {
+        if (!collection || typeof collection !== 'object' || !Array.isArray(collection.folders)) continue;
+        const id = typeof collection.id === 'string' ? collection.id : '';
+        if (id && seenCollectionIds.has(id)) continue;
+        if (id) seenCollectionIds.add(id);
+        orderedCollections.push(collection);
+      }
+    }
     if (config.catalogFranchises === false && req.query.owned_only !== '1') {
       cacheNuvioCollections(res);
-      return res.json(renderCollections([...curated, ...imported]));
+      return res.json(renderCollections(orderedCollections));
     }
 
     const userKey = providers.getUserKey(config);
@@ -287,12 +318,12 @@ async function handleCollectionsProfile(req: any, res: any, deps: CollectionsDep
         });
       }
       res.setHeader('Cache-Control', 'no-cache, no-store, must-revalidate, max-age=0');
-      return res.json(renderCollections([...curated, ...imported]));
+      return res.json(renderCollections(orderedCollections));
     }
     cacheNuvioCollections(res);
     const ownedLibraryCollection = buildLibraryCollection(metas, addonId, config);
     if (req.query.owned_only === '1') return res.json(renderCollections([ownedLibraryCollection]));
-    res.json(renderCollections([...curated, ...imported, ownedLibraryCollection]));
+    res.json(renderCollections([...orderedCollections, ownedLibraryCollection]));
 }
 
 function mountCollectionsRoutes(app: Express, deps: CollectionsDeps): void {

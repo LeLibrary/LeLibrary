@@ -532,9 +532,21 @@ function getConfiguredManifest(baseUrl: string, config: LooseConfig = {}, { watc
       for (const r of curatedRefs) if (r && !merged.includes(r)) merged.push(r);
     } else if (useCompactCuratedRoutes) {
       const defs = require('../catalog/catalogdefs.ts').catalogs;
+      const curatedModule = require('../catalog/curated-collections.ts');
       const compactRefs = [...curatedRefs, ...folderRefs];
-      const types = new Set(compactRefs.map((id) => defs[id]?.type === 'movie' ? 'movie' : defs[id] ? 'series' : null).filter(Boolean));
-      for (const type of types) {
+      const labelOptions = new Map();
+      for (const id of compactRefs) {
+        const def = defs[id];
+        if (!def) continue;
+        const type = def.type === 'movie' ? 'movie' : 'series';
+        const label = curatedModule.curatedFolderLabel(`lib-${id}`, type)
+          || curatedModule.curatedSourceDisplayName(`lib-${id}`, type);
+        if (!label) continue;
+        if (!labelOptions.has(type)) labelOptions.set(type, []);
+        const list = labelOptions.get(type);
+        if (!list.includes(label)) list.push(label);
+      }
+      for (const [type, options] of labelOptions) {
         catalogs.push({
           id: `lelibrary-curated-${type}`,
           type,
@@ -542,7 +554,10 @@ function getConfiguredManifest(baseUrl: string, config: LooseConfig = {}, { watc
           // source name short so folder labels stay readable.
           name: 'LeLibrary',
           showInHome: false,
-          extra: [{ name: 'genre', isRequired: false }, { name: 'skip' }],
+          // List the canonical folder labels as genre options. Clients that
+          // browse catalogs (sUP) need an option to send; Nuvio's folders send
+          // the same label from their folder source.
+          extra: [{ name: 'genre', isRequired: false, ...(options.length ? { options } : {}) }, { name: 'skip' }],
         });
       }
     }

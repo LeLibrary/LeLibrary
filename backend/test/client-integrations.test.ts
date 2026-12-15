@@ -382,3 +382,71 @@ test('STRMR search and skip facade paths fail closed without required metadata c
 });
 
 export interface ClientIntegrationsTestTestModule {};
+
+test('StreamUp uses the Nuvio-dialect manifest so collections folder sources resolve', () => {
+  assert.equal(getClientIntegration('streamup', { fallback: false }).manifestMode, 'nuvio');
+  const config = {
+    provider: 'none', tmdbApiKey: 'synthetic-tmdb', nuvioUsenet: true, wizard: true,
+    collections: [{
+      id: 'collection-saved', title: 'Saved Picks',
+      folders: [{
+        id: 'folder-saved', title: 'Trending',
+        catalogSources: [{ catalogId: 'lib-trending_movies', type: 'movie' }],
+      }],
+    }],
+  };
+  const manifest = getConfiguredManifest(BASE, config, {
+    token: 'synthetic-token', integration: 'nuvio', collectionRefs: ['trending_movies'],
+  });
+  const compact = manifest.catalogs.find((row) => row.id === 'lelibrary-curated-movie');
+  assert.ok(compact, 'compact curated route is declared');
+  assert.deepEqual(compact.extra.find((entry) => entry.name === 'genre')?.options, ['Trending Movies']);
+});
+
+test('collections.json renders the saved studio document and matches the manifest', async () => {
+  const token = encodeConfig({
+    provider: 'none', tmdbApiKey: 'synthetic-tmdb', nuvioUsenet: true, wizard: true,
+    catalogFranchises: false,
+    collections: [{
+      id: 'collection-saved', title: 'Saved Picks',
+      folders: [
+        {
+          id: 'folder-saved', title: 'Trending',
+          catalogSources: [{ catalogId: 'lib-trending_movies', type: 'movie' }],
+        },
+        {
+          id: 'folder-native', title: 'Nolan',
+          catalogSources: [],
+          nativeSources: [{ provider: 'tmdb', tmdbSourceType: 'PERSON', tmdbId: 525, title: 'Christopher Nolan', mediaType: 'MOVIE', sortBy: 'popularity.desc', filters: {} }],
+        },
+      ],
+    }],
+  });
+  assert.ok(token.length <= 2048, 'legacy token stays decodable');
+  const collections = await invokeRoute('/:token/collections.json', { token });
+  assert.equal(collections.status, 200);
+  assert.equal(collections.body.length, 1, 'the saved collection is the only one');
+  const folder = collections.body[0].folders.find((entry) => entry.id === 'folder-saved');
+  assert.deepEqual(folder.catalogSources[0], {
+    addonId: collections.body[0].folders[0].catalogSources[0].addonId,
+    catalogId: 'lelibrary-curated-movie',
+    type: 'movie',
+    genre: 'Trending Movies',
+  });
+  const nativeFolder = collections.body[0].folders.find((entry) => entry.id === 'folder-native');
+  assert.equal(nativeFolder.sources[0].provider, 'tmdb');
+  assert.equal(nativeFolder.sources[0].tmdbId, 525);
+
+  const manifest = await invokeRoute('/:token/manifest.json', { token });
+  assert.equal(manifest.status, 200);
+  const compact = manifest.body.catalogs.find((row) => row.id === 'lelibrary-curated-movie');
+  assert.ok(compact, 'manifest advertises the same compact route the folder source uses');
+  assert.ok(compact.extra.find((entry) => entry.name === 'genre')?.options.includes('Trending Movies'));
+
+  const facade = await invokeRoute('/:token/i/:client/manifest.json', { token, client: 'streamup' });
+  assert.equal(facade.status, 200);
+  assert.ok(facade.body.catalogs.some((row) => row.id === 'lelibrary-curated-movie'));
+  const facadeCollections = await invokeRoute('/:token/i/:client/collections.json', { token, client: 'streamup' });
+  assert.equal(facadeCollections.status, 200);
+  assert.equal(facadeCollections.body[0].folders[0].catalogSources[0].catalogId, 'lelibrary-curated-movie');
+});

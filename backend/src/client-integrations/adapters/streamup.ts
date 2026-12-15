@@ -71,7 +71,7 @@ const adapter: StreamupAdapter = {
   id: 'streamup',
   label: 'StreamUp',
   status: 'supported',
-  manifestMode: 'stremio',
+  manifestMode: 'nuvio',
   // StreamUp reads the manifest as-is, so it keeps every type and id prefix
   // (anime and kitsu included) instead of a projected subset. It reads at
   // most 250 catalogs; trim so an unusually large manifest stays valid.
