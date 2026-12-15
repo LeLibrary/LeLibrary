@@ -103,6 +103,46 @@ test('STRMR policy leaves margin below measured client deadlines', () => {
   assert.ok(policy.externalMs < policy.streamMs);
 });
 
+test('StreamUp policy and response rules match the sUP developer kit limits', () => {
+  const adapter = getClientIntegration('streamup', { fallback: false });
+  assert.ok(adapter.requestPolicy.manifestMs < 6500);
+  assert.ok(adapter.requestPolicy.catalogMs < 9000);
+  assert.ok(adapter.requestPolicy.metaMs < 9000);
+  assert.ok(adapter.requestPolicy.streamMs < 12000);
+  assert.ok(adapter.requestPolicy.externalMs < adapter.requestPolicy.streamMs);
+
+  const manyCatalogs = Array.from({ length: 300 }, (_, i) => ({ id: `c${i}`, type: 'movie' }));
+  const projected = adapter.manifest({ manifest: { id: 'x', catalogs: manyCatalogs } });
+  assert.equal(projected.catalogs.length, 250);
+
+  const streams = [
+    { name: 'Owned copy', description: '4K', url: 'https://cdn.example.com/movie.mkv' },
+    { name: 'ℹ️ No streams found', description: 'notice', url: 'https://lelibrary.uk/stream-notice', _notice: true },
+    { name: 'ℹ Some notice without flag', url: 'https://cdn.example.com/notice.mkv' },
+    { name: 'Plain HTTP', url: 'http://cdn.example.com/movie.mkv' },
+    { name: 'Local', url: 'https://media.local/movie.mkv' },
+    { name: 'IP host', url: 'https://192.0.2.10/movie.mkv' },
+    { name: 'Port', url: 'https://cdn.example.com:8443/movie.mkv' },
+    { name: 'Credentials', url: 'https://user:pass@cdn.example.com/movie.mkv' },
+    { name: 'Fragment', url: 'https://cdn.example.com/movie.mkv#t=10' },
+    { name: 'Torrent', infoHash: 'a'.repeat(40) },
+    { name: 'Web page', externalUrl: 'https://example.com/watch' },
+    { name: 'YouTube', ytId: 'dQw4w9WgXcQ' },
+    ...Array.from({ length: 130 }, (_, i) => ({ name: `Stream ${i}`, url: `https://cdn.example.com/movie-${i}.mkv` })),
+  ];
+  const body = adapter.response({ route: 'stream', body: { streams } });
+  assert.equal(body.streams.length, 120);
+  assert.equal(body.streams[0].name, 'Owned copy');
+  assert.equal(body.streams.some((row) => row.url === 'http://cdn.example.com/movie.mkv'), false);
+  assert.equal(body.streams.some((row) => row.infoHash), false);
+  assert.equal(body.streams.some((row) => row.name.includes('notice')), false);
+  assert.ok(body.streams.some((row) => row.ytId === 'dQw4w9WgXcQ'));
+
+  const catalog = adapter.response({ route: 'catalog', body: { metas: Array.from({ length: 300 }, (_, i) => ({ id: `tt${i}` })) } });
+  assert.equal(catalog.metas.length, 250);
+  assert.equal(adapter.response({ route: 'meta', body: { meta: { id: 'tt1' } } }).meta.id, 'tt1');
+});
+
 test('the app registers every sibling client facade route', () => {
   const paths = (app.router ?? app._router).stack.map(layer => layer.route?.path).filter(Boolean);
   for (const path of [

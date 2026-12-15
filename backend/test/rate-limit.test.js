@@ -20,9 +20,14 @@ function fakeReq(path) {
 function hit(middleware, req) {
   let status = 200;
   let nexted = false;
-  const res = { status(code) { status = code; return res; }, json() { return res; } };
+  const headers = {};
+  const res = {
+    setHeader(name, value) { headers[name] = value; },
+    status(code) { status = code; return res; },
+    json() { return res; },
+  };
   middleware(req, res, () => { nexted = true; });
-  return { status, nexted };
+  return { status, nexted, headers };
 }
 
 test('different routes do not share one IP budget', () => {
@@ -31,7 +36,9 @@ test('different routes do not share one IP budget', () => {
   const other = rateLimit({ windowMs: 60_000, max: 2 });
   assert.ok(hit(tight, fakeReq('/api/setup/aaa/unlock')).nexted);
   assert.ok(hit(tight, fakeReq('/api/setup/aaa/unlock')).nexted);
-  assert.equal(hit(tight, fakeReq('/api/setup/aaa/unlock')).status, 429);
+  const limited = hit(tight, fakeReq('/api/setup/aaa/unlock'));
+  assert.equal(limited.status, 429);
+  assert.match(limited.headers['Retry-After'], /^[1-9]\d*$/);
   // A different route on the same IP still passes.
   assert.ok(hit(other, fakeReq('/api/setup/aaa/secret')).nexted);
 });

@@ -63,6 +63,8 @@ function rateLimit({ windowMs = 60000, max = 30, scope = '' }: RateLimitOptions 
     }
     bucket.count++;
     if (bucket.count > max) {
+      const retryAfter = Math.max(1, Math.ceil((bucket.start + windowMs - now) / 1000));
+      if (typeof res.setHeader === 'function') res.setHeader('Retry-After', String(retryAfter));
       res.status(429).json({ error: 'Rate limit exceeded. Please slow down.' });
       return;
     }
