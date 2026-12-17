@@ -89,6 +89,22 @@ export function createBlocker(state: ShellKeyState, password: { value: string; c
   return null;
 }
 
+// Only the final finish action is gated; Continue on earlier steps must keep
+// the normal next-step footer instead of a finish warning.
+export function stepBlocker(
+  state: ShellKeyState,
+  options: {
+    editing: boolean;
+    lastStep: boolean;
+    result: boolean;
+    password: { value: string; confirmation: string } | null;
+    checkReady: boolean;
+  },
+): string | null {
+  if (options.editing || !options.lastStep || options.result) return null;
+  return createBlocker(state, options.password, options.checkReady);
+}
+
 // The sidebar's Posters group: the poster provider, stream style and badges.
 export function posterFacts(provider: string, streamStyle: string, badgePack: string): ShellFact[] {
   return [

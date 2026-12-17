@@ -138,6 +138,13 @@ describe('sidebar checklist', () => {
     expect(model.createBlocker({ keys: {} }, null)).toBe('Add a library provider first');
   });
 
+  it('only shows the finish blocker on the last step, not beside Continue', () => {
+    const state = { keys: {}, nuvioUsenet: false };
+    expect(model.stepBlocker(state, { editing: false, lastStep: false, result: false, password: null, checkReady: true })).toBeNull();
+    expect(model.stepBlocker(state, { editing: false, lastStep: true, result: false, password: null, checkReady: true })).toBe('Add a library provider first');
+    expect(model.stepBlocker(state, { editing: true, lastStep: true, result: false, password: null, checkReady: true })).toBeNull();
+  });
+
   it('accepts Nuvio Builtin Usenet in place of a library provider', () => {
     const state = { keys: { tmdbApiKey: 'synthetic' }, nuvioUsenet: true };
     const required = model.requiredChecks(state);

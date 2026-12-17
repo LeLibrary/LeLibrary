@@ -16,7 +16,7 @@ import { INSTALL_FORM_ID } from '@/features/setup/shared/tier/TierInstall';
 import { ShellSidebar, TierShell } from '@/features/setup/shared/tier/TierShell';
 import { HomeLayoutSheet } from '@/features/setup/shared/tier/HomeLayoutSheet';
 import { turnstileReady } from '@/features/setup/shared/turnstile';
-import { createBlocker, optionalChecks, posterFacts, preferenceFacts, requiredChecks, setupCompletion } from '@/features/setup/shared/tier/shell-model';
+import { optionalChecks, posterFacts, preferenceFacts, requiredChecks, setupCompletion, stepBlocker } from '@/features/setup/shared/tier/shell-model';
 import {
   homeLayoutCollections, homeLayoutCount, homeLayoutItemsInOrder, homeLayoutRows, moveHomeOrder, reconcileHomeOrder,
 } from '@/features/setup/shared/home-layout';
@@ -494,8 +494,11 @@ export function FullSetupPage({ edit, previewOpen }: { edit?: EditMode; previewO
   const required = requiredChecks(keyState);
   const optional = optionalChecks('full', keyState, (['simkl', 'anilist', 'trakt'] as const).filter((provider) => connections.linked(provider)));
   const lastStep = wizard.step === FULL_SECTIONS.length - 1;
-  const blocked = edit || wizard.step === 0 || creation.result ? null
-    : createBlocker(keyState, lastStep ? { value: creation.password, confirmation: creation.confirmation } : null, !lastStep || turnstileReady(creation.turnstile));
+  const blocked = stepBlocker(keyState, {
+    editing: Boolean(edit), lastStep, result: Boolean(creation.result),
+    password: { value: creation.password, confirmation: creation.confirmation },
+    checkReady: turnstileReady(creation.turnstile),
+  });
   const arrange = { count: homeLayoutCount(collections, homeRows, platform), onOpen: () => setLayoutOpen(true) };
 
   // One list on Nuvio: the sheet hands back the whole order and the setup
