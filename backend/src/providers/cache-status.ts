@@ -18,6 +18,7 @@ export interface CacheStatusApi {
   checkCacheStatus: any;
   annotateCacheStatus: any;
   cacheCheckProviders: any;
+  cacheCheckConfiguredProviders: any;
 }
 
 // Provider id -> the config field holding its key. Kept local so this module
@@ -28,9 +29,11 @@ const KEY_FIELDS: Record<string, string> = {
   premiumize: 'pmApiKey',
 };
 
-// One request covers a stream list; more than this is noise, and the
-// provider endpoints cap around 100 anyway.
-const MAX_HASHES = 60;
+// External addons (Torrentio/Comet/AIOStreams) can return hundreds of rows;
+// verifying up to the response cap keeps every visible row honest. Provider
+// calls are chunked below so no single request gets too large.
+const MAX_HASHES = 300;
+const BATCH_SIZE: Record<string, number> = { torbox: 100, realdebrid: 60, premiumize: 100 };
 // The check rides on top of the source fetch, so it must never eat the whole
 // search budget. Callers pass what is left; this is the ceiling.
 const TIMEOUT_MS = 4000;
@@ -41,10 +44,12 @@ const STATUS_TTL_SEC = 15 * 60;
 
 const isHash = (hash: unknown) => /^[a-f0-9]{40}$/.test(String(hash || ''));
 
-// TorBox: GET /torrents/checkcached?hash=h1,h2&format=list
+// TorBox: POST /torrents/checkcached with { hashes } and format=list. The
+// GET endpoint is limited by URL length (about 60 hashes); POST supports the
+// full batch (and TorBox caches answers server-side for an hour).
 async function checkTorbox(apiKey: string, hashes: string[], timeoutMs: number): Promise<Map<string, boolean> | null> {
-  const res = await axios.get('https://api.torbox.app/v1/api/torrents/checkcached', {
-    params: { hash: hashes.join(','), format: 'list' },
+  const res = await axios.post('https://api.torbox.app/v1/api/torrents/checkcached', { hashes }, {
+    params: { format: 'list' },
     headers: { Authorization: `Bearer ${apiKey}` },
     timeout: timeoutMs,
     validateStatus: (status: number) => status < 500,
@@ -114,6 +119,11 @@ function cacheCheckProviders(): string[] {
   return Object.keys(CHECKS);
 }
 
+// Providers we can verify for this setup (a saved key is present).
+function cacheCheckConfiguredProviders(config: any): string[] {
+  return Object.keys(CHECKS).filter((provider) => Boolean(config?.[KEY_FIELDS[provider]]));
+}
+
 // pairs: [{ provider, hash }] — one entry per row. Returns a Map keyed
 // "provider:hash" with true (cached) / false (not cached). Unknown pairs are
 // simply absent. Never throws: a provider failure leaves those rows unknown.
@@ -151,14 +161,26 @@ async function checkCacheStatus(config: any, pairs: any[], options: any = {}): P
         else unknown.push({ hash, key: keys[index] });
       });
       if (unknown.length === 0) return;
-      const fresh = await CHECKS[provider](apiKey, unknown.map(entry => entry.hash), timeoutMs);
-      if (!fresh) return;
+      const batchSize = BATCH_SIZE[provider] || 100;
+      const chunks: { hash: string; key: string }[][] = [];
+      for (let i = 0; i < unknown.length; i += batchSize) chunks.push(unknown.slice(i, i + batchSize));
+      const freshMaps = await Promise.all(chunks.map(async (chunk) => {
+        try {
+          return await CHECKS[provider](apiKey, chunk.map(entry => entry.hash), timeoutMs);
+        } catch {
+          return null;
+        }
+      }));
       const writes = [];
-      for (const entry of unknown) {
-        const value = fresh.get(entry.hash);
-        if (typeof value !== 'boolean') continue;
-        status.set(`${provider}:${entry.hash}`, value);
-        writes.push({ key: entry.key, value, ttl: STATUS_TTL_SEC });
+      for (let i = 0; i < chunks.length; i += 1) {
+        const fresh = freshMaps[i];
+        if (!fresh) continue;
+        for (const entry of chunks[i]) {
+          const value = fresh.get(entry.hash);
+          if (typeof value !== 'boolean') continue;
+          status.set(`${provider}:${entry.hash}`, value);
+          writes.push({ key: entry.key, value, ttl: STATUS_TTL_SEC });
+        }
       }
       if (writes.length) await cache.mset(writes).catch(() => {});
     } catch {
@@ -179,4 +201,4 @@ function annotateCacheStatus(rows: any[], status: Map<string, boolean>): any[] {
   return rows;
 }
 
-module.exports = { checkCacheStatus, annotateCacheStatus, cacheCheckProviders } satisfies CacheStatusApi;
+module.exports = { checkCacheStatus, annotateCacheStatus, cacheCheckProviders, cacheCheckConfiguredProviders } satisfies CacheStatusApi;

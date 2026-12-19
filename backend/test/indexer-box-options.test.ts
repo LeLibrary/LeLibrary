@@ -33,7 +33,7 @@ test('without the options every row is kept in priority order', () => {
   assert.equal(applyIndexerBoxOptions(ids, responses, config).length, 3);
 });
 
-test('own indexer rows get real cache status only when a cached filter is on', async () => {
+test('own indexer rows get cache status with a cached filter; community rows always verify', async () => {
   const hash = 'c'.repeat(40);
   const rows = [{ name: 'Knaben row', _debridProviderId: 'premiumize', _infoHash: hash }];
   assert.equal(wantsCacheStatus({}), false);
@@ -46,13 +46,19 @@ test('own indexer rows get real cache status only when a cached filter is on', a
 
   const cacheStatus = require('../src/providers/cache-status.ts');
   const original = cacheStatus.checkCacheStatus;
-  cacheStatus.checkCacheStatus = async () => new Map([[`premiumize:${hash}`, true]]);
+  let calls = 0;
+  cacheStatus.checkCacheStatus = async () => {
+    calls += 1;
+    return new Map([[`premiumize:${hash}`, true]]);
+  };
   try {
     const marked = await markRowCacheStatus('knaben', [{ ...rows[0] }], { pmApiKey: 'synthetic', filterCachedStrict: true });
     assert.equal(marked[0].isCached, true);
-    // A community addon never goes through the local check.
-    const skipped = await markRowCacheStatus('torrentio', [{ ...rows[0] }], { pmApiKey: 'synthetic', filterCachedStrict: true });
-    assert.equal('isCached' in skipped[0], false);
+    // Community addons are verified even without a cached filter, so a false
+    // addon marker cannot survive as cached (or uncached).
+    const community = await markRowCacheStatus('torrentio', [{ ...rows[0], name: '[PM+] Torrentio\n1080p' }], { pmApiKey: 'synthetic' });
+    assert.equal(community[0].isCached, true);
+    assert.equal(calls, 2);
   } finally {
     cacheStatus.checkCacheStatus = original;
   }

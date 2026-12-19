@@ -62,3 +62,43 @@ test('a stored status is read from the mget Map without calling the provider', a
     axios.post = originalPost;
   }
 });
+
+test('large external batches are chunked, and TorBox uses the POST batch endpoint', async () => {
+  const cache = require('../src/runtime/cache.ts');
+  const axios = require('axios');
+  const originalMget = cache.mget;
+  const originalMset = cache.mset;
+  const originalPost = axios.post;
+  const originalGet = axios.get;
+  const calls = [];
+  cache.mget = async () => new Map();
+  cache.mset = async () => true;
+  axios.post = async (url, data, options) => {
+    calls.push({ url, data, options });
+    if (String(url).includes('api.torbox.app')) {
+      return { status: 200, data: { data: data.hashes.map((hash) => ({ hash, size: 1 })) } };
+    }
+    if (String(url).includes('premiumize.me')) {
+      return { status: 200, data: { response: data.has('items[]') ? [true] : [] } };
+    }
+    throw new Error('unexpected POST');
+  };
+  try {
+    const hashes = Array.from({ length: 120 }, (_, i) => i.toString(16).padStart(40, '0'));
+    const status = await cacheStatus.checkCacheStatus(
+      { torboxApiKey: 'synthetic-torbox-key' },
+      hashes.map((hash) => ({ provider: 'torbox', hash })),
+    );
+    assert.equal(calls.length, 2, '120 hashes split into 100 + 20');
+    assert.equal(calls[0].data.hashes.length, 100);
+    assert.equal(calls[1].data.hashes.length, 20);
+    assert.equal(calls[0].options.params.format, 'list');
+    assert.equal(status.get(`torbox:${hashes[0]}`), true);
+    assert.equal(status.get(`torbox:${hashes[119]}`), true);
+  } finally {
+    cache.mget = originalMget;
+    cache.mset = originalMset;
+    axios.post = originalPost;
+    axios.get = originalGet;
+  }
+});

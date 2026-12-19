@@ -171,6 +171,25 @@ function markerState(text: string, followedByPlus: boolean): boolean | null {
   return null;
 }
 
+
+const INFO_HASH_RE = /^[a-f0-9]{40}$/i;
+
+function extractInfoHash(stream: any): string | null {
+  if (!stream || typeof stream !== 'object') return null;
+  for (const raw of [stream._infoHash, stream.infoHash]) {
+    const value = String(raw || '').trim().toLowerCase();
+    if (INFO_HASH_RE.test(value)) return value;
+  }
+  const url = typeof stream.url === 'string' ? stream.url : '';
+  if (!url) return null;
+  // Magnet links, and Torrentio's /resolve/{service}/{key}/{hash}/... URLs.
+  const magnet = url.match(/[?&]xt=urn:btih:([a-f0-9]{40})(?:&|$)/i);
+  if (magnet) return magnet[1].toLowerCase();
+  const resolve = url.match(/\/resolve\/[^/]+\/[^/]+\/([a-f0-9]{40})(?:\/|$)/i);
+  if (resolve) return resolve[1].toLowerCase();
+  return null;
+}
+
 function parseStreamCacheInfo(stream: any): { providerId: string | null; cached: boolean | null } {
   if (!stream || typeof stream !== 'object') return { providerId: null, cached: null };
   if (stream._owned === true) {
@@ -183,9 +202,12 @@ function parseStreamCacheInfo(stream: any): { providerId: string | null; cached:
     || normalizeServiceId(behaviorHints.service)
     || normalizeServiceId(stream.service);
   let cached: boolean | null = null;
+  // `isCached === null` is an explicit "could not verify" from our provider
+  // check; it must override the addon's marker.
+  const explicitUnknown = stream.isCached === null;
   if (typeof stream.isCached === 'boolean') cached = stream.isCached;
-  else if (typeof behaviorHints.cached === 'boolean') cached = behaviorHints.cached;
-  else if (typeof stream.cached === 'boolean') cached = stream.cached;
+  else if (!explicitUnknown && typeof behaviorHints.cached === 'boolean') cached = behaviorHints.cached;
+  else if (!explicitUnknown && typeof stream.cached === 'boolean') cached = stream.cached;
 
   const name = typeof stream.name === 'string' ? stream.name : '';
   const bracket = bracketServiceMatch(name);
@@ -195,7 +217,7 @@ function parseStreamCacheInfo(stream: any): { providerId: string | null; cached:
   const serviceFound = found || (named ? { ...named, text: name } : null) || null;
   if (serviceFound) {
     if (!providerId) providerId = serviceFound.id;
-    if (cached === null) {
+    if (cached === null && !explicitUnknown) {
       const followedByPlus = /^\s*\+/.test(serviceFound.text.slice(serviceFound.end));
       const marker = markerState(name, followedByPlus);
       // A service label without a cache marker (an addon name or our own
@@ -205,8 +227,8 @@ function parseStreamCacheInfo(stream: any): { providerId: string | null; cached:
     }
   } else if (paren) {
     if (!providerId) providerId = paren.id;
-    if (cached === null) cached = markerState(name, false) ?? paren.cached;
-  } else if (cached === null) {
+    if (cached === null && !explicitUnknown) cached = markerState(name, false) ?? paren.cached;
+  } else if (cached === null && !explicitUnknown) {
     cached = markerState(name, false);
   }
 
@@ -220,7 +242,7 @@ function parseStreamCacheInfo(stream: any): { providerId: string | null; cached:
       const detailService = bracketServiceMatch(details) || parentheticalServiceMatch(details);
       if (detailService) providerId = detailService.id;
     }
-    if (cached === null) {
+    if (cached === null && !explicitUnknown) {
       if (/(?:❌\s*Not\s+Ready|\bUNCACHED\b|\bNOT[\s._-]*CACHED\b|⏳|🎟)/i.test(details)) cached = false;
       else if (/(?:⚡\s*Ready|\bCACHED\b|✅|🚀|🌩|📫|🎫)/i.test(details)) cached = true;
     }
@@ -239,6 +261,10 @@ function annotateStreamCacheInfo<T extends Record<string, any>>(rows: T[]): T[] 
     const info = parseStreamCacheInfo(row);
     if (info.providerId && !target._debridProviderId) target._debridProviderId = info.providerId;
     if (typeof info.cached === 'boolean') target.isCached = info.cached;
+    if (!target._infoHash) {
+      const hash = extractInfoHash(target);
+      if (hash) target._infoHash = hash;
+    }
   }
   return rows;
 }
@@ -247,10 +273,12 @@ export interface StreamCacheInfoApi {
   parseStreamCacheInfo: typeof parseStreamCacheInfo;
   annotateStreamCacheInfo: typeof annotateStreamCacheInfo;
   normalizeServiceId: typeof normalizeServiceId;
+  extractInfoHash: typeof extractInfoHash;
 }
 
 module.exports = {
   parseStreamCacheInfo,
   annotateStreamCacheInfo,
   normalizeServiceId,
+  extractInfoHash,
 } satisfies StreamCacheInfoApi;

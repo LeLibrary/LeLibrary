@@ -15,7 +15,7 @@
 const axios = require('axios');
 const streamCache = require('../runtime/cache.ts');
 const { fetchAioStreams } = require('./aiostreams.ts');
-const { annotateStreamCacheInfo } = require('./cache-info.ts');
+const { annotateStreamCacheInfo, extractInfoHash } = require('./cache-info.ts');
 const { hitMatchesTitle, hitMatchesEpisode, hitMatchesImdb } = require('./indexers/title-match.ts');
 const {
   EASYNEWS_PLUS_HOST, EASYNEWS_PLUS_PLUS_HOST, easynewsPlusUrl, easynewsPlusPlusUrl,
@@ -655,22 +655,56 @@ function wantsCacheStatus(config: any): boolean {
   return Boolean(filters.cachedOnly || filters.cachedOnlyStrict || config?.filterCachedOnly || config?.filterCachedStrict);
 }
 
-// Ask the provider for the cache state of our own indexer rows, then mark them
-// so "Cached only" / "Strictly cached" work on Knaben, public indexes and
-// boxes exactly as they do on community addons. Best effort and bounded: any
-// failure leaves the rows unknown instead of failing the source.
+// Ask the provider for the real cache state. Own indexer rows need it when a
+// cached-only filter is on; community addon rows (Torrentio, Comet,
+// AIOStreams, ...) are verified for every request so their addon-reported
+// markers can never put a false cached badge on a stream. Best effort and
+// bounded: providers without a batch endpoint stay addon-reported, and a
+// supported provider answer that says false always wins over a marker.
 async function markRowCacheStatus(id: any, rows: any[], config: any, remainingMs: any = undefined): Promise<any[]> {
-  if (!Array.isArray(rows) || rows.length === 0 || !isOwnIndexerSource(id) || !wantsCacheStatus(config)) return rows;
-  try {
-    const { checkCacheStatus, annotateCacheStatus } = require('../providers/cache-status.ts');
-    const pairs = rows
-      .filter((row: any) => row?._infoHash && row?._debridProviderId)
-      .map((row: any) => ({ provider: String(row._debridProviderId), hash: String(row._infoHash) }));
-    const status = await checkCacheStatus(config, pairs, { timeoutMs: remainingMs });
-    return annotateCacheStatus(rows, status);
-  } catch {
-    return rows;
+  if (!Array.isArray(rows) || rows.length === 0) return rows;
+  const ownIndexer = isOwnIndexerSource(id);
+  if (ownIndexer && !wantsCacheStatus(config)) return rows;
+  const cacheModule = require('../providers/cache-status.ts');
+  const { checkCacheStatus, annotateCacheStatus, cacheCheckConfiguredProviders } = cacheModule;
+  const configured = new Set<string>(cacheCheckConfiguredProviders(config));
+  if (!configured.size) return rows;
+  const pairs: { provider: string; hash: string }[] = [];
+  const verifyRows: any[] = [];
+  for (const row of rows) {
+    if (!row || typeof row !== 'object') continue;
+    const provider = String(row._debridProviderId || '');
+    if (!configured.has(provider)) continue;
+    const hash = String(row._infoHash || row.infoHash || extractInfoHash(row) || '').toLowerCase();
+    if (!/^[a-f0-9]{40}$/.test(hash)) continue;
+    pairs.push({ provider, hash });
+    verifyRows.push(row);
   }
+  if (!pairs.length) return rows;
+  // Rows being checked are unknown until the provider answers; this also
+  // keeps a timed-out snapshot honest if the check outlives the deadline.
+  for (const row of verifyRows) row._cachePending = true;
+  let status = new Map<string, boolean>();
+  try {
+    status = await checkCacheStatus(config, pairs, { timeoutMs: remainingMs });
+  } catch {
+    status = new Map();
+  }
+  const out = annotateCacheStatus(rows, status);
+  if (!ownIndexer) {
+    // Community markers are not proof: only keep cached/uncached when the
+    // provider confirmed it for this exact provider+hash. A failed or skipped
+    // verification leaves the row unknown (no cached badge, strict drops it,
+    // loose keeps it).
+    for (const row of verifyRows) {
+      const provider = String(row._debridProviderId || '');
+      const hash = String(row._infoHash || row.infoHash || extractInfoHash(row) || '').toLowerCase();
+      const verified = status.get(`${provider}:${hash}`);
+      row.isCached = typeof verified === 'boolean' ? verified : null;
+    }
+  }
+  for (const row of verifyRows) delete row._cachePending;
+  return out;
 }
 
 // Per-setup external timeout (the Streams box preset). A setup can only
@@ -711,7 +745,11 @@ function startExternalStreams(addonIds: any, config: any, type: any, ttId: strin
   const settled: any[] = new Array(ids.length);
   const snapshot = () => dedupeStreams(applyIndexerBoxOptions(
     ids,
-    ids.map((_id: any, index: number) => (Array.isArray(settled[index]) ? settled[index] : [])),
+    ids.map((_id: any, index: number) => (Array.isArray(settled[index]) ? settled[index] : []).map((row: any) => {
+      if (!row || typeof row !== 'object' || !row._cachePending) return row;
+      const { _cachePending, ...rest } = row;
+      return { ...rest, isCached: null };
+    })),
     config,
   ));
   const fetchOne = async (id: any, priority: number) => {
@@ -830,11 +868,16 @@ function startExternalStreams(addonIds: any, config: any, type: any, ttId: strin
     }
   };
   const all = Promise.all(ids.map((id: any, priority: number) => fetchOne(id, priority)
-    .then((rows: any) => annotateStreamCacheInfo(rows))
-    .then((rows: any) => markRowCacheStatus(id, rows, config, Math.max(0, deadline - Date.now())))
     .then((rows: any) => {
-      settled[priority] = rows;
-      return rows;
+      const annotated = annotateStreamCacheInfo(rows);
+      // Make fetched rows visible to the shared deadline immediately; the
+      // provider cache check may finish after it and replaces this snapshot.
+      const checking = markRowCacheStatus(id, annotated, config, Math.max(0, deadline - Date.now()));
+      settled[priority] = annotated;
+      return checking.then((verified: any) => {
+        settled[priority] = verified;
+        return verified;
+      });
     }))).then((responses: any[]) => dedupeStreams(applyIndexerBoxOptions(ids, responses, config)));
 
   // One shared deadline for the whole fan-out. A hanging source used to hold

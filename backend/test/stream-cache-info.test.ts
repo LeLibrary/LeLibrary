@@ -152,9 +152,11 @@ test('annotateStreamCacheInfo fills cache/provider without touching explicit own
 });
 
 
-test('community addon rows carry their parsed provider/cache into the stream fan-out', async () => {
+test('community addon rows are verified against provider cache status, overriding false markers', async () => {
   const axios = require('axios');
+  const cacheStatus = require('../src/providers/cache-status.ts');
   const originalGet = axios.get;
+  const originalCheck = cacheStatus.checkCacheStatus;
   axios.get = async (url) => ({ data: { streams: String(url).includes('torrentio')
     ? [
         { name: '[TB+] Torrentio\n1080p', title: 'Film 1080p', infoHash: 'a'.repeat(40), behaviorHints: hint() },
@@ -164,19 +166,52 @@ test('community addon rows carry their parsed provider/cache into the stream fan
         { name: '[TB⚡] Comet 1080p', description: 'Film 1080p', infoHash: 'c'.repeat(40), behaviorHints: hint({ videoSize: 3_000_000_000 }) },
         { name: '[TB⬇️] Comet 720p', description: 'Film 720p', infoHash: 'd'.repeat(40), behaviorHints: hint({ filename: 'Film.2024.720p.mkv', videoSize: 4_000_000_000 }) },
       ] } });
+  let seen = 0;
+  cacheStatus.checkCacheStatus = async (_config, pairs) => {
+    seen += pairs.length;
+    // Provider disagrees with every addon marker: a and c are not cached;
+    // b and d are cached.
+    return new Map([
+      [`torbox:${'a'.repeat(40)}`, false],
+      [`torbox:${'b'.repeat(40)}`, true],
+      [`torbox:${'c'.repeat(40)}`, false],
+      [`torbox:${'d'.repeat(40)}`, true],
+    ]);
+  };
   try {
     const { startExternalStreams } = require('../src/streams/streamAddons.ts');
     const rows = await startExternalStreams(
       ['torrentio', 'comet'],
-      { provider: 'torbox', torboxApiKey: 'synthetic-key', filterCachedOnly: true },
+      { provider: 'torbox', torboxApiKey: 'synthetic-key' },
       'movie', 'tt0133093', 3000,
       { token: 'qa', origin: 'https://qa.invalid' },
     ).promise;
-    assert.equal(rows.length, 4);
+    assert.equal(seen, 4, 'every external row with a provider and hash is checked');
     assert.deepEqual(rows.map((row) => [row._debridProviderId, row.isCached]), [
-      ['torbox', true], ['torbox', false], ['torbox', true], ['torbox', false],
+      ['torbox', false], ['torbox', true], ['torbox', false], ['torbox', true],
     ]);
   } finally {
     axios.get = originalGet;
+    cacheStatus.checkCacheStatus = originalCheck;
+  }
+});
+
+test('failed verification removes unverified cached markers instead of trusting the addon', async () => {
+  const cacheStatus = require('../src/providers/cache-status.ts');
+  const originalCheck = cacheStatus.checkCacheStatus;
+  cacheStatus.checkCacheStatus = async () => { throw new Error('provider unavailable'); };
+  try {
+    const { markRowCacheStatus } = require('../src/streams/streamAddons.ts');
+    const rows = await markRowCacheStatus('torrentio', [{
+      name: '[TB+] Torrentio\n1080p', _debridProviderId: 'torbox', _infoHash: 'e'.repeat(40), isCached: true,
+      behaviorHints: hint(),
+    }], { provider: 'torbox', torboxApiKey: 'synthetic-key' });
+    assert.equal(rows[0].isCached, null);
+    assert.equal(parseStreamCacheInfo(rows[0]).cached, null, 'explicit null overrides the name marker');
+    const formatted = reformatExternalStream(rows[0], null, {});
+    assert.doesNotMatch(formatted.name, /TB\+/);
+    assert.doesNotMatch(formatted.description, /⚡/);
+  } finally {
+    cacheStatus.checkCacheStatus = originalCheck;
   }
 });
