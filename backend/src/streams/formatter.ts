@@ -856,7 +856,7 @@
   // ── presets (from AIOStreams formatter-definitions.ts) ─────────────────────
   const presets: Record<string, { name: string; description: string }> = {
     torrentio: {
-      name: '{stream.proxied::istrue["🕵️‍♂️ "||""]}{stream.private::istrue["🔑 "||""]}{stream.type::=p2p["[P2P] "||""]}{service.id::exists["[{service.shortName}"||""]}{service.cached::istrue["+] "||""]}{service.cached::isfalse[" download] "||""]}{addon.name} {stream.resolution::exists["{stream.resolution}"||"Unknown"]}\n{?{stream.visualTags::join(" | ")}?}',
+      name: '{stream.proxied::istrue["🕵️‍♂️ "||""]}{stream.private::istrue["🔑 "||""]}{stream.type::=p2p["[P2P] "||""]}{addon.badgeName} {stream.resolution::exists["{stream.resolution}"||"Unknown"]}\n{?{stream.visualTags::join(" | ")}?}',
       description: '{?ℹ️{stream.message}?}\n{?{stream.folderName}?}\n{?{stream.filename}?}\n{stream.size::>0["💾{stream.size::bytes2} "||""]}{stream.folderSize::>0["/ 💾{stream.folderSize::bytes2}"||""]}{stream.seeders::>=0["👤{stream.seeders} "||""]}{?📅{stream.age} ?}{?⚙️{stream.indexer}?}\n{?{stream.languageEmojis::join(" / ")}?}{stream.subtitles::exists::and::stream.languageEmojis::exists[" "||""]}{stream.subtitles::exists["Subs / {stream.subtitleEmojis::join(" / ")}"||""]}\n',
     },
     torbox: {
@@ -885,7 +885,7 @@
     },
     lelibrary: {
       name: '{addon.badgeName}\n{stream.resolution::exists["{stream.resolution::replace("2160p","4K")}"||""]}{stream.visualTags::exists[" · {stream.visualTags::join(" · ")}"||""]}',
-      description: '⚡ {addon.name}{stream.library::istrue[" · Your Media"||""]}\n{?🎬 {stream.source} · {stream.encode}?}\n{?🔊 {stream.audioTags::join(" · ")} · {stream.audioChannels::join(" · ")}?}\n{stream.languageEmojis::exists["🌐 {stream.languageEmojis::join(" ")}"||""]}{stream.languageEmojis::exists::and::stream.subtitleEmojis::exists["  "||""]}{stream.subtitleEmojis::exists["💬 {stream.subtitleEmojis::join(" ")}"||""]}\n{stream.size::>0["💾 {stream.size::sbytes}"||""]}{stream.size::>0::and::stream.releaseGroup::exists[" · "||""]}{stream.releaseGroup::exists["🏷️ {stream.releaseGroup}"||""]}\n{stream.filename::exists["📁 {stream.filename}"||""]}',
+      description: '{service.cached::istrue["⚡ "||""]}{service.cached::isfalse["⏳ "||""]}{addon.name}{stream.library::istrue[" · Your Media"||""]}\n{?🎬 {stream.source} · {stream.encode}?}\n{?🔊 {stream.audioTags::join(" · ")} · {stream.audioChannels::join(" · ")}?}\n{stream.languageEmojis::exists["🌐 {stream.languageEmojis::join(" ")}"||""]}{stream.languageEmojis::exists::and::stream.subtitleEmojis::exists["  "||""]}{stream.subtitleEmojis::exists["💬 {stream.subtitleEmojis::join(" ")}"||""]}\n{stream.size::>0["💾 {stream.size::sbytes}"||""]}{stream.size::>0::and::stream.releaseGroup::exists[" · "||""]}{stream.releaseGroup::exists["🏷️ {stream.releaseGroup}"||""]}\n{stream.filename::exists["📁 {stream.filename}"||""]}',
     },
     cinema: {
       name: '🎬 {stream.resolution::exists["{stream.resolution::replace("2160p","4K UHD")::replace("1080p","1080p FHD")::replace("720p","720p HD")}"||"Stream"]}{stream.releaseTags::exists[" · {stream.releaseTags::join(" · ")}"||""]}{service.cached::istrue[" · ⚡"||""]}',
@@ -900,7 +900,7 @@
       description: '{?{stream.source} · {stream.encode} · {stream.visualTags::join(" · ")}?}\n{?{stream.audioTags::join(" · ")} · {stream.audioChannels::join(" · ")}?}{stream.size::>0["\n📦 {stream.size::sbytes}"||""]}',
     },
     technical: {
-      name: '⚡ {addon.badgeName} · {stream.resolution::exists["{stream.resolution}"||"Unknown"]}{stream.releaseTags::exists[" · {stream.releaseTags::join(" · ")}"||""]}',
+      name: '{service.cached::istrue["⚡ "||""]}{service.cached::isfalse["⏳ "||""]}{addon.badgeName} · {stream.resolution::exists["{stream.resolution}"||"Unknown"]}{stream.releaseTags::exists[" · {stream.releaseTags::join(" · ")}"||""]}',
       description: '{?SOURCE  {stream.source}?}{stream.encode::exists[" · CODEC  {stream.encode}"||""]}\n{stream.visualTags::exists["VIDEO  {stream.visualTags::join(" · ")}\n"||""]}{stream.audioTags::exists["AUDIO  {stream.audioTags::join(" · ")}"||""]}{stream.audioChannels::exists[" · {stream.audioChannels::join(" · ")}"||""]}\n{stream.size::>0["SIZE  {stream.size::sbytes}"||""]}{stream.releaseGroup::exists[" · GROUP  {stream.releaseGroup}"||""]}\n{stream.filename::exists["📁 {stream.filename}"||""]}',
     },
   };
@@ -1029,6 +1029,7 @@
     const suppliedMetadata = opts.metadata && typeof opts.metadata === 'object' ? opts.metadata : {};
     const metadataTitle = suppliedMetadata.title || inferred.title || null;
     const metadataYear = suppliedMetadata.year || inferred.year || null;
+    const serviceKey = typeof source === 'string' ? source.trim().toLowerCase() : '';
     const serviceMeta = ({
       torbox: { id: 'torbox', shortName: 'TB', name: 'TorBox' },
       realdebrid: { id: 'realdebrid', shortName: 'RD', name: 'Real-Debrid' },
@@ -1036,6 +1037,16 @@
       premiumize: { id: 'premiumize', shortName: 'PM', name: 'Premiumize' },
       debridlink: { id: 'debridlink', shortName: 'DL', name: 'Debrid-Link' },
       offcloud: { id: 'offcloud', shortName: 'OC', name: 'Offcloud' },
+      easydebrid: { id: 'easydebrid', shortName: 'ED', name: 'EasyDebrid' },
+      debrider: { id: 'debrider', shortName: 'DR', name: 'Debrider' },
+      pikpak: { id: 'pikpak', shortName: 'PKP', name: 'PikPak' },
+      putio: { id: 'putio', shortName: 'P.IO', name: 'put.io' },
+      seedr: { id: 'seedr', shortName: 'SDR', name: 'Seedr' },
+      torrin: { id: 'torrin', shortName: 'TR', name: 'Torrin' },
+      nntp: { id: 'nntp', shortName: 'UN', name: 'NNTP' },
+      qbittorrent: { id: 'qbittorrent', shortName: 'QB', name: 'qBittorrent' },
+      aiostreams: { id: 'aiostreams', shortName: 'AIO', name: 'AIOStreams' },
+      easynews: { id: 'easynews', shortName: 'EN', name: 'Easynews' },
       webdav: { id: 'webdav', shortName: 'DAV', name: 'WebDAV' },
       altmount: { id: 'altmount', shortName: 'AM', name: 'AltMount' },
       nzbdav: { id: 'nzbdav', shortName: 'NZB', name: 'NZBDav' },
@@ -1051,7 +1062,16 @@
       easynewsplus: { id: 'easynewsplus', shortName: 'EN+', name: 'Easynews+' },
       easynewspp: { id: 'easynewspp', shortName: 'EN++', name: 'Easynews++' },
       custom:      { id: 'custom',      shortName: 'CS', name: 'Custom Stream' },
-    } as Record<string, { id: string; shortName: string; name: string }>)[source] || { id: 'torbox', shortName: 'TB', name: 'TorBox' };
+    } as Record<string, { id: string; shortName: string; name: string }>)[serviceKey] || (
+      serviceKey
+        ? { id: serviceKey, shortName: serviceKey.slice(0, 3).toUpperCase(), name: serviceKey }
+        : { id: '', shortName: '', name: '' }
+    );
+    const rawCached = Object.prototype.hasOwnProperty.call(opts, 'cached') ? opts.cached : true;
+    const cached = typeof rawCached === 'boolean' ? rawCached : null;
+    const badge = serviceMeta.id
+      ? `[${serviceMeta.shortName}${cached === true ? '+' : cached === false ? ' download' : ''}] ${addonName}`
+      : addonName;
 
     const emptyLists = { languages, subtitles, languageEmojis, subtitleEmojis };
     return {
@@ -1126,8 +1146,8 @@
         daysSinceFirstAired: null, daysSinceLastAired: null, hasNextEpisode: false,
         daysUntilNextEpisode: null, anilistId: null, malId: null, hasSeaDex: false,
       },
-      service: { id: serviceMeta.id, shortName: serviceMeta.shortName, name: serviceMeta.name, cached: true },
-      addon: { name: addonName, badgeName: `[${serviceMeta.shortName}+] ${addonName}`, presetId: null, manifestUrl: null },
+      service: { id: serviceMeta.id, shortName: serviceMeta.shortName, name: serviceMeta.name, cached },
+      addon: { name: addonName, badgeName: badge, presetId: null, manifestUrl: null },
     };
   }
 

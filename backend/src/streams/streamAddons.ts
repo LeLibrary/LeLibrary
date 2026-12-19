@@ -15,6 +15,7 @@
 const axios = require('axios');
 const streamCache = require('../runtime/cache.ts');
 const { fetchAioStreams } = require('./aiostreams.ts');
+const { annotateStreamCacheInfo } = require('./cache-info.ts');
 const { hitMatchesTitle, hitMatchesEpisode, hitMatchesImdb } = require('./indexers/title-match.ts');
 const {
   EASYNEWS_PLUS_HOST, EASYNEWS_PLUS_PLUS_HOST, easynewsPlusUrl, easynewsPlusPlusUrl,
@@ -829,6 +830,7 @@ function startExternalStreams(addonIds: any, config: any, type: any, ttId: strin
     }
   };
   const all = Promise.all(ids.map((id: any, priority: number) => fetchOne(id, priority)
+    .then((rows: any) => annotateStreamCacheInfo(rows))
     .then((rows: any) => markRowCacheStatus(id, rows, config, Math.max(0, deadline - Date.now())))
     .then((rows: any) => {
       settled[priority] = rows;

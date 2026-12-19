@@ -14,6 +14,7 @@ const NodeCache = require('node-cache');
 const { boundNodeCache } = require('../runtime/bounded-node-cache.ts');
 // AIOStreams-compatible stream formatter engine (works in Node + browser).
 const formatter = require('../streams/formatter.ts');
+const { parseStreamCacheInfo } = require('../streams/cache-info.ts');
 
 const CACHE_FILE = '/tmp/torbox-tmdb-cache.json';
 
@@ -2143,26 +2144,31 @@ function formatStreamDesc(filename = '', size, source, config = {}, addonName, o
 // `_sourceAddon` tag) so the user can tell WHERE a stream came from while
 // keeping the same chosen formatting. Streams without a usable filename are
 // returned untouched (nothing to parse).
-function reformatExternalStream(stream, source = 'torbox', config = {}) {
+function reformatExternalStream(stream, source = null, config = {}) {
   const fn = stream && stream.behaviorHints && stream.behaviorHints.filename;
   if (!fn) return stream;
   const size = Number(stream.behaviorHints && stream.behaviorHints.videoSize) || 0;
   const addonName = (stream && stream._sourceAddon) || 'LeLibrary';
-  // The badge reflects the user's DEBRID PROVIDER (`source`, e.g. "[TB]" for
-  // TorBox), matching how owned streams are labelled: so every stream shows
-  // the same [TB]/[RD]/[AD]/[PM] badge regardless of which addon supplied it.
-  // The addon's NAME still appears next to it (e.g. "[TB] Comet").
-  const src = stream?._debridProviderId || source;
+  // The badge shows the debrid service the stream actually came from (parsed
+  // by cache-info from behaviorHints and name-line markers), never a guessed first
+  // provider. Unknown P2P rows get no service badge.
+  const cacheInfo = parseStreamCacheInfo(stream);
+  const src = cacheInfo.providerId || stream?._debridProviderId || source || null;
+  const cached = cacheInfo.cached;
   const isOwned = stream && stream._owned === true;
-  return {
+  const opts = { library: isOwned, cached };
+  const out = {
     ...stream,
     _sourceAddon: undefined,
     _sourceAddonId: undefined,
     _debridProviderId: undefined,
     _infoHash: undefined,
-    name: formatStreamName(fn, src, size, config, addonName, { library: isOwned }),
-    description: formatStreamDesc(fn, size, src, config, addonName, { library: isOwned }),
+    name: formatStreamName(fn, src, size, config, addonName, opts),
+    description: formatStreamDesc(fn, size, src, config, addonName, opts),
   };
+  if (typeof cached === 'boolean') out.isCached = cached;
+  else delete out.isCached;
+  return out;
 }
 
 // ── Stream notices ────────────────────────────────────────────────────────

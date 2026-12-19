@@ -17,6 +17,7 @@ const providers = require('../providers/index.ts');
 const { getMetadata, getTrending, getPopular, imdbToTmdbCached } = require('../media/tmdb.ts');
 const { buildStreams, reformatExternalStream, enhanceMeta, buildErdbUrl, erdbProxyUrl, buildRpdbUrl, buildBetterPosterUrl, getFanartArt, applyStreamNotices } = require('./builder.ts');
 const { fetchExternalStreams, startExternalStreams, compareExternalProviderPriority } = require('../streams/streamAddons.ts');
+const { parseStreamCacheInfo } = require('../streams/cache-info.ts');
 const { normalizeImdbId } = require('../media/identity.ts');
 const { matchCustomStreams } = require('../media/custom-streams.ts');
 
@@ -263,27 +264,11 @@ function streamSize(stream) {
   return parseSizeText(stream.title) || parseSizeText(stream.description);
 }
 
-// Owned copies are always instantly available; external addons mark cached
-// streams in their own way (⚡/✅/CACHED vs ⏳/⬇/UNCACHED). Unknown → keep.
+// Cache state comes from the same parser the formatter uses: explicit
+// behaviorHints.service/cached fields first, then the addon's own name-line
+// markers (Torrentio/Comet/MediaFusion/Meteor/AIOStreams). Unknown -> null.
 function streamIsCached(stream) {
-  if (stream && stream._owned === true) return true;
-  if (stream && stream.isCached === true) return true;
-  if (stream && stream.isCached === false) return false;
-  // Look at the release filename AND the addon's own name line: Torrentio,
-  // Meteor, Jackettio and the AIOStreams family carry the cache state in the
-  // NAME ("[PM+] " cached, "[PM download] " not) while the filename wins
-  // streamFilename(), which hid it. Without this, Strictly cached dropped
-  // every row from those addons (issue #29).
-  const n = `${streamFilename(stream)} ${String((stream && stream.name) || '')}`.toUpperCase();
-  // Negative markers first: "NOT CACHED"/"UNCACHED" contains "CACHED", so the
-  // positive test must never see those names first.
-  if (/\[[A-Z]{2,3}\s+DOWNLOAD\]/.test(n)) return false;
-  if (/(⏳|⬇|\bUNCACHED\b|NOT.*CACHED\b)/.test(n)) return false;
-  // No \b around the emoji/word alternations: \b requires a word↔non-word
-  // transition, which can never occur between two non-word characters, so
-  // "⚡" and "⏳" could never match. Word-boundary forms kept for the words.
-  if (/(⚡|✅|\[[A-Z]{2,3}\+\]|\bINSTANT\b|\bCACHED\b)/.test(n)) return true;
-  return null;
+  return parseStreamCacheInfo(stream).cached;
 }
 
 // Normalize resolution labels: "4K" ↔ "2160p", "2K" ↔ "1440p"
@@ -759,9 +744,8 @@ async function buildDiscoveryStreams({ config, tmdbApiKey, type, id, lang, custo
   const externalFiltered = applyStreamFilters(allExternal, filters);
   // No total cap: the resolution filter is the only gate, matching AIOStreams.
   const externalCapped = externalFiltered;
-  const providerSrc = providers.activeProviders(config)[0] || 'torbox';
   const externalFmt = externalCapped.map(s => ({
-    ...reformatExternalStream(s, s?._debridProviderId || providerSrc, config),
+    ...reformatExternalStream(s, s?._debridProviderId || null, config),
     _externalPriority: s._externalPriority,
   }));
 
