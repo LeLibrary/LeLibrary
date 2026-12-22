@@ -53,7 +53,7 @@ import {
 import { EMPTY_POSTERS, PostersSection, type PostersDraft } from '@/features/setup/shared/PostersSection';
 import { useCreateSetup } from '@/features/setup/shared/useCreateSetup';
 import { clearPartialDraft, loadPartialDraft, savePartialDraft, type PartialDraft } from '@/features/setup/partial/partial-draft';
-import { hubPrefix, NUVIO_USENET_HOME_SOURCES, type HomeRowDoc } from '@/features/setup/shared/collection-doc';
+import { hubPrefix, NUVIO_USENET_HOME_SOURCES, ownedFranchiseOn, type HomeRowDoc } from '@/features/setup/shared/collection-doc';
 import {
   POSTER_PROVIDERS,
   STREAM_PRESETS,
@@ -349,6 +349,7 @@ export function PartialSetupPage({ edit, previewOpen }: { edit?: EditMode; previ
         ...(playback ? { nuvioPlayback: playback } : {}),
         ...(hideUnreleased === null ? {} : { nuvioHideUnreleased: hideUnreleased }),
         collectionHomeRows: homeRows,
+        catalogFranchises: ownedFranchiseOn(homeRows),
         watchlistHomeManaged: true,
         streamAddons: addons,
         customAddons,

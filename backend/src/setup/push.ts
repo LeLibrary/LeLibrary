@@ -1101,7 +1101,7 @@ async function pushToNuvio(
 
   let franchiseCollection: Record<string, unknown> | null = null;
   try {
-    if (tokenId) {
+    if (tokenId && franchiseCollectionEnabled) {
       // Owned folders need the built library. The route waits only a bounded
       // slice for a cold build, so this never holds the push open for minutes;
       // when the library is still building the push publishes everything else

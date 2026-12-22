@@ -25,6 +25,9 @@ const { buildLibraryCollection, collectionCatalogMetas } = require('../catalog/n
   buildLibraryCollection: (...args: any[]) => any;
   collectionCatalogMetas: (...args: any[]) => any;
 };
+const { franchiseCollectionsEnabled } = require('../catalog/collection-plan.ts') as {
+  franchiseCollectionsEnabled: (config?: Record<string, any>) => boolean;
+};
 
 // How long an owned-only request (a Nuvio push) may wait for a cold library
 // build before publishing what is ready. Bounded so the push always answers
@@ -227,9 +230,9 @@ async function handleCollectionsProfile(req: any, res: any, deps: CollectionsDep
         orderedCollections.push(collection);
       }
     }
-    if (config.catalogFranchises === false && req.query.owned_only !== '1') {
+    if (!franchiseCollectionsEnabled(config)) {
       cacheNuvioCollections(res);
-      return res.json(renderCollections(orderedCollections));
+      return res.json(req.query.owned_only === '1' ? [] : renderCollections(orderedCollections));
     }
 
     const userKey = providers.getUserKey(config);

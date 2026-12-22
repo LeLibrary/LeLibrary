@@ -14,7 +14,7 @@ import type { PostersDraft } from '@/features/setup/shared/PostersSection';
 import type { MetadataExtrasDraft } from '@/features/setup/full/MetadataExtras';
 import type { FilterSetsDraft } from '@/features/setup/full/FilterSets';
 import type { MediaSetsDraft } from '@/features/setup/partial/FilterMediaSets';
-import type { CollectionDoc, HomeRowDoc } from '@/features/setup/shared/collection-doc';
+import { ownedFranchiseOn, type CollectionDoc, type HomeRowDoc } from '@/features/setup/shared/collection-doc';
 import { nuvioPlaybackForConfig, type NuvioPlaybackDraft } from '@/features/setup/shared/nuvio-playback';
 import { nuvioHideUnreleasedForConfig, type NuvioHideUnreleased } from '@/features/setup/shared/nuvio-library';
 import type { StagedConnections } from '@/features/setup/resolver/api';
@@ -225,6 +225,10 @@ export function buildEditSaveBody(input: EditSaveInput): Record<string, unknown>
     config.collectionHomeRows = input.homeRows.map((row) => ({ ...row }));
     // The picker now lists watchlists, so the saved rows decide them too.
     config.watchlistHomeManaged = true;
+    // Keep the legacy flag in sync with the Collections/Home rows switch:
+    // explicit false survives an emptied row list; on clears an old false.
+    if (ownedFranchiseOn(input.homeRows)) clearConfig.push('catalogFranchises');
+    else config.catalogFranchises = false;
   }
   if (input.collectionsTouched) {
     config.collections = input.collections.map((collection) => ({ ...collection }));

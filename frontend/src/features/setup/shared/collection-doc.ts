@@ -624,6 +624,16 @@ export const OWNED_DEFAULT_TITLE = 'LeLibrary Movie Collections';
 // holds its name. On Nuvio it is a collection, not a Home row: Move In places
 // it on the Collections page (`collectionSlot`), and the Home rows list never
 // shows it. Stremio keeps it as a row.
+// Mirrors backend franchiseCollectionsEnabled: the Movie Collections marker
+// (or an older torbox-collections Home row) is the switch. Save it as
+// `catalogFranchises` too so a setup with no rows left still records off.
+export function ownedFranchiseOn(rows: HomeRowDoc[]): boolean {
+  return (Array.isArray(rows) ? rows : []).some((row) => row && row.enabled !== false && (
+    row._nativeFranchiseCollection === true
+    || String(row.source?.catalogId || '') === 'torbox-collections'
+  ));
+}
+
 export function ownedFranchiseMarker(order: number, collectionSlot?: number): HomeRowDoc {
   return {
     ...(collectionSlot === undefined ? {} : { collectionSlot }),

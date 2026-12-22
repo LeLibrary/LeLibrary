@@ -40,7 +40,7 @@ import { ContentFiltersSection } from '@/features/setup/shared/ContentFiltersSec
 import { LazyFavouritesSection } from '@/features/setup/shared/LazyFavouritesSection';
 import { contentFilterSummaryParts } from '@/features/setup/shared/content-filters';
 import { EMPTY_LIBRARY_ROWS, withLibraryRowNames, type LibraryRowsDraft } from '@/features/setup/shared/library-rows';
-import { folderSourceCount, hubPrefix, normalizeHomeOrder, ownedFranchiseMarker, OWNED_DEFAULT_TITLE, type CollectionDoc, type HomeRowDoc } from '@/features/setup/shared/collection-doc';
+import { folderSourceCount, hubPrefix, normalizeHomeOrder, ownedFranchiseMarker, ownedFranchiseOn as franchiseRowsOn, OWNED_DEFAULT_TITLE, type CollectionDoc, type HomeRowDoc } from '@/features/setup/shared/collection-doc';
 import { CollectionStudio } from '@/features/setup/full/collections/CollectionStudio';
 import { COLLECTION_PRESETS, applyCollectionPreset, isPresetSupported } from '@/features/setup/shared/collection-presets';
 import { DestinationStep } from '@/features/setup/full/DestinationStep';
@@ -370,6 +370,7 @@ export function FullSetupPage({ edit, previewOpen }: { edit?: EditMode; previewO
         collections: withUsenetSpecials(collections, meta.nuvioUsenet),
         nuvioCollectionPacks: packs,
         collectionHomeRows: homeRows,
+        catalogFranchises: franchiseRowsOn(homeRows),
         watchlistHomeManaged: true,
         lang: meta.lang,
         sortBy: meta.sortBy,

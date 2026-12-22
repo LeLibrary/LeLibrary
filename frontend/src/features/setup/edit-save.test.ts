@@ -222,7 +222,7 @@ describe('edit save body', () => {
 
   // The store merges shallowly, so a cleared list has to be sent as an empty
   // list or the deletion never lands.
-  it('sends cleared collections, home rows and stream sources as empty lists', () => {
+  it('saves cleared collections, home rows and stream sources as empty lists', () => {
     const body = buildEditSaveBody({
       ...BASE_EDIT_SAVE,
       collectionsTouched: true,
@@ -238,6 +238,7 @@ describe('edit save body', () => {
     expect(body).toEqual({
       config: {
         collectionHomeRows: [],
+        catalogFranchises: false,
         watchlistHomeManaged: true,
         collections: [],
         nuvioCollectionPacks: [],
@@ -245,6 +246,23 @@ describe('edit save body', () => {
         customStreams: [],
       },
     });
+  });
+
+  it('tracks Movie Collections in catalogFranchises when the marker is toggled', () => {
+    const off = buildEditSaveBody({
+      ...BASE_EDIT_SAVE,
+      homeRowsTouched: true,
+      homeRows: [{ id: 'r1', title: 'My Movies', enabled: true, limit: 20, order: 0, customTitle: false, source: { kind: 'catalog', id: 'torbox-movies', catalogId: 'torbox-movies', type: 'movie', addonId: '', addonUrl: '' } }],
+    });
+    expect(off?.config).toMatchObject({ catalogFranchises: false });
+    const on = buildEditSaveBody({
+      ...BASE_EDIT_SAVE,
+      homeRowsTouched: true,
+      homeRows: [ownedFranchiseMarker(0)],
+    });
+    expect(on?.config).toMatchObject({ collectionHomeRows: [expect.objectContaining({ _nativeFranchiseCollection: true })] });
+    expect(on?.clearConfig).toContain('catalogFranchises');
+    expect(on?.config).not.toHaveProperty('catalogFranchises');
   });
 
   it('sends the destination and the metadata toggles when touched', () => {

@@ -22,6 +22,7 @@ const providers = require('../providers/index.ts');
 const { buildCatalog, buildMeta, buildStreams, populateTmdbIndexFromMetas, applyStreamNotices, libraryStreamFmtFp } = require('../catalog/builder.ts');
 const { buildDiscoveryCatalog, buildDiscoveryMeta, buildDiscoveryStreams, discoveryStreamKeyParts } = require('../catalog/discovery.ts');
 const { buildCollectionsCatalog, cacheCollections, getCollectionMeta, getCollections, getCollectionForMovie } = require('../catalog/franchise-collections.ts');
+const { franchiseCollectionsEnabled } = require('../catalog/collection-plan.ts');
 const { normaliseNuvioArtwork, absoluteLocalArtwork } = require('../catalog/collection-artwork.ts');
 // Private addon identity (gitignored).
 let REGISTRY: { addonId?: string; name?: string } | null = null;
@@ -171,6 +172,15 @@ async function searchOwnedLibrary({ config, tmdbApiKey, type, query, sortBy, lan
       || /^torbox-collections?(-|$)/.test(catalogId)
       || /^lelibrary-search-my-/.test(catalogId)
     )) return res.json({ metas: [] });
+    if (!franchiseCollectionsEnabled(config) && (
+      catalogId === 'torbox-collections'
+      || catalogId.startsWith('torbox-collection-')
+      || /^collection-\d+$/.test(catalogId)
+      || catalogId === 'lelibrary-search-collections'
+    )) {
+      setPrivateResponseCache(res, 60);
+      return res.json(withCacheHints({ metas: [] }, { cacheMaxAge: 60, staleRevalidate: 60, staleError: 300 }));
+    }
     // Content filters (5.9.7): one normalized state for every surface below.
     const contentFilters = require('../catalog/content-filters.ts');
     const filterState = contentFilters.normalizeContentFilters(config);

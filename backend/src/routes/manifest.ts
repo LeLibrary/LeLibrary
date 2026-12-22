@@ -20,7 +20,7 @@ const { buildCatalog, buildMeta, buildStreams, populateTmdbIndexFromMetas, apply
 const { buildDiscoveryCatalog, buildDiscoveryMeta, buildDiscoveryStreams, discoveryStreamKeyParts } = require('../catalog/discovery.ts');
 const { buildCollectionsCatalog, cacheCollections, getCollectionMeta, getCollections, getCollectionForMovie } = require('../catalog/franchise-collections.ts');
 const { normaliseNuvioArtwork, absoluteLocalArtwork } = require('../catalog/collection-artwork.ts');
-const { compileCollectionPlan } = require('../catalog/collection-plan.ts');
+const { compileCollectionPlan, franchiseCollectionsEnabled } = require('../catalog/collection-plan.ts');
 const { buildLibraryCollection, collectionCatalogMetas } = require('../catalog/nuvio-library-collections.ts');
 const { searchCatalog, normalizeSearchOptions } = require('../media/search.ts');
 const { decodeConfig } = require('../config/token.ts');
@@ -117,6 +117,7 @@ function getConfiguredManifest(baseUrl: string, config: LooseConfig = {}, { watc
   const usenetMode = (config as LooseConfig).nuvioUsenet === true;
   const separate = rdCatalog === 'separate';
   const selectedHomeCatalogs = new Set((Array.isArray(homeRows) ? homeRows : []).filter(row => row?.enabled !== false).map(row => row?.source?.id || row?.source?.catalogId).filter(Boolean));
+  const franchiseEnabled = franchiseCollectionsEnabled(config) || selectedHomeCatalogs.has('torbox-collections');
   // Setups that choose their own Home rows: account-era wizard setups and the
   // v5.5 Settle In / Move In tiers. Anything they did not pick stays off Home
   // (on Nuvio Mobile/Desktop too, see keepOffNuvioMobileHome). Quick Look has
@@ -317,7 +318,7 @@ function getConfiguredManifest(baseUrl: string, config: LooseConfig = {}, { watc
   // ignores that field so rows still appear in Discover.
   function buildCollectionsRow() {
     if (usenetMode || active.length === 0) return;
-    if (config.catalogFranchises === false && !selectedHomeCatalogs.has('torbox-collections')) return;
+    if (!franchiseEnabled) return;
     const userKey = providers.getUserKey(config);
     const collLang = config.lang || 'en-US';
     const colls = getCollections(userKey, collLang);
@@ -397,7 +398,7 @@ function getConfiguredManifest(baseUrl: string, config: LooseConfig = {}, { watc
       if (config.catalogSeries !== false) searchRow('lelibrary-search-my-series', 'series', catName('📺 My Series', catNameSeries));
       // Opt-in since 5.9: the films of your LeLibrary Collections also sit in
       // My Movies, so this row repeats them; some people still want it.
-      if (options.collections && config.catalogFranchises !== false) searchRow('lelibrary-search-collections', 'movie', config.collectionsName || 'LeLibrary Collections');
+      if (options.collections && franchiseEnabled) searchRow('lelibrary-search-collections', 'movie', config.collectionsName || 'LeLibrary Collections');
     }
   }
 

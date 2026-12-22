@@ -8,6 +8,31 @@ function sourceCatalogId(source = {}) {
   return String(source.catalogId || source.id || '').trim();
 }
 
+// Whether LeLibrary Movie Collections (the owned franchise collection and its
+// browse catalog) is switched on. The current studio stores the switch as the
+// hidden `_nativeFranchiseCollection` marker (or an older pseudo Home row for
+// `torbox-collections`) in `collectionHomeRows`; legacy tokens use
+// `catalogFranchises` (absent/true = on). A saved Home layout without the row
+// is off even if the legacy flag was never written, so the manifest, search
+// and collections.json all follow the same switch as the Nuvio push plan.
+function franchiseCollectionsEnabled(config = {}) {
+  const cfg = config && typeof config === 'object' ? config : {};
+  const rows = Array.isArray(cfg.collectionHomeRows) ? cfg.collectionHomeRows : [];
+  if (rows.some((row) => row && row.enabled !== false && (
+    row._nativeFranchiseCollection === true
+    || sourceCatalogId(row.source || {}) === 'torbox-collections'
+  ))) return true;
+  if (cfg.catalogFranchises === false) return false;
+  if (Array.isArray(cfg.collectionHomeRows)) return false;
+  if (cfg.catalogFranchises === true) return true;
+  // Settle In / Move In keep the switch in the Home/Collections picker; with
+  // no saved marker (and no saved layout at all) it is still off. Legacy
+  // tokens and Quick Look have no picker and keep the historical default on.
+  const scope = cfg.__configScope;
+  if (scope && scope.type === 'config' && (scope.tier === 'partial' || scope.tier === 'full')) return false;
+  return true;
+}
+
 // Library catalogue prefixes that hold the same rows for every provider
 // (torbox-movies, rd-movies, am-movies, ...). A saved document can outlive a
 // provider switch: a Hub built while TorBox was connected keeps pointing at
@@ -728,6 +753,7 @@ function compileCollectionPlan({ collections = [], homeRows = [], sources = [], 
 
 export interface CollectionPlanApi {
   compileCollectionPlan: any;
+  franchiseCollectionsEnabled: (config?: Record<string, unknown>) => boolean;
   cloneNativeSource: any;
   upgradeCuratedSourceId: any;
   isLeLibrarySource: any;
@@ -741,4 +767,4 @@ export interface CollectionPlanApi {
   expandHubTabs: any;
 }
 
-module.exports = { compileCollectionPlan, cloneNativeSource, upgradeCuratedSourceId, isLeLibrarySource, isAnimeSource, sourceCatalogId, libraryCatalogPrefix, remapLibrarySources, companionGatewayLabel, withHubExtras, expandHubGenres, expandHubTabs } satisfies CollectionPlanApi;
+module.exports = { compileCollectionPlan, franchiseCollectionsEnabled, cloneNativeSource, upgradeCuratedSourceId, isLeLibrarySource, isAnimeSource, sourceCatalogId, libraryCatalogPrefix, remapLibrarySources, companionGatewayLabel, withHubExtras, expandHubGenres, expandHubTabs } satisfies CollectionPlanApi;

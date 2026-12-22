@@ -5,7 +5,7 @@ import type { Express } from 'express';
 const { buildDiscoveryCatalog, buildDiscoveryMeta, buildDiscoveryStreams, discoveryStreamKeyParts } = require('../catalog/discovery.ts');
 const { buildCollectionsCatalog, cacheCollections, getCollectionMeta, getCollections, getCollectionForMovie } = require('../catalog/franchise-collections.ts');
 const { normaliseNuvioArtwork, absoluteLocalArtwork } = require('../catalog/collection-artwork.ts');
-const { compileCollectionPlan } = require('../catalog/collection-plan.ts');
+const { compileCollectionPlan, franchiseCollectionsEnabled } = require('../catalog/collection-plan.ts');
 const { buildLibraryCollection, collectionCatalogMetas } = require('../catalog/nuvio-library-collections.ts');
 const { searchCatalog } = require('../media/search.ts');
 const { decodeConfig } = require('../config/token.ts');
@@ -78,6 +78,7 @@ async function handleMeta(req: any, res: any, deps: MetaDeps): Promise<void> {
 
   // ── Collections meta (torbox:collection:*: additive, isolated) ──
   if (id.startsWith('torbox:collection:')) {
+    if (!franchiseCollectionsEnabled(config)) return res.json({ meta: null });
     const userKey = providers.getUserKey(config);
     const cacheKey = cache.makeKey('meta', 'coll', id, lang, userKey, posterFp(config));
     const cached = await cache.get(cacheKey);
@@ -192,7 +193,7 @@ async function handleMeta(req: any, res: any, deps: MetaDeps): Promise<void> {
     // Applied AFTER caching: the link embeds THIS request's manifest URL, which
     // contains this user's config token. Mutating before cache.set baked one
     // user's token into every other user's cached meta for the full TTL.
-    if (meta && type === 'movie') {
+    if (meta && type === 'movie' && franchiseCollectionsEnabled(config)) {
       const saga = getCollectionForMovie(userKey, lang, tmdbId);
       if (saga) {
         const integrationPath = req.clientIntegration ? `/i/${req.clientIntegration.id}` : '';

@@ -74,4 +74,37 @@ test('nuvio keeps the single compact row its folders point at', () => {
   assert.ok(!ids.some((id) => String(id).startsWith('torbox-collection-')), 'no per-franchise rows on nuvio');
 });
 
+test('a disabled Movie Collections toggle hides the franchise catalogs on both clients', () => {
+  seedFranchises();
+  for (const config of [
+    { ...LEGACY, collectionHomeRows: [] },
+    { ...LEGACY, collectionHomeRows: [{ id: 'r1', enabled: true, order: 0, title: 'My Movies', source: { catalogId: 'torbox-movies', type: 'movie' } }] },
+    { ...LEGACY, catalogFranchises: false },
+    { ...LEGACY, __configScope: { type: 'config', tier: 'full', uuid: 'u1' } },
+  ]) {
+    const nuvio = getConfiguredManifest(BASE, config, { integration: 'nuvio' });
+    assert.ok(!nuvio.catalogs.some((c) => c.id === 'torbox-collections'), 'nuvio hides the compact franchise row');
+    const stremio = getConfiguredManifest(BASE, config, { integration: 'stremio' });
+    assert.ok(!stremio.catalogs.some((c) => c.id === 'torbox-collections' || String(c.id).startsWith('torbox-collection-')));
+    const search = getConfiguredManifest(BASE, { ...config, searchOptions: { collections: true } }, { integration: 'nuvio' });
+    assert.ok(!search.catalogs.some((c) => c.id === 'lelibrary-search-collections'), 'no collections search row when off');
+  }
+});
+
+test('an enabled Movie Collections marker wins over a stale legacy opt-out', () => {
+  seedFranchises();
+  const config = {
+    ...LEGACY,
+    catalogFranchises: false,
+    searchOptions: { collections: true },
+    collectionHomeRows: [{
+      id: 'native-franchise-collection', title: 'LeLibrary Movie Collections', enabled: true, order: 0,
+      _nativeFranchiseCollection: true, source: { catalogId: 'torbox-collections', type: 'movie' },
+    }],
+  };
+  const manifest = getConfiguredManifest(BASE, config, { integration: 'nuvio' });
+  assert.ok(manifest.catalogs.some((c) => c.id === 'torbox-collections'));
+  assert.ok(manifest.catalogs.some((c) => c.id === 'lelibrary-search-collections'));
+});
+
 export interface ManifestFranchiseRowsTestModule {};
