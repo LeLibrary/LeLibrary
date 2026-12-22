@@ -1,5 +1,6 @@
 import { describe, expect, it, vi } from 'vitest';
 import { renderToStaticMarkup } from 'react-dom/server';
+import { readFileSync } from 'node:fs';
 
 const api = vi.hoisted(() => ({
   get: vi.fn(() => new Promise(() => {})),
@@ -22,5 +23,13 @@ describe('Home preset menu', () => {
       expect(html).toContain(preset.hint.replace(/&/g, '&amp;'));
     }
     expect(html).toContain('Add rows');
+  });
+
+  it('keeps the preset bar inside its card (border-box width)', () => {
+    const css = readFileSync(new URL('../shared/tier/tier.css', import.meta.url), 'utf8');
+    const summary = /\.hr-preset summary \{([^}]*)\}/.exec(css)?.[1] ?? '';
+    expect(summary).toContain('box-sizing: border-box');
+    expect(summary).toContain('max-width: 100%');
+    expect(/\.hr-preset \{([^}]*)\}/.exec(css)?.[1] ?? '').toContain('max-width: 100%');
   });
 });
