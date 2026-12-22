@@ -411,7 +411,9 @@ test('collections.json renders the saved studio document and matches the manifes
       id: 'collection-saved', title: 'Saved Picks',
       folders: [
         {
-          id: 'folder-saved', title: 'Trending',
+          id: 'folder-saved', title: 'Trending', tileShape: 'LANDSCAPE',
+          coverImageUrl: '/collection-assets/collections/covers/lelibrary-hub-movies-v3.jpg',
+          heroBackdropUrl: '/collection-assets/collections/covers/lelibrary-hub-movies-v3.jpg',
           catalogSources: [{ catalogId: 'lib-trending_movies', type: 'movie' }],
         },
         {
@@ -433,6 +435,12 @@ test('collections.json renders the saved studio document and matches the manifes
     type: 'movie',
     genre: 'Trending Movies',
   });
+  assert.equal(folder.tileShape, 'LANDSCAPE');
+  // sUP renders each folder's own cover inside the collection; local art
+  // must be an absolute, versioned URL on this host (never a relative path).
+  for (const key of ['coverImageUrl', 'heroBackdropUrl']) {
+    assert.equal(folder[key], 'https://dev.example.invalid/collection-assets/collections/covers/lelibrary-hub-movies-v3.jpg?v=3');
+  }
   const nativeFolder = collections.body[0].folders.find((entry) => entry.id === 'folder-native');
   assert.equal(nativeFolder.sources[0].provider, 'tmdb');
   assert.equal(nativeFolder.sources[0].tmdbId, 525);
@@ -449,4 +457,5 @@ test('collections.json renders the saved studio document and matches the manifes
   const facadeCollections = await invokeRoute('/:token/i/:client/collections.json', { token, client: 'streamup' });
   assert.equal(facadeCollections.status, 200);
   assert.equal(facadeCollections.body[0].folders[0].catalogSources[0].catalogId, 'lelibrary-curated-movie');
+  assert.deepEqual(facadeCollections.body, collections.body, 'facade and plain install link serve the same folder document');
 });

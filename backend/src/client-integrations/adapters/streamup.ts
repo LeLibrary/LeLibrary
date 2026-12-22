@@ -82,8 +82,9 @@ const adapter: StreamupAdapter = {
   // sUP only plays public https links, drops notice rows, and reads the first
   // 120 streams (keeping at most 50). Strip what its checker would discard,
   // and keep catalog pages inside its 250-title/page limit. Collections are
-  // not in the sUP developer kit yet; when the format ships, project our
-  // collection document here (do not guess a schema now).
+  // served as `collections.json` beside the manifest (same sibling path as
+  // the plain install link); sUP renders each folder's `coverImageUrl` and
+  // ignores collection-level art, and manifest catalogs carry no image.
   response: ({ route, body }: StreamupResponseInput) => {
     if (route === 'stream') return { ...(body || {}), streams: streamUpStreams(body) };
     if (route === 'catalog') {
