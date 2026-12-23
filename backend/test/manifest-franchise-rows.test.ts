@@ -91,6 +91,50 @@ test('a disabled Movie Collections toggle hides the franchise catalogs on both c
   }
 });
 
+test('manifest catalogues follow the saved Home order for sUP', () => {
+  seedFranchises();
+  const rows = [
+    { id: 'row-native-my-shows', title: 'My Shows', enabled: true, order: 0, source: { id: 'torbox-series', catalogId: 'torbox-series', type: 'series', addonId: '' } },
+    { id: 'row-native-my-movies', title: 'My Movies', enabled: true, order: 1, source: { id: 'torbox-movies', catalogId: 'torbox-movies', type: 'movie', addonId: '' } },
+  ];
+  const base = { ...LEGACY, wizard: true, collectionHomeRows: rows };
+  const withoutLayout = getConfiguredManifest(BASE, base, {
+    integration: 'nuvio', homeRows: rows, qualityRefs: ['torbox-movies-4k', 'torbox-series-4k'],
+  });
+  const plain = withoutLayout.catalogs.filter((c) => !String(c.id).startsWith('lelibrary-search-')).map((c) => c.id);
+  assert.equal(plain[0], 'torbox-series', 'row order controls the first catalog');
+  assert.equal(plain[1], 'torbox-movies', 'the next Home row follows');
+  assert.ok(plain.includes('torbox-movies-4k') && plain.includes('torbox-series-4k'), 'backing rows stay declared');
+
+  const withLayout = getConfiguredManifest(BASE, {
+    ...base,
+    homeOrder: ['collection-lelibrary-hub', 'row-native-my-movies', 'row-native-my-shows'],
+  }, { integration: 'nuvio', homeRows: rows, qualityRefs: ['torbox-movies-4k', 'torbox-series-4k'] });
+  const ordered = withLayout.catalogs.filter((c) => !String(c.id).startsWith('lelibrary-search-')).map((c) => c.id);
+  assert.equal(ordered[0], 'torbox-movies', 'homeOrder doc ids win over row.order');
+  assert.equal(ordered[1], 'torbox-series');
+  assert.ok(ordered.slice(2).includes('torbox-movies-4k'), 'backing rows follow the ranked Home rows');
+  assert.ok(ordered.slice(2).includes('torbox-series-4k'));
+});
+
+test('without a saved Home layout, visible library rows still come before hidden backing rows', () => {
+  const config = {
+    ...LEGACY,
+    __configScope: { type: 'config', tier: 'full' },
+  };
+  const m = getConfiguredManifest(BASE, config, {
+    integration: 'nuvio',
+    qualityRefs: ['torbox-movies-4k', 'torbox-series-4k'],
+  });
+  const order = m.catalogs.filter((c) => !String(c.id).startsWith('lelibrary-search-')).map((c) => c.id);
+  // Visible Home rows (no showInHome:false) keep their order first: My Movies,
+  // then My Series; hidden 4K backing rows come after both.
+  assert.equal(order[0], 'torbox-movies');
+  assert.equal(order[1], 'torbox-series');
+  assert.ok(order.indexOf('torbox-movies-4k') > 1);
+  assert.ok(order.indexOf('torbox-series-4k') > 1);
+});
+
 test('an enabled Movie Collections marker wins over a stale legacy opt-out', () => {
   seedFranchises();
   const config = {

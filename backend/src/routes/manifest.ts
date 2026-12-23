@@ -664,6 +664,57 @@ function getConfiguredManifest(baseUrl: string, config: LooseConfig = {}, { watc
     const title = customHomeTitles.get(catalog.id);
     if (title) catalog.name = title;
   }
+
+  // Follow the setup's saved Home order for the catalogues listed in the
+  // manifest. sUP lists every manifest catalogue in this array as a "Your
+  // Catalogs" card, so the old build order left all movie rows before the
+  // series rows even when My Movies / My Series were meant to be adjacent.
+  // Search rows stay first (hidden, required search extra); picked Home rows
+  // follow in their saved order (homeOrder doc ids when the layout sheet was
+  // used, else each row's order), then any other visible catalogues, and the
+  // hidden folder-backing catalogues last in their build order.
+  const rankedRows = Array.isArray(homeRows) ? homeRows : [];
+  const rowsById = new Map(rankedRows.map((row) => [String(row?.id || ''), row]));
+  const seenRows = new Set();
+  const orderedRows = [];
+  const homeOrder = Array.isArray(config.homeOrder) ? config.homeOrder : [];
+  for (const id of homeOrder) {
+    const row = rowsById.get(String(id));
+    if (!row || row.enabled === false || seenRows.has(row)) continue;
+    seenRows.add(row);
+    orderedRows.push(row);
+  }
+  for (const row of rankedRows
+    .filter((entry) => entry?.enabled !== false && !seenRows.has(entry))
+    .slice()
+    .sort((a, b) => Number(a?.order || 0) - Number(b?.order || 0))) {
+    seenRows.add(row);
+    orderedRows.push(row);
+  }
+  const homeCatalogRank = new Map();
+  for (const row of orderedRows) {
+    for (const id of [row.source?.catalogId, row.source?.id]) {
+      const key = String(id || '');
+      if (key && !homeCatalogRank.has(key)) homeCatalogRank.set(key, homeCatalogRank.size);
+    }
+  }
+  const bucketFor = (catalog: LooseConfig) => {
+    const id = String(catalog.id || '');
+    if (id.startsWith('lelibrary-search-')) return 0;
+    if (homeCatalogRank.has(id)) return 1;
+    return catalog.showInHome !== false ? 2 : 3;
+  };
+  const originalOrder = new Map(catalogs.map((catalog, index) => [catalog, index]));
+  const orderedCatalogs = catalogs.slice().sort((a, b) => {
+    const ba = bucketFor(a);
+    const bb = bucketFor(b);
+    if (ba !== bb) return ba - bb;
+    if (ba === 1) {
+      return (homeCatalogRank.get(String(a.id)) ?? 0) - (homeCatalogRank.get(String(b.id)) ?? 0);
+    }
+    return (originalOrder.get(a) ?? 0) - (originalOrder.get(b) ?? 0);
+  });
+  catalogs.splice(0, catalogs.length, ...orderedCatalogs);
   if (integration === 'nuvio') keepOffNuvioMobileHome(catalogs);
 
   return {

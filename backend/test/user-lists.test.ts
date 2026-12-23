@@ -544,10 +544,11 @@ test('manifest declares personal rows only for services the setup has', () => {
     .catalogs.filter((c) => c.id.startsWith('lelibrary-user-'));
   assert.deepEqual(ids(base), [], 'nothing connected: nothing declared');
   const all = ids({ ...base, watchlist: { simkl: { access_token: SIMKL_TOKEN }, anilist: { access_token: ANILIST_TOKEN } }, mdblistKey: MDB_KEY });
+  // Home rows in their saved order lead; a folder-only row stays after them.
   assert.deepEqual(all.map((c) => [c.id, c.name, c.showInHome]), [
     ['lelibrary-user-simkl-upnext-series', 'Simkl Up Next', undefined],
-    ['lelibrary-user-mdblist-list.42-movie', 'Best Films', false],
     ['lelibrary-user-anilist-current-series', 'AniList Watching', undefined],
+    ['lelibrary-user-mdblist-list.42-movie', 'Best Films', false],
   ]);
   const mdbOnly = ids({ ...base, mdblistKey: MDB_KEY });
   assert.deepEqual(mdbOnly.map((c) => c.id), ['lelibrary-user-mdblist-list.42-movie']);
