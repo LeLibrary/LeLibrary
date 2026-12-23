@@ -403,6 +403,51 @@ test('StreamUp uses the Nuvio-dialect manifest so collections folder sources res
   assert.deepEqual(compact.extra.find((entry) => entry.name === 'genre')?.options, ['Trending Movies']);
 });
 
+test('collections.json hydrates an old Hub with its current folders, order and covers', async () => {
+  const engine = require('../src/library/engine.ts');
+  const original = engine.isIndexed;
+  engine.isIndexed = () => true;
+  try {
+    const token = encodeConfig({
+      provider: 'none', tmdbApiKey: 'synthetic-tmdb', nuvioUsenet: true, catalogFranchises: false,
+      collections: [{
+        id: 'collection-lelibrary-hub', title: 'LeLibrary',
+        folders: [
+          { id: 'folder-lelibrary-hub-movies', title: 'Movies', tileShape: 'LANDSCAPE', coverImageUrl: 'https://example.test/movies.jpg', focusGifEnabled: false, focusGifUrl: '', catalogSources: [{ addonId: '', addonUrl: '', catalogId: 'torbox-movies', type: 'movie', genre: '' }] },
+          { id: 'folder-lelibrary-hub-shows', title: 'Shows', tileShape: 'LANDSCAPE', coverImageUrl: 'https://example.test/shows.jpg', focusGifEnabled: false, focusGifUrl: '', catalogSources: [{ addonId: '', addonUrl: '', catalogId: 'torbox-series', type: 'series', genre: '' }] },
+        ],
+      }],
+    });
+    assert.ok(token.length <= 2048, 'legacy token stays decodable');
+    const facade = await invokeRoute('/:token/i/:client/collections.json', { token, client: 'streamup' });
+    assert.equal(facade.status, 200);
+    const hub = facade.body.find((collection) => collection.id === 'collection-lelibrary-hub');
+    assert.ok(hub, 'the saved Hub is served');
+    assert.deepEqual(hub.folders.map((folder) => folder.id), [
+      'folder-lelibrary-hub-movies', 'folder-lelibrary-hub-shows', 'folder-lelibrary-hub-anime',
+      'folder-lelibrary-hub-favourites', 'folder-lelibrary-hub-new', 'folder-lelibrary-hub-added',
+      'folder-lelibrary-hub-top', 'folder-lelibrary-hub-4k', 'folder-lelibrary-hub-hdr',
+      'folder-lelibrary-hub-family', 'folder-lelibrary-hub-length',
+    ], 'frame-only folders are added in Hub order; empty genre tabs stay out');
+    for (const [id, stem] of [
+      ['folder-lelibrary-hub-favourites', 'favourites'],
+      ['folder-lelibrary-hub-top', 'top'],
+      ['folder-lelibrary-hub-added', 'added'],
+    ]) {
+      const folder = hub.folders.find((entry) => entry.id === id);
+      assert.equal(folder.coverImageUrl, `https://dev.example.invalid/collection-assets/collections/covers/lelibrary-hub-${stem}-v3.jpg?v=3`);
+      assert.equal(folder.heroBackdropUrl, folder.coverImageUrl);
+      assert.match(folder.focusGifUrl, new RegExp(`lelibrary-hub-${stem}-focus-v3\\.gif\\?v=3$`));
+      assert.equal(folder.tileShape, 'LANDSCAPE');
+    }
+    const favourites = hub.folders.find((entry) => entry.id === 'folder-lelibrary-hub-favourites');
+    assert.deepEqual(favourites.catalogSources.map((source) => source.catalogId),
+      ['lelibrary-user-favourites-movie', 'lelibrary-user-favourites-series']);
+  } finally {
+    engine.isIndexed = original;
+  }
+});
+
 test('collections.json renders the saved studio document and matches the manifest', async () => {
   const token = encodeConfig({
     provider: 'none', tmdbApiKey: 'synthetic-tmdb', nuvioUsenet: true, wizard: true,

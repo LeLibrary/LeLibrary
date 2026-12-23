@@ -445,7 +445,11 @@ function withHubExtras(collection) {
       hideTitle: false,
       focusGifEnabled: true,
       // Like Movies and Shows: the folder's own cover is its backdrop.
-      ...(art ? { heroBackdropUrl: art.coverImageUrl } : {}),
+      ...(art ? {
+        coverImageUrl: art.coverImageUrl,
+        heroBackdropUrl: art.coverImageUrl,
+        focusGifUrl: art.focusGifUrl,
+      } : {}),
       catalogSources: Array.isArray((extra as { catalogSources?: unknown[] }).catalogSources)
         ? (extra as { catalogSources: Record<string, unknown>[] }).catalogSources.map((source) => ({ ...source }))
         : extra.sources.map(([kind, variant]) => (

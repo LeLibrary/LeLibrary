@@ -25,7 +25,8 @@ const { buildLibraryCollection, collectionCatalogMetas } = require('../catalog/n
   buildLibraryCollection: (...args: any[]) => any;
   collectionCatalogMetas: (...args: any[]) => any;
 };
-const { franchiseCollectionsEnabled } = require('../catalog/collection-plan.ts') as {
+const { compileCollectionPlan, franchiseCollectionsEnabled } = require('../catalog/collection-plan.ts') as {
+  compileCollectionPlan: (input: Record<string, unknown>) => { collections: any[] };
   franchiseCollectionsEnabled: (config?: Record<string, any>) => boolean;
 };
 
@@ -106,11 +107,12 @@ async function handleCollectionsProfile(req: any, res: any, deps: CollectionsDep
       )).map((source: any) => ({ ...source }));
     }
 
-    const savedCollections = (Array.isArray(config.collections) ? config.collections : [])
+    const rawSavedCollections = (Array.isArray(config.collections) ? config.collections : [])
       .filter((collection: any) => collection && typeof collection === 'object' && Array.isArray(collection.folders));
+    let savedCollections = rawSavedCollections;
     const curatedModule = require('../catalog/curated-collections.ts');
     const getSourceDefinition = require('../catalog/catalog-source-registry.ts').getSourceDefinition;
-    const savedCuratedSourceIds = savedCollections
+    const savedCuratedSourceIds = rawSavedCollections
       .flatMap((collection: any) => collection.folders)
       .flatMap((folder: any) => (Array.isArray(folder?.catalogSources) ? folder.catalogSources : []))
       .map((source: any) => String(source?.catalogId || ''))
@@ -182,6 +184,39 @@ async function handleCollectionsProfile(req: any, res: any, deps: CollectionsDep
             return folder;
           }),
         }));
+    }
+
+    // A saved Hub can be older than the current folder set (4 folders in
+    // config.collections, while every Nuvio push expands it through the
+    // collection plan). Hydrate it the same way the push does so
+    // collections.json carries the same folders, order, art and genre tabs;
+    // sUP renders those folder covers and order from this document.
+    if (rawSavedCollections.some((collection: any) => collection.id === 'collection-lelibrary-hub')) {
+      try {
+        const filterState = require('../catalog/content-filters.ts').normalizeContentFilters(config);
+        const excluded = [
+          ...(filterState.hideAnime ? ['anime'] : []),
+          ...filterState.excludeCategories,
+        ];
+        const setupScope = config.__configScope?.type === 'config';
+        const withGenres = setupScope
+          ? await require('../setup/push.ts').withHubGenreTabs(
+            rawSavedCollections, req.params.token, excluded, filterState,
+          )
+          : rawSavedCollections;
+        const plan = compileCollectionPlan({
+          collections: withGenres,
+          homeRows: [],
+          sources: [],
+          externalSources: [],
+          manifestId: addonId,
+          integration: 'nuvio',
+          hideAnime: filterState.hideAnime,
+        });
+        if (Array.isArray(plan.collections)) savedCollections = plan.collections;
+      } catch (err: any) {
+        console.warn('[Collections] Saved Hub hydration failed:', err?.message || 'error');
+      }
     }
 
     // Configure packs are token-backed and work for self-hosters too. A pack is
