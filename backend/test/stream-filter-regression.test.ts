@@ -43,6 +43,7 @@ const ALL_SRC = frontendArray('full/FilterSets.tsx', 'ALL_SRC');
 const ALL_CODECS = frontendArray('partial/FilterMediaSets.tsx', 'ALL_CODECS');
 const ALL_HDR = frontendArray('partial/FilterMediaSets.tsx', 'ALL_HDR');
 const ALL_AUDIO = frontendArray('partial/FilterMediaSets.tsx', 'ALL_AUDIO');
+const ALL_AUDIO_LANGUAGES = frontendArray('partial/FilterMediaSets.tsx', 'ALL_AUDIO_LANGUAGES');
 
 const row = (filename) => ({ name: filename, behaviorHints: { filename }, url: `https://example.com/${encodeURIComponent(filename)}` });
 
@@ -53,6 +54,12 @@ const HDR_SAMPLE = { 'Dolby Vision': 'DV', 'HDR10+': 'HDR10+', HDR10: 'HDR10', H
 const AUDIO_SAMPLE = {
   'TrueHD Atmos': 'TrueHD.Atmos', 'TrueHD': 'TrueHD', 'DTS-HD MA': 'DTS-HD.MA', 'DTS-HD': 'DTS-HD',
   'DTS': 'DTS', 'Atmos': 'Atmos', 'DD+ 5.1': 'DDP5.1', 'DD 5.1': 'DD5.1', 'AAC': 'AAC', 'FLAC': 'FLAC',
+};
+const AUDIO_LANGUAGE_SAMPLE = {
+  Russian: 'RUS', Ukrainian: 'UKR', Spanish: 'Spanish', French: 'French', German: 'German',
+  Italian: 'Italian', Portuguese: 'Portuguese', Hindi: 'Hindi', Chinese: 'Chinese',
+  Japanese: 'Japanese', Korean: 'Korean', Arabic: 'Arabic', Polish: 'Polish',
+  Turkish: 'Turkish', Dutch: 'Dutch', English: 'English',
 };
 const token = (value) => value.replace(/\s+/g, '.');
 
@@ -117,6 +124,28 @@ test('every audio chip is matchable and untagged audio passes', () => {
   assert.equal(applyStreamFilters([row('Show.S03E01.1080p.WEB-GROUP')], { audio: ['Atmos'] }).length, 1);
 });
 
+test('every excluded audio language chip drops its positively tagged rows only', () => {
+  for (const value of ALL_AUDIO_LANGUAGES) {
+    const sample = `Show.S03E01.1080p.${AUDIO_LANGUAGE_SAMPLE[value]}.WEB-DL-GROUP`;
+    assert.equal(applyStreamFilters([row(sample)], { excludeAudioLanguages: [value] }).length, 0, value);
+    assert.equal(applyStreamFilters([row(sample)], { excludeAudioLanguages: [] }).length, 1, value);
+    assert.equal(applyStreamFilters([row(ORDINARY)], { excludeAudioLanguages: [value] }).length, 1, `${value}: unknown language passes`);
+  }
+  // Issue #40's concrete case: Russian voice-over/dub tags, including the
+  // compact 2xVO/DVO forms and a title-line-only row.
+  for (const sample of [
+    'Film.2024.RUS.DUB.1080p.WEB-DL-GROUP',
+    'Film.2024.2xDVO.1080p.WEB-DL-GROUP',
+    'Film.2024.MVO.1080p.WEB-DL-GROUP',
+    'Film.2024.Russian.1080p.WEB-DL-GROUP',
+  ]) {
+    assert.equal(applyStreamFilters([row(sample)], { excludeAudioLanguages: ['Russian'] }).length, 0, sample);
+  }
+  const titleOnly = { name: 'Addon\n1080p', title: 'Film 2024 RUS DUB 1080p', behaviorHints: {} };
+  assert.equal(applyStreamFilters([titleOnly], { excludeAudioLanguages: ['russian'] }).length, 0, 'title-line tags count and casing is forgiving');
+  assert.equal(applyStreamFilters([titleOnly], { excludeAudioLanguages: ['Spanish'] }).length, 1, 'a different language is not excluded');
+});
+
 test('an ordinary 1080p SDR release survives every filter set at its full selection', () => {
   const fullSelections = [
     { resolutions: [...ALL_RES] },
@@ -143,6 +172,7 @@ test('every saved filter field reaches the filter object and the stream fingerpr
     ['filterCodecs', { filterCodecs: ['HEVC'] }, 'codecs'],
     ['filterHdr', { filterHdr: ['HDR10'] }, 'hdr'],
     ['filterAudio', { filterAudio: ['Atmos'] }, 'audio'],
+    ['filterExcludeAudioLanguages', { filterExcludeAudioLanguages: ['Russian'] }, 'excludeAudioLanguages'],
     ['filterResOrder', { filterResOrder: ['720p', '4K'] }, 'resolutionOrder'],
     ['filterMinSize', { filterMinSize: 5 }, 'minSizeGB'],
     ['filterMaxSize', { filterMaxSize: 5 }, 'maxSizeGB'],

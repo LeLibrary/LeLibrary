@@ -338,7 +338,7 @@ describe('edit save body', () => {
       ...BASE_EDIT_SAVE,
       filtersTouched: true,
       filterSets: { ...EMPTY_FILTER_SETS, resolutions: ['4K'], qualities: ['BluRay'], maxSizeGb: '12', cachedOnly: true },
-      mediaSets: { codecs: ['HEVC'], hdr: ['HDR10'], audio: ['TrueHD'] },
+      mediaSets: { codecs: ['HEVC'], hdr: ['HDR10'], audio: ['TrueHD'], excludeAudioLanguages: ['Russian'] },
     });
     expect(body).toEqual({
       clearConfig: ['streamFilters'],
@@ -350,6 +350,7 @@ describe('edit save body', () => {
         filterCodecs: ['HEVC'],
         filterHdr: ['HDR10'],
         filterAudio: ['TrueHD'],
+        filterExcludeAudioLanguages: ['Russian'],
         filterMinSize: 0,
         filterMaxSize: 12,
         filterCachedOnly: true,

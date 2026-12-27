@@ -10,14 +10,23 @@ export const ALL_AUDIO = [
   'TrueHD Atmos', 'TrueHD', 'DTS-HD MA', 'DTS-HD', 'DTS', 'Atmos',
   'DD+ 5.1', 'DD 5.1', 'AAC', 'FLAC',
 ];
+// Spoken-audio languages that can be excluded when a release name positively
+// tags them (issue #40, e.g. Russian-dubbed rows). This is the opposite
+// polarity to the include sets above: empty means "exclude nothing".
+export const ALL_AUDIO_LANGUAGES = [
+  'Russian', 'Ukrainian', 'English', 'Spanish', 'French', 'German',
+  'Italian', 'Portuguese', 'Hindi', 'Chinese', 'Japanese', 'Korean',
+  'Arabic', 'Polish', 'Turkish', 'Dutch',
+];
 
 export interface MediaSetsDraft {
   codecs: string[];
   hdr: string[];
   audio: string[];
+  excludeAudioLanguages: string[];
 }
 
-export const EMPTY_MEDIA_SETS: MediaSetsDraft = { codecs: [], hdr: [], audio: [] };
+export const EMPTY_MEDIA_SETS: MediaSetsDraft = { codecs: [], hdr: [], audio: [], excludeAudioLanguages: [] };
 
 export function toggleMediaItem(selected: string[], all: string[], value: string): string[] {
   const set = new Set(selected.length === 0 ? all : selected);
@@ -25,6 +34,11 @@ export function toggleMediaItem(selected: string[], all: string[], value: string
   else set.add(value);
   const next = [...set];
   return next.length === all.length ? [] : next;
+}
+
+export function toggleAudioLanguageExclusion(selected: string[] | undefined, value: string): string[] {
+  const list = selected ?? [];
+  return list.includes(value) ? list.filter((entry) => entry !== value) : [...list, value];
 }
 
 export function mediaSummary(selected: string[], total: number): string {
@@ -41,7 +55,9 @@ export function mediaSetsSummary(draft: MediaSetsDraft): string {
   add('Codecs', draft.codecs, ALL_CODECS.length);
   add('HDR', draft.hdr, ALL_HDR.length);
   add('Audio', draft.audio, ALL_AUDIO.length);
-  return parts.length > 0 ? parts.join(' · ') : 'All codecs, HDR and audio';
+  const excluded = draft.excludeAudioLanguages ?? [];
+  const base = parts.length > 0 ? parts.join(' · ') : 'All codecs, HDR and audio';
+  return excluded.length > 0 ? `${base} · Exclude audio: ${excluded.join(', ')}` : base;
 }
 
 function chips(values: string[], selected: string[], onToggle: (value: string) => void) {
@@ -78,6 +94,11 @@ export function FilterMediaSets({ draft, onChange, onToast }: {
     onChange({ ...draft, [kind]: next });
   }
 
+  const excludedLanguages = draft.excludeAudioLanguages ?? [];
+  function toggleLanguage(value: string) {
+    onChange({ ...draft, excludeAudioLanguages: toggleAudioLanguageExclusion(excludedLanguages, value) });
+  }
+
   return (
     <>
       <details className="stream-config-section">
@@ -100,6 +121,28 @@ export function FilterMediaSets({ draft, onChange, onToast }: {
           <span className="stream-config-summary-note">{mediaSummary(draft.audio, ALL_AUDIO.length)}</span>
         </summary>
         <div className="stream-config-body">{chips(ALL_AUDIO, draft.audio, (value) => toggle('audio', value))}</div>
+      </details>
+      <details className="stream-config-section">
+        <summary>
+          <span><strong>Audio languages</strong><small>Exclude tagged dubs</small></span>
+          <span className="stream-config-summary-note">{excludedLanguages.length ? `Excluding ${excludedLanguages.join(', ')}` : 'None excluded'}</span>
+        </summary>
+        <div className="stream-config-body">
+          <div className="stream-filter-chips">
+            {ALL_AUDIO_LANGUAGES.map((value) => {
+              const excluded = excludedLanguages.includes(value);
+              return (
+                <button
+                  key={value} type="button"
+                  className={`stream-filter-chip${excluded ? ' selected' : ''}`}
+                  aria-pressed={excluded} onClick={() => toggleLanguage(value)}
+                >
+                  {value}
+                </button>
+              );
+            })}
+          </div>
+        </div>
       </details>
     </>
   );

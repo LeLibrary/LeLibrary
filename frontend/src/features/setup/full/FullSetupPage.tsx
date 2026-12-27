@@ -395,6 +395,7 @@ export function FullSetupPage({ edit, previewOpen }: { edit?: EditMode; previewO
         filterCodecs: mediaSets.codecs,
         filterHdr: mediaSets.hdr,
         filterAudio: mediaSets.audio,
+        filterExcludeAudioLanguages: mediaSets.excludeAudioLanguages ?? [],
         ...(parseGb(filterSets.minSizeGb) > 0 ? { filterMinSize: parseGb(filterSets.minSizeGb) } : {}),
         ...(parseGb(filterSets.maxSizeGb) > 0 ? { filterMaxSize: parseGb(filterSets.maxSizeGb) } : {}),
         ...(filterSets.cachedOnly ? { filterCachedOnly: true } : {}),

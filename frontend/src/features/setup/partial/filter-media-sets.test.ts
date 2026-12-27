@@ -1,11 +1,13 @@
 import { describe, expect, it } from 'vitest';
 import {
   ALL_AUDIO,
+  ALL_AUDIO_LANGUAGES,
   ALL_CODECS,
   ALL_HDR,
   EMPTY_MEDIA_SETS,
   mediaSetsSummary,
   mediaSummary,
+  toggleAudioLanguageExclusion,
   toggleMediaItem,
 } from '@/features/setup/partial/FilterMediaSets';
 
@@ -33,8 +35,18 @@ describe('media filter sets', () => {
   it('keeps narrowed sets visible on the closed Advanced fold', () => {
     expect(mediaSetsSummary(EMPTY_MEDIA_SETS)).toBe('All codecs, HDR and audio');
     // A full set is no restriction even when materialized.
-    expect(mediaSetsSummary({ codecs: [...ALL_CODECS], hdr: [], audio: [] })).toBe('All codecs, HDR and audio');
-    expect(mediaSetsSummary({ codecs: ['AV1', 'HEVC', 'AVC'], hdr: ['SDR', 'HDR', 'Dolby Vision', 'HDR10'], audio: [] }))
+    expect(mediaSetsSummary({ codecs: [...ALL_CODECS], hdr: [], audio: [], excludeAudioLanguages: [] })).toBe('All codecs, HDR and audio');
+    expect(mediaSetsSummary({ codecs: ['AV1', 'HEVC', 'AVC'], hdr: ['SDR', 'HDR', 'Dolby Vision', 'HDR10'], audio: [], excludeAudioLanguages: [] }))
       .toBe('Codecs 3 of 4 · HDR 4 of 5');
+  });
+
+  it('toggles excluded audio languages independently of the include sets', () => {
+    expect(EMPTY_MEDIA_SETS.excludeAudioLanguages).toEqual([]);
+    expect(ALL_AUDIO_LANGUAGES).toContain('Russian');
+    expect(toggleAudioLanguageExclusion([], 'Russian')).toEqual(['Russian']);
+    expect(toggleAudioLanguageExclusion(['Russian'], 'Russian')).toEqual([]);
+    expect(toggleAudioLanguageExclusion(['Russian'], 'Spanish')).toEqual(['Russian', 'Spanish']);
+    expect(mediaSetsSummary({ codecs: [], hdr: [], audio: [], excludeAudioLanguages: ['Russian'] }))
+      .toBe('All codecs, HDR and audio · Exclude audio: Russian');
   });
 });

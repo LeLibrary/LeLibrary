@@ -206,6 +206,7 @@ export interface SetupConfigDraft {
   filterCodecs?: string[];
   filterHdr?: string[];
   filterAudio?: string[];
+  filterExcludeAudioLanguages?: string[];
   filterQualities?: string[];
   filterSources?: string[];
   filterMinSize?: number;
@@ -557,6 +558,9 @@ export function pruneConfig(draft: SetupConfigDraft): Record<string, unknown> {
   }
   if (draft.filterAudio && draft.filterAudio.length > 0) {
     out.filterAudio = [...draft.filterAudio];
+  }
+  if (draft.filterExcludeAudioLanguages && draft.filterExcludeAudioLanguages.length > 0) {
+    out.filterExcludeAudioLanguages = [...draft.filterExcludeAudioLanguages];
   }
   if (typeof draft.filterMinSize === 'number' && draft.filterMinSize > 0) {
     out.filterMinSize = draft.filterMinSize;

@@ -102,6 +102,23 @@ function base64Url(s: any) {
   return Buffer.from(s).toString('base64').replace(/\+/g, '-').replace(/\//g, '_').replace(/=+$/g, '');
 }
 
+// Audio languages to exclude (issue #40), as full names: the vocabulary the
+// built-in Comet/Meteor configs and LeLibrary's own post-filter share.
+function excludedAudioLanguages(config: any) {
+  const raw = Array.isArray(config?.filterExcludeAudioLanguages) ? config.filterExcludeAudioLanguages : [];
+  const out = [];
+  const seen = new Set();
+  for (const entry of raw) {
+    const text = String(entry || '').trim();
+    if (!text) continue;
+    const key = text.toLowerCase();
+    if (seen.has(key)) continue;
+    seen.add(key);
+    out.push(text);
+  }
+  return out;
+}
+
 // Jackettio accepts one debrid service per configured manifest. Mirroring
 // AIOStreams, make one manifest for each active compatible service rather
 // than arbitrarily choosing one when a user has more than one provider.
@@ -166,7 +183,7 @@ const ADDONS = {
         enableTorrent: false,
         scrapeDebridAccountTorrents: false,
         debridStreamProxyPassword: '',
-        languages: { required: [], exclude: [], preferred: [] },
+        languages: { required: [], exclude: excludedAudioLanguages(config), preferred: [] },
         resolutions: {},
         options: { remove_ranks_under: -10000000000, allow_english_in_languages: false, remove_unknown_languages: false },
       };
@@ -218,7 +235,7 @@ const ADDONS = {
         maxResultsPerRes: 0,
         maxSize: 0,
         resolutions: [],
-        languages: { preferred: [], required: [], exclude: [] },
+        languages: { preferred: [], required: [], exclude: excludedAudioLanguages(config) },
         resultFormat: ['title', 'quality', 'size', 'audio', 'seeders', 'source', 'sublang', 'audiolang'],
         sortOrder: ['pack', 'cached', 'seadex', 'resolution', 'size', 'quality', 'seeders', 'language'],
       };

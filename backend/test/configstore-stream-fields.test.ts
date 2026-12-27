@@ -10,7 +10,7 @@ const { STREAM_FIELDS } = require('../src/runtime/configstore.ts');
 
 const FILTER_FIELDS = [
   'filterResolutions', 'filterResOrder', 'filterQualities', 'filterSources',
-  'filterCodecs', 'filterHdr', 'filterAudio', 'filterMinSize', 'filterMaxSize',
+  'filterCodecs', 'filterHdr', 'filterAudio', 'filterExcludeAudioLanguages', 'filterMinSize', 'filterMaxSize',
   'filterCachedOnly', 'filterCachedStrict',
 ];
 

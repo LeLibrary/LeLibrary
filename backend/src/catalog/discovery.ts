@@ -334,6 +334,55 @@ function detectAudio(fname) {
   return out;
 }
 
+// Spoken-audio languages positively tagged in a release name (issue #40).
+// Russian voice-over tags (MVO/DVO/AVO/RUS) are the concrete case behind the
+// request. Unknown/untagged rows return [] and are never dropped by an
+// exclusion, mirroring the other include filters (issue #38).
+const AUDIO_LANGUAGE_PATTERNS = [
+  ['Russian', /\bRUSSIAN\b|\bRUS\b|\b(?:\d+\s*[xх]\s*)?(?:MVO|DVO|AVO)\b/i],
+  ['Ukrainian', /\bUKRAINIAN\b|\bUKR\b|\bUVO\b/i],
+  ['English', /\bENGLISH\b|\bENG\b/i],
+  ['Spanish', /\bSPANISH\b|\bESP\b|\bCASTELLANO\b|\bLATINO\b/i],
+  ['French', /\bFRENCH\b|\bFRA\b|\bFRE\b/i],
+  ['German', /\bGERMAN\b|\bGER\b|\bDEU\b/i],
+  ['Italian', /\bITALIAN\b|\bITA\b/i],
+  ['Portuguese', /\bPORTUGUESE\b|\bPOR\b|\bPT[ ._-]?BR\b|\bPT[ ._-]?PT\b|\bDUBLADO\b|\bNACIONAL\b/i],
+  ['Hindi', /\bHINDI\b|\bHIN\b/i],
+  ['Chinese', /\bCHINESE\b|\bCHI\b|\bZH\b|\bMANDARIN\b|\bCANTONESE\b/i],
+  ['Japanese', /\bJAPANESE\b|\bJAP\b|\bJA\b/i],
+  ['Korean', /\bKOREAN\b|\bKOR\b|\bKO\b/i],
+  ['Arabic', /\bARABIC\b|\bARA\b|\bAR\b/i],
+  ['Polish', /\bPOLISH\b|\bPOL\b|\bPL\b/i],
+  ['Turkish', /\bTURKISH\b|\bTUR\b|\bTR\b/i],
+  ['Dutch', /\bDUTCH\b|\bNLD\b|\bNL\b/i],
+];
+
+function detectAudioLanguages(fname) {
+  const name = String(fname || '');
+  const out = [];
+  for (const [label, pattern] of AUDIO_LANGUAGE_PATTERNS) {
+    if (pattern.test(name) && !out.includes(label)) out.push(label);
+  }
+  return out;
+}
+
+function normalizeAudioLanguageExcludes(value) {
+  if (!Array.isArray(value)) return [];
+  const canonical = new Map(AUDIO_LANGUAGE_PATTERNS.map(([label]) => [label.toLowerCase(), label]));
+  const out = [];
+  const seen = new Set();
+  for (const entry of value) {
+    const text = String(entry || '').trim();
+    if (!text) continue;
+    const label = canonical.get(text.toLowerCase()) || text;
+    const key = label.toLowerCase();
+    if (seen.has(key)) continue;
+    seen.add(key);
+    out.push(label);
+  }
+  return out;
+}
+
 // Translate the saved Setup fields into the filter object the stream builder
 // already understands. Kept pure so the cache fingerprint and the filter path
 // cannot drift apart.
@@ -345,7 +394,7 @@ function detectAudio(fname) {
 // and keep dropping every external result (issue #38).
 function savedStreamFilters(config = {}) {
   const modernFields = ['filterResolutions', 'filterQualities', 'filterSources', 'filterCodecs',
-    'filterHdr', 'filterAudio', 'filterResOrder', 'filterMinSize', 'filterMaxSize',
+    'filterHdr', 'filterAudio', 'filterExcludeAudioLanguages', 'filterResOrder', 'filterMinSize', 'filterMaxSize',
     'filterCachedOnly', 'filterCachedStrict'];
   const hasModern = modernFields.some((field) => config && field in config);
   const filters = (!hasModern && config && typeof config.streamFilters === 'object' && config.streamFilters)
@@ -356,6 +405,7 @@ function savedStreamFilters(config = {}) {
   if (Array.isArray(config?.filterCodecs)) filters.codecs = config.filterCodecs;
   if (Array.isArray(config?.filterHdr)) filters.hdr = config.filterHdr;
   if (Array.isArray(config?.filterAudio)) filters.audio = config.filterAudio;
+  if (Array.isArray(config?.filterExcludeAudioLanguages)) filters.excludeAudioLanguages = normalizeAudioLanguageExcludes(config.filterExcludeAudioLanguages);
   if (Array.isArray(config?.filterResOrder)) filters.resolutionOrder = config.filterResOrder;
   const min = Number(config?.filterMinSize);
   if (Number.isFinite(min) && min > 0) filters.minSizeGB = min;
@@ -381,6 +431,7 @@ function applyStreamFilters(streams, filters = {}) {
     .map(s => String(s).toUpperCase());
   // Resolution include filter: only keep streams whose resolution is in the allowed set
   const resAllowed = Array.isArray(filters.resolutions) ? filters.resolutions.map(normalizeRes).filter(Boolean) : [];
+  const excludedAudioLanguages = new Set(normalizeAudioLanguageExcludes(filters.excludeAudioLanguages).map((value) => value.toLowerCase()));
 
   return streams.filter(stream => {
     const fname = streamFilename(stream);
@@ -402,6 +453,7 @@ function applyStreamFilters(streams, filters = {}) {
     if (!matchesInclude(filters.codecs, detectCodecs(fname))) return false;
     if (!matchesInclude(filters.hdr, detectHdr(fname))) return false;
     if (!matchesInclude(filters.audio, detectAudio(fname))) return false;
+    if (excludedAudioLanguages.size && detectAudioLanguages(fname).some((language) => excludedAudioLanguages.has(language.toLowerCase()))) return false;
 
     if (cachedOnly && streamIsCached(stream) === false) return false;
     if (cachedOnlyStrict && streamIsCached(stream) !== true) return false;

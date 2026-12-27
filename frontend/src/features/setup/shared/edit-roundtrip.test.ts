@@ -28,7 +28,7 @@ const VALUES: Partial<Record<Field, unknown[]>> = {
     { lang: 'en-US', sortBy: 'data_adicao', mainMetadata: false, nuvioUsenet: false, hideAnime: false, hideAdult: false, excludeCategories: [], torboxSources: ['torrent', 'usenet', 'webdl'], searchScope: 'combined', searchOptions: { enabled: false, animeRow: false, similar: false, people: false, collections: false, order: 'relevance', hideObscure: false, names: {} }, watchHistory: { sources: { nuvio: { history: true }, simkl: { history: true, sync: false }, mdblist: { history: false, sync: false }, anilist: { history: true, sync: false } }, hideWatched: false }, notices: true, noticeTypes: ['none', 'rateLimit', 'digitalRelease'] },
   ],
   filterSets: [{ resolutions: ['4K', '1080p'], resolutionOrder: ['1080p', '4K', '2K', '720p', '480p', '360p', '240p'], qualities: ['BluRay'], sources: [], minSizeGb: '1', maxSizeGb: '20', cachedOnly: true, cachedOnlyStrict: false }],
-  mediaSets: [{ codecs: ['HEVC'], hdr: ['Dolby Vision', 'HDR10'], audio: ['Atmos'] }],
+  mediaSets: [{ codecs: ['HEVC'], hdr: ['Dolby Vision', 'HDR10'], audio: ['Atmos'], excludeAudioLanguages: ['Russian'] }],
   homeRows: [nativeLibraryRows('torbox', 'nuvio').slice(0, 2).map((source, index) => homeRowFromSource(source, index))],
   collections: [[{ ...collectionDefault('Mine'), id: 'collection-test' }]],
   packs: [['genres']],

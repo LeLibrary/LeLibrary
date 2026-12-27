@@ -17,7 +17,7 @@ import {
   type MetadataExtrasDraft,
 } from '@/features/setup/full/MetadataExtras';
 import { EMPTY_FILTER_SETS, ALL_QUAL, ALL_RES, ALL_SRC, type FilterSetsDraft } from '@/features/setup/full/FilterSets';
-import { ALL_AUDIO, ALL_CODECS, ALL_HDR, type MediaSetsDraft } from '@/features/setup/partial/FilterMediaSets';
+import { ALL_AUDIO, ALL_AUDIO_LANGUAGES, ALL_CODECS, ALL_HDR, type MediaSetsDraft } from '@/features/setup/partial/FilterMediaSets';
 import type { CollectionDoc, HomeRowDoc } from '@/features/setup/shared/collection-doc';
 import { cleanNuvioPlayback, type NuvioPlaybackDraft } from '@/features/setup/shared/nuvio-playback';
 import { cleanNuvioHideUnreleased, type NuvioHideUnreleased } from '@/features/setup/shared/nuvio-library';
@@ -216,6 +216,7 @@ export function applySavedConfig(saved: unknown): SavedDrafts {
       codecs: pick(config.filterCodecs, ALL_CODECS),
       hdr: pick(config.filterHdr, ALL_HDR),
       audio: pick(config.filterAudio, ALL_AUDIO),
+      excludeAudioLanguages: pick(config.filterExcludeAudioLanguages, ALL_AUDIO_LANGUAGES),
     },
     collectionHomeRows: cleanHomeRowDocs(config.collectionHomeRows),
     homeOrder: Array.isArray(config.homeOrder) ? config.homeOrder.filter((id): id is string => typeof id === 'string') : [],

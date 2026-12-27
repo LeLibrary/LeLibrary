@@ -48,6 +48,19 @@ test('Torrentio and Comet receive an Offcloud key under their own service id', (
   assert.deepEqual(parsed.debridServices, [{ service: 'offcloud', apiKey: 'synthetic-oc-key' }]);
 });
 
+test('Comet and Meteor receive the excluded audio languages in their language config', () => {
+  const config = { torboxApiKey: 'synthetic-tb-key', filterExcludeAudioLanguages: ['Russian', 'Spanish'] };
+  const comet = streamAddons.ADDONS.comet.buildConfigUrl(config);
+  const cometToken = comet.slice('https://comet.feels.legal/'.length, -'/manifest.json'.length);
+  const cometParsed = JSON.parse(Buffer.from(cometToken, 'base64').toString('utf8'));
+  assert.deepEqual(cometParsed.languages.exclude, ['Russian', 'Spanish']);
+
+  const meteor = streamAddons.ADDONS.meteor.buildConfigUrl(config);
+  const meteorToken = meteor.slice('https://meteorfortheweebs.midnightignite.me/'.length, -'/manifest.json'.length);
+  const meteorParsed = JSON.parse(Buffer.from(meteorToken, 'base64url').toString('utf8'));
+  assert.deepEqual(meteorParsed.languages.exclude, ['Russian', 'Spanish']);
+});
+
 test('Jackettio is offered as a curated external stream addon', () => {
   assert.ok(ADDON_LIST.some(addon => addon.id === 'jackettio' && addon.name === 'Jackettio'));
 });

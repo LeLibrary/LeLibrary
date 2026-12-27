@@ -207,6 +207,7 @@ export function buildEditSaveBody(input: EditSaveInput): Record<string, unknown>
     config.filterCodecs = [...input.mediaSets.codecs];
     config.filterHdr = [...input.mediaSets.hdr];
     config.filterAudio = [...input.mediaSets.audio];
+    config.filterExcludeAudioLanguages = [...(input.mediaSets.excludeAudioLanguages ?? [])];
     config.filterMinSize = parseGb(input.filterSets.minSizeGb);
     config.filterMaxSize = parseGb(input.filterSets.maxSizeGb);
     config.filterCachedOnly = input.filterSets.cachedOnly;

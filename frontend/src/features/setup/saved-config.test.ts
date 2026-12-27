@@ -53,7 +53,7 @@ describe('saved config mapping', () => {
     expect(drafts.meta.lang).toBe('en-US');
     expect(drafts.meta.notices).toBe(true);
     expect(drafts.filterSets.resolutions).toEqual([]);
-    expect(drafts.mediaSets).toEqual({ codecs: [], hdr: [], audio: [] });
+    expect(drafts.mediaSets).toEqual({ codecs: [], hdr: [], audio: [], excludeAudioLanguages: [] });
 
     const hostile = applySavedConfig({
       streamPreset: 'bogus', nuvioBadgePack: 'bogus',
@@ -106,6 +106,7 @@ describe('saved config mapping', () => {
       filterCodecs: ['HEVC', 'nope'],
       filterHdr: ['Dolby Vision'],
       filterAudio: ['TrueHD'],
+      filterExcludeAudioLanguages: ['Russian', 'bogus'],
     });
     expect(drafts.filterSets.resolutions).toEqual(['4K']);
     expect(drafts.filterSets.qualities).toEqual(['BluRay']);
@@ -114,7 +115,7 @@ describe('saved config mapping', () => {
     expect(drafts.filterSets.minSizeGb).toBe('2');
     expect(drafts.filterSets.maxSizeGb).toBe('');
     expect(drafts.filterSets.cachedOnly).toBe(true);
-    expect(drafts.mediaSets).toEqual({ codecs: ['HEVC'], hdr: ['Dolby Vision'], audio: ['TrueHD'] });
+    expect(drafts.mediaSets).toEqual({ codecs: ['HEVC'], hdr: ['Dolby Vision'], audio: ['TrueHD'], excludeAudioLanguages: ['Russian'] });
   });
 
   it('reads the destination and metadata toggles back', () => {
