@@ -41,6 +41,11 @@ describe('Ready page', () => {
     expect(html.indexOf('More client integrations')).toBeGreaterThan(fold);
     // Stremio stays outside the fold.
     expect(html.indexOf('Add to Stremio')).toBeLessThan(fold);
+    // StreamUp gets its own card between Stremio and Jellyfin, outside the fold.
+    const streamup = html.indexOf('aria-label="StreamUp manifest URL"');
+    expect(streamup).toBeGreaterThan(html.indexOf('Add to Stremio'));
+    expect(streamup).toBeLessThan(html.indexOf('Jellyfin'));
+    expect(streamup).toBeLessThan(fold);
   });
 
   it('puts revoke and regenerate at the bottom of manual setup only when asked', () => {

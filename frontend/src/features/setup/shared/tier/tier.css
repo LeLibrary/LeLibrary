@@ -539,10 +539,11 @@
 .mr-card { padding: 20px; border: 1px solid var(--qs-line-2); border-radius: 18px; background: linear-gradient(180deg, rgba(255, 255, 255, 0.03), transparent 45%), var(--qs-raised); }
 .mr-card h2 { display: flex; align-items: center; gap: 8px; margin: 0 0 14px; font-size: 1rem; letter-spacing: -0.01em; }
 
-.mr-players { display: grid; grid-template-columns: 1fr 1fr; gap: 10px; margin-bottom: 16px; }
+.mr-players { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 10px; margin-bottom: 16px; }
 .mr-player { display: grid; grid-template-columns: auto 1fr auto; align-items: center; gap: 12px; padding: 14px; border: 1px solid var(--qs-line-2); border-radius: 14px; background: #0d0d10; color: var(--text); font: inherit; text-align: left; text-decoration: none; cursor: pointer; transition: border-color 0.2s, transform 0.2s var(--qs-ease), background 0.2s; }
 .mr-player:hover { transform: translateY(-2px); }
 .mr-player.is-stremio:hover { border-color: #8a5cf6; background: rgba(138, 92, 246, 0.08); }
+.mr-player.is-streamup:hover { border-color: #f5a623; background: rgba(245, 166, 35, 0.08); }
 .mr-player.is-nuvio:hover { border-color: #3b82f6; background: rgba(59, 130, 246, 0.08); }
 .mr-player-icon { display: grid; place-items: center; width: 40px; height: 40px; border-radius: 11px; background: rgba(255, 255, 255, 0.05); }
 .mr-player-icon img { width: 24px; height: 24px; object-fit: contain; }

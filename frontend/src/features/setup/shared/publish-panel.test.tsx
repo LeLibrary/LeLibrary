@@ -1,7 +1,9 @@
 import { describe, expect, it, vi } from 'vitest';
 import { readFileSync } from 'node:fs';
 import { renderToStaticMarkup } from 'react-dom/server';
+import { MemoryRouter } from 'react-router-dom';
 import { CLIENT_COPY, CLIENT_LOGOS, PublishPanel, publishActionFor } from '@/features/setup/shared/PublishPanel';
+import { ManifestResult } from '@/features/setup/shared/ManifestResult';
 
 // The end of every tier is one surface: ready header, publish desk, both
 // install files, player links, sharing, the other client integrations and
@@ -105,6 +107,19 @@ describe('publish panel', () => {
     expect(html).toContain('Clear cached data');
   });
 
+  it('puts StreamUp between Stremio and Jellyfin, outside More players', () => {
+    const html = render();
+    const stremio = html.indexOf('Add to Stremio');
+    const streamup = html.indexOf('aria-label="StreamUp manifest URL"');
+    const jellyfin = html.indexOf('Jellyfin');
+    const fold = html.indexOf('More players');
+    expect(stremio).toBeGreaterThan(-1);
+    expect(streamup).toBeGreaterThan(stremio);
+    expect(streamup).toBeLessThan(jellyfin);
+    expect(streamup).toBeLessThan(fold);
+    expect(html).toContain('/uuid.secret/i/streamup/manifest.json');
+  });
+
   it('renders extra actions a tier adds, beside the primary', () => {
     // Settle In has no player login, so its publish desk offers the install
     // path plus "Open your setup" rather than a push button.
@@ -112,6 +127,29 @@ describe('publish panel', () => {
     expect(html).toContain('Open your setup');
     expect(html).toContain('Open in Stremio');
     expect(html).not.toContain('Save and push');
+  });
+});
+
+describe('Quick Look result', () => {
+  it('puts StreamUp between Stremio and Nuvio, outside More apps', () => {
+    const previous = (globalThis as any).window;
+    (globalThis as any).window = { location: { origin: 'https://example.test' } };
+    try {
+      const html = renderToStaticMarkup(
+        <MemoryRouter>
+          <ManifestResult installToken="uuid.secret" uuid="u" name="Living room" />
+        </MemoryRouter>,
+      );
+      const stremio = html.indexOf('Open in Stremio');
+      const streamup = html.indexOf('Copy for StreamUp');
+      const nuvio = html.indexOf('Copy for Nuvio');
+      expect(stremio).toBeGreaterThan(-1);
+      expect(streamup).toBeGreaterThan(stremio);
+      expect(streamup).toBeLessThan(nuvio);
+    } finally {
+      if (previous === undefined) delete (globalThis as any).window;
+      else (globalThis as any).window = previous;
+    }
   });
 });
 

@@ -23,6 +23,7 @@ export function ManifestResult({ installToken, uuid, name, rows = [] }: {
   const [copied, setCopied] = useState<string | null>(null);
   const [confirmLeave, setConfirmLeave] = useState(false);
   const manifest = installUrl(window.location.origin, installToken);
+  const streamUpManifest = `${window.location.origin}/${encodeURIComponent(installToken)}/i/streamup/manifest.json`;
   const stremioLink = manifest.replace(/^https?:\/\//, 'stremio://');
   const editLink = `${window.location.origin}/${uuid}`;
   const clients = useClientIntegrations(installToken);
@@ -63,6 +64,11 @@ export function ManifestResult({ installToken, uuid, name, rows = [] }: {
                 <span className="mr-player-text"><strong>Open in Stremio</strong><small>Installs in one click</small></span>
                 <b aria-hidden="true">›</b>
               </a>
+              <button type="button" className="mr-player is-streamup" onClick={() => void copy(streamUpManifest, 'streamup', 'StreamUp manifest copied')}>
+                <span className="mr-player-icon"><img src={CLIENT_LOGOS.streamup} alt="" /></span>
+                <span className="mr-player-text"><strong>Copy for StreamUp</strong><small>Paste it into StreamUp's addons</small></span>
+                <b aria-hidden="true">{copied === 'streamup' ? '✓' : '›'}</b>
+              </button>
               <button type="button" className="mr-player is-nuvio" onClick={() => void copy(manifest, 'nuvio', 'Install link copied')}>
                 <span className="mr-player-icon"><img src="/nuvio.png" alt="" /></span>
                 <span className="mr-player-text"><strong>Copy for Nuvio</strong><small>Paste it into Nuvio's addons</small></span>
@@ -82,11 +88,11 @@ export function ManifestResult({ installToken, uuid, name, rows = [] }: {
 
             <InstallCheck manifest={manifest} />
 
-            {clients.length > 0 && (
+            {clients.filter((client) => client.id !== 'streamup').length > 0 && (
               <details className="mr-more">
                 <summary>More apps <span aria-hidden="true">›</span></summary>
                 <div className="mr-apps">
-                  {clients.map((client) => (
+                  {clients.filter((client) => client.id !== 'streamup').map((client) => (
                     <button
                       key={client.id} type="button" className="mr-app"
                       aria-label={`Copy ${client.label} manifest`}

@@ -193,6 +193,7 @@ export function PublishPanel({
   const [shareMsg, setShareMsg] = useState<string | null>(null);
   const platformName = platform === 'nuvio' ? 'Nuvio' : 'Stremio';
   const manifest = installUrl(origin(), installToken);
+  const streamUpManifest = `${origin()}/${encodeURIComponent(installToken)}/i/streamup/manifest.json`;
   const collections = `${origin()}/${installToken}/collections.json`;
   // The Jellyfin plugin wants the setup base URL, not the manifest: it appends
   // /jellyfin/config.json and /LeLibrary/play/... itself.
@@ -353,6 +354,25 @@ export function PublishPanel({
         </div>
       </details>
 
+      <details className="install-option">
+        <summary>
+          <span className="install-option-icon"><img src={CLIENT_LOGOS.streamup} alt="" /></span>
+          <span><strong>StreamUp</strong><small>{clientCopy('streamup')[1]}</small></span>
+          <span className="install-option-arrow" aria-hidden="true">›</span>
+        </summary>
+        <div className="install-option-body">
+          <div className="copy-row">
+            <input readOnly value={streamUpManifest} aria-label="StreamUp manifest URL" onFocus={(event) => event.target.select()} />
+            <button
+              type="button" className="created-copy-btn" aria-label="Copy StreamUp manifest"
+              onClick={() => void copy(streamUpManifest, 'streamup', 'StreamUp manifest copied')}
+            >
+              {copied === 'streamup' ? 'Copied ✓' : 'Copy'}
+            </button>
+          </div>
+        </div>
+      </details>
+
           <details className="install-option">
             <summary>
               <span className="install-option-icon"><img src="/client-logos/jellyfin.jpg?v=1" alt="" /></span>
@@ -425,7 +445,7 @@ export function PublishPanel({
               <div><strong>More client integrations</strong><small>Choose an app to copy its compatible manifest.</small></div>
             </div>
             <div className="client-integration-list">
-              {clients.map((client) => (
+              {clients.filter((client) => client.id !== 'streamup').map((client) => (
                 <button
                   key={client.id} type="button" className="client-integration-row"
                   aria-label={`Copy ${client.label} manifest`} onClick={() => void copy(client.manifest, `client-${client.id}`, `${client.label} manifest copied`)}
