@@ -141,6 +141,27 @@ test('StreamUp policy and response rules match the sUP developer kit limits', ()
   const catalog = adapter.response({ route: 'catalog', body: { metas: Array.from({ length: 300 }, (_, i) => ({ id: `tt${i}` })) } });
   assert.equal(catalog.metas.length, 250);
   assert.equal(adapter.response({ route: 'meta', body: { meta: { id: 'tt1' } } }).meta.id, 'tt1');
+
+  const collections = adapter.response({
+    route: 'collections',
+    body: [{
+      id: 'collection-lelibrary-hub', title: 'LeLibrary',
+      folders: [{
+        id: 'folder-length', title: 'Short or Long',
+        catalogSources: [
+          { addonId: 'community.lelibrary.dev', catalogId: 'torbox-movies-short', type: 'movie', genre: '' },
+          { addonId: 'community.lelibrary.dev', catalogId: 'torbox-movies-long', type: 'movie', genre: '' },
+        ],
+        sources: [{ provider: 'tmdb', tmdbSourceType: 'PERSON', tmdbId: 525 }],
+      }],
+    }],
+  });
+  assert.deepEqual(collections[0].folders[0].sources, [
+    { provider: 'tmdb', tmdbSourceType: 'PERSON', tmdbId: 525 },
+    { provider: 'addon', addonId: 'community.lelibrary.dev', catalogId: 'torbox-movies-short', type: 'movie', genre: '' },
+    { provider: 'addon', addonId: 'community.lelibrary.dev', catalogId: 'torbox-movies-long', type: 'movie', genre: '' },
+  ]);
+  assert.equal(collections[0].folders[0].catalogSources, undefined, 'facade uses the current sources shape only');
 });
 
 test('the app registers every sibling client facade route', () => {
@@ -416,7 +437,7 @@ test('StreamUp facade manifest declares every own-addon catalogue its collection
   const used = new Set();
   for (const collection of collections.body || []) {
     for (const folder of collection.folders || []) {
-      for (const source of folder.catalogSources || []) used.add(`${source.type}:${source.catalogId}`);
+      for (const source of [...(folder.sources || []), ...(folder.catalogSources || [])]) used.add(`${source.type}:${source.catalogId}`);
     }
   }
   for (const source of used) assert.ok(declared.has(source), `${source} declared on the StreamUp manifest`);
@@ -463,7 +484,7 @@ test('collections.json hydrates an old Hub with its current folders, order and c
       assert.equal(folder.tileShape, 'LANDSCAPE');
     }
     const favourites = hub.folders.find((entry) => entry.id === 'folder-lelibrary-hub-favourites');
-    assert.deepEqual(favourites.catalogSources.map((source) => source.catalogId),
+    assert.deepEqual(favourites.sources.map((source) => source.catalogId),
       ['lelibrary-user-favourites-movie', 'lelibrary-user-favourites-series']);
   } finally {
     engine.isIndexed = original;
@@ -523,6 +544,12 @@ test('collections.json renders the saved studio document and matches the manifes
   assert.ok(facade.body.catalogs.some((row) => row.id === 'lelibrary-curated-movie'));
   const facadeCollections = await invokeRoute('/:token/i/:client/collections.json', { token, client: 'streamup' });
   assert.equal(facadeCollections.status, 200);
-  assert.equal(facadeCollections.body[0].folders[0].catalogSources[0].catalogId, 'lelibrary-curated-movie');
-  assert.deepEqual(facadeCollections.body, collections.body, 'facade and plain install link serve the same folder document');
+  assert.deepEqual(facadeCollections.body[0].folders[0].sources, [{
+    provider: 'addon',
+    addonId: collections.body[0].folders[0].catalogSources[0].addonId,
+    catalogId: 'lelibrary-curated-movie',
+    type: 'movie',
+    genre: 'Trending Movies',
+  }], 'facade emits the current sources shape so sUP can cross-reference folder catalogues');
+  assert.equal(facadeCollections.body[0].folders[0].catalogSources, undefined);
 });

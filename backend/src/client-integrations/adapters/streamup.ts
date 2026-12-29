@@ -52,6 +52,25 @@ function isNoticeRow(stream: Record<string, any>): boolean {
   return false;
 }
 
+function streamUpCollections(body: any): any[] {
+  if (!Array.isArray(body)) return body;
+  return body.map((collection: any) => ({
+    ...collection,
+    folders: (Array.isArray(collection?.folders) ? collection.folders : []).map((folder: any) => {
+      const native = Array.isArray(folder?.sources) ? folder.sources : [];
+      const addon = (Array.isArray(folder?.catalogSources) ? folder.catalogSources : []).map((source: any) => ({
+        provider: 'addon',
+        addonId: String(source?.addonId || ''),
+        catalogId: String(source?.catalogId || ''),
+        type: String(source?.type || 'movie'),
+        genre: String(source?.genre || ''),
+      }));
+      const { catalogSources: _legacy, ...rest } = folder || {};
+      return { ...rest, sources: [...native, ...addon] };
+    }),
+  }));
+}
+
 function streamUpStreams(body: any): any[] {
   const streams = Array.isArray(body?.streams) ? body.streams : [];
   const out: any[] = [];
@@ -85,8 +104,12 @@ const adapter: StreamupAdapter = {
   // served as `collections.json` beside the manifest (same sibling path as
   // the plain install link); sUP renders each folder's `coverImageUrl` and
   // ignores collection-level art, and manifest catalogs carry no image.
+  // The facade emits the current `sources` shape (not legacy
+  // `catalogSources`) so sUP can cross-reference folder sources when it
+  // honours a catalogue's `showInHome: false`.
   response: ({ route, body }: StreamupResponseInput) => {
     if (route === 'stream') return { ...(body || {}), streams: streamUpStreams(body) };
+    if (route === 'collections') return streamUpCollections(body);
     if (route === 'catalog') {
       return { ...(body || {}), metas: Array.isArray(body?.metas) ? body.metas.slice(0, 250) : (body?.metas ?? []) };
     }
