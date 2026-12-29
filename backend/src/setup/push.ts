@@ -929,6 +929,7 @@ async function withHubGenreTabs(
   installToken: string,
   excludedSlugs: string[],
   filters: { hideAnime?: boolean; hideAdult?: boolean; excludeCategories?: string[] } | null = null,
+  configFallback: Record<string, unknown> | null = null,
 ): Promise<unknown[]> {
   const hasHub = collections.some((c) => (c as { id?: string })?.id === 'collection-lelibrary-hub');
   if (!hasHub) return collections;
@@ -936,8 +937,11 @@ async function withHubGenreTabs(
     if (!require('../library/engine.ts').isIndexed()) return collections;
     const setupStore = await require('./runtime.ts').getSetupStore();
     const opened = setupStore ? await setupStore.resolveByToken(installToken) : null;
-    if (!opened) return collections;
-    const scopeId = require('../providers/index.ts').getUserKey(setupStore.toEngineConfig(opened));
+    // A legacy token has no setup row to resolve; the resolved config the
+    // collections route already holds derives the same library scope.
+    const scopeId = opened
+      ? require('../providers/index.ts').getUserKey(setupStore.toEngineConfig(opened))
+      : (configFallback ? require('../providers/index.ts').getUserKey(configFallback) : '');
     if (!scopeId) return collections;
     let counts = await require('../library/genres.ts').ownedGenreCounts(scopeId);
     // Hidden categories lose their genre tab: every row inside it would be
@@ -1313,7 +1317,7 @@ export interface PushApi {
   nuvioCollectionsFromPlan: (plannedCollections: unknown, addonId: string, origin: string) => Record<string, unknown>[];
   withFranchiseCollection: typeof withFranchiseCollection;
   fetchOwnedFranchiseCollection: (loopback: string, tokenId: string, timeout?: number) => Promise<Record<string, unknown> | null>;
-  withHubGenreTabs: (collections: unknown[], installToken: string, excludedSlugs: string[], filters?: { hideAnime?: boolean; hideAdult?: boolean; excludeCategories?: string[] } | null) => Promise<unknown[]>;
+  withHubGenreTabs: (collections: unknown[], installToken: string, excludedSlugs: string[], filters?: { hideAnime?: boolean; hideAdult?: boolean; excludeCategories?: string[] } | null, config?: Record<string, unknown> | null) => Promise<unknown[]>;
   pullNuvioCollections: (token: string, profileIndex: number) => Promise<Record<string, unknown>[]>;
   writeNuvioCollections: (token: string, profileIndex: number, collections: unknown[], uuidKey: string) => Promise<void>;
   pushOptionsFromConfig: (config: Record<string, unknown> | null | undefined) => PushOptions;

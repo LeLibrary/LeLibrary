@@ -210,6 +210,23 @@ test('the manifest declares both Favourites rows for a folder that uses them', (
   assert.equal(movie.showInHome, false);
 });
 
+test('a folder-only Favourites row stays off Home even without a saved Home layout', () => {
+  const config = {
+    provider: 'torbox', torboxApiKey: 'tb-test', tmdbApiKey: 'tmdb-test',
+    __configScope: { type: 'config', uuid: UUID, tier: 'full' },
+  };
+  const manifest = getConfiguredManifest('http://localhost:7860', config, {
+    integration: 'nuvio',
+    userListRows: [
+      { catalogId: 'lelibrary-user-favourites-movie', type: 'movie', title: 'Favourites', home: false, folder: true },
+    ],
+    homeRows: [],
+  });
+  const favourites = manifest.catalogs.find((catalog) => catalog.id === 'lelibrary-user-favourites-movie');
+  assert.ok(favourites, 'folder-only favourites row is declared for its folder');
+  assert.equal(favourites.showInHome, false, 'but not listed as a standalone Home/catalogue card');
+});
+
 test('a Favourites row picked as Home is on Home, like any picked row', () => {
   const row = { enabled: true, source: { id: 'lelibrary-user-favourites-series', catalogId: 'lelibrary-user-favourites-series', type: 'series' } };
   const manifest = getConfiguredManifest('http://localhost:7860', CONFIG, {

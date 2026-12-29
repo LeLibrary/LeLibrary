@@ -115,11 +115,11 @@ test('a Nuvio setup with folder sources advertises its compact catalogue', () =>
   assert.ok(compact.extra.some((extra) => extra.name === 'genre'));
 });
 
-test('a Nuvio setup without folder sources keeps its rows and gains no compact catalogue', () => {
+test('a Nuvio setup without saved folder sources still declares the compact routes its packs use', () => {
   const config = { tmdbApiKey: 'k', provider: 'none', wizardPlatform: 'nuvio', nuvioCollectionPacks: ['discover'] };
   const manifest = getConfiguredManifest(BASE, config, { integration: 'nuvio' });
-  assert.equal(manifest.catalogs.find((row) => row.id === 'lelibrary-curated-movie'), undefined);
-  assert.ok(manifest.catalogs.some((row) => row.id === 'lib-trending_movies'));
+  assert.ok(manifest.catalogs.find((row) => row.id === 'lelibrary-curated-movie'), 'pack folders render through the compact route');
+  assert.ok(manifest.catalogs.some((row) => row.id === 'lib-trending_movies'), 'legacy pack rows stay declared');
 });
 
 test('an account-era wizard setup still collapses its pack rows into the compact routes', () => {

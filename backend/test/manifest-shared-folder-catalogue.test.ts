@@ -80,6 +80,15 @@ test('every folder source the plan pushes is still declared by the smaller manif
   for (const row of plan.homeRows) assert.ok(declared.has(`${row.source.type}:${row.source.catalogId}`), row.source.catalogId);
 });
 
+test('a legacy pack-only Nuvio manifest still declares the compact routes its folders use', () => {
+  const config = { ...KEYS, nuvioCollectionPacks: ['genres'] };
+  const m = getConfiguredManifest(BASE, config, { integration: 'nuvio' });
+  assert.ok(m.catalogs.some((c) => c.id === 'lelibrary-curated-movie'), 'compact movie route declared');
+  assert.ok(m.catalogs.some((c) => c.id === 'lelibrary-curated-series'), 'compact series route declared');
+  // Legacy pack rows stay exactly as before (additive compact routes only).
+  assert.ok(libRows(m).length > 0, 'individual pack rows still declared');
+});
+
 test('a pack source enabled in libraryCatalogs keeps its row', () => {
   const { manifest } = manifestFor(setupConfig('full', { libraryCatalogs: ['trending_series'] }), 'nuvio');
   assert.deepEqual(libRows(manifest).map((c) => c.id), ['lib-trending_series']);

@@ -403,6 +403,28 @@ test('StreamUp uses the Nuvio-dialect manifest so collections folder sources res
   assert.deepEqual(compact.extra.find((entry) => entry.name === 'genre')?.options, ['Trending Movies']);
 });
 
+test('StreamUp facade manifest declares every own-addon catalogue its collections use', async () => {
+  const token = encodeConfig({
+    provider: 'torbox', torboxApiKey: 'synthetic-tmdb', tmdbApiKey: 'synthetic-tmdb',
+    nuvioCollectionPacks: ['genres'],
+  });
+  const collections = await invokeRoute('/:token/i/:client/collections.json', { token, client: 'streamup' });
+  assert.equal(collections.status, 200);
+  const manifest = await invokeRoute('/:token/i/:client/manifest.json', { token, client: 'streamup' });
+  assert.equal(manifest.status, 200);
+  const declared = new Set((manifest.body.catalogs || []).map((row) => `${row.type}:${row.id}`));
+  const used = new Set();
+  for (const collection of collections.body || []) {
+    for (const folder of collection.folders || []) {
+      for (const source of folder.catalogSources || []) used.add(`${source.type}:${source.catalogId}`);
+    }
+  }
+  for (const source of used) assert.ok(declared.has(source), `${source} declared on the StreamUp manifest`);
+  // The owned-franchise backing catalogue is declared too (nuvio dialect),
+  // even before its folders are built, so franchise folders never open empty.
+  assert.ok(declared.has('movie:torbox-collections'), 'franchise backing catalogue declared');
+});
+
 test('collections.json hydrates an old Hub with its current folders, order and covers', async () => {
   const engine = require('../src/library/engine.ts');
   const original = engine.isIndexed;

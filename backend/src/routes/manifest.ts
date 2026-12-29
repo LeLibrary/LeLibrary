@@ -480,7 +480,8 @@ function getConfiguredManifest(baseUrl: string, config: LooseConfig = {}, { watc
         if (seenIds.has(entry.catalogId)) continue;
         seenIds.add(entry.catalogId);
         const row: LooseConfig = { id: entry.catalogId, type: favourite[1], name: 'Favourites', extra: CAT_EXTRA };
-        if (integration === 'nuvio' && homeManaged && !selectedHomeCatalogs.has(entry.catalogId)) row.showInHome = false;
+        const folderOnly = entry?.folder === true && entry?.home !== true;
+        if (integration === 'nuvio' && !selectedHomeCatalogs.has(entry.catalogId) && (homeManaged || folderOnly)) row.showInHome = false;
         catalogs.push(row);
         continue;
       }
@@ -488,7 +489,8 @@ function getConfiguredManifest(baseUrl: string, config: LooseConfig = {}, { watc
       if (!ref || ref.alias || !services[ref.provider] || seenIds.has(entry.catalogId)) continue;
       seenIds.add(entry.catalogId);
       const row: LooseConfig = { id: entry.catalogId, type: ref.type, name: userListTitle(ref, entry.title), extra: CAT_EXTRA };
-      if (integration === 'nuvio' && homeManaged && !selectedHomeCatalogs.has(entry.catalogId)) row.showInHome = false;
+      const folderOnly = entry?.folder === true && entry?.home !== true;
+      if (integration === 'nuvio' && !selectedHomeCatalogs.has(entry.catalogId) && (homeManaged || folderOnly)) row.showInHome = false;
       catalogs.push(row);
     }
   }
@@ -524,6 +526,11 @@ function getConfiguredManifest(baseUrl: string, config: LooseConfig = {}, { watc
     // it, which left every folder pointing at a catalogue the manifest did not
     // declare.
     const useCompactCuratedRoutes = integration === 'nuvio' && (config.wizard === true || folderRefs.length > 0);
+    // collections.json renders pack folders through the compact routes even
+    // for a legacy pack-only install (no wizard flag, no folder refs), so the
+    // manifest must declare them whenever a pack is selected. This is
+    // additive there: the individual lib-* rows below stay as before.
+    const declareCompactCuratedRoutes = integration === 'nuvio' && (useCompactCuratedRoutes || curatedRefs.length > 0);
     // Only an account-era wizard setup replaces its individual curated rows
     // with the compact routes. Everything else keeps the rows it always had;
     // the compact routes above are additive.
@@ -531,7 +538,7 @@ function getConfiguredManifest(baseUrl: string, config: LooseConfig = {}, { watc
     if (integration === 'stremio') {
       for (const r of folderRefs) if (r && !merged.includes(r)) merged.push(r);
       for (const r of curatedRefs) if (r && !merged.includes(r)) merged.push(r);
-    } else if (useCompactCuratedRoutes) {
+    } else if (declareCompactCuratedRoutes) {
       const defs = require('../catalog/catalogdefs.ts').catalogs;
       const curatedModule = require('../catalog/curated-collections.ts');
       const compactRefs = [...curatedRefs, ...folderRefs];

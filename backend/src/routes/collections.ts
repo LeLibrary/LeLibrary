@@ -198,12 +198,9 @@ async function handleCollectionsProfile(req: any, res: any, deps: CollectionsDep
           ...(filterState.hideAnime ? ['anime'] : []),
           ...filterState.excludeCategories,
         ];
-        const setupScope = config.__configScope?.type === 'config';
-        const withGenres = setupScope
-          ? await require('../setup/push.ts').withHubGenreTabs(
-            rawSavedCollections, req.params.token, excluded, filterState,
-          )
-          : rawSavedCollections;
+        const withGenres = await require('../setup/push.ts').withHubGenreTabs(
+          rawSavedCollections, req.params.token, excluded, filterState, config,
+        );
         const plan = compileCollectionPlan({
           collections: withGenres,
           homeRows: [],
