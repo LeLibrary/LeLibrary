@@ -88,10 +88,12 @@ Every setup ends with one thing: an install link. Keep it.
 ### When it is created
 
 Quick Look's finish screen has **Open in Stremio** (installs in one click),
-**Copy for Nuvio** (paste it into Nuvio's addons) and copy buttons for other
-apps (STRMR, Fusion, Vidi, WuPlay, StreamUp). **Check my install** reads the
-manifest and one catalogue page and tells you whether the link works and how
-many catalogues it has.
+**Copy for StreamUp** (between Stremio and Nuvio; paste the StreamUp link into
+StreamUp) and **Copy for Nuvio** (paste it into Nuvio's addons), plus copy
+buttons for other apps (STRMR, Fusion, Vidi, WuPlay). **Check my install**
+reads the manifest and one catalogue page and tells you whether the link works
+and how many catalogues it has. See [StreamUp (sUP)](STREAMUP.md) for how the
+StreamUp install, collections and folder artwork work.
 
 Settle In and Move In show a short "Creating your setup" screen, then a
 **Ready** page:
@@ -100,6 +102,10 @@ Settle In and Move In show a short "Creating your setup" screen, then a
   account you signed in with. It says which account (**Pushing to ...**);
   press **Not you?** to sign in with another.
 - **Add to Stremio** opens the install link in Stremio or copies it.
+- **StreamUp** copies the StreamUp install link (between Stremio and Jellyfin).
+  It uses the same setup in folder form inside StreamUp; see
+  [StreamUp (sUP)](STREAMUP.md).
+- **Jellyfin** holds the plugin repository link.
 - **More players** holds the other apps, sharing (Move In) and **Manual
   setup**: the install link, the collections file, **Clear cached data** and
   **Revoke and regenerate** (see [If your install link leaks](#if-your-install-link-leaks)).
@@ -829,6 +835,21 @@ Settle In and Move In also include a **Nuvio library** block with an
 The choice is written to the Nuvio profile you selected when you press the
 setup's push button, and Nuvio applies it on its next sync. It is also available
 from the edit page.
+
+## StreamUp (sUP)
+
+Use the **StreamUp** card on the finish screens (Quick Look: between Stremio
+and Nuvio; Settle In/Move In: between Stremio and Jellyfin). It copies the
+StreamUp install link, which ends in `/i/streamup/manifest.json`. Install only
+that link in StreamUp — installing both the plain and StreamUp links can show
+duplicate collection cards.
+
+Your collections and folders appear in StreamUp as they do in Nuvio's
+Collections view, with your folder covers. Catalogues that only back a folder
+(for example Short & Sweet and Long Watch inside Short or Long) stay declared
+so the folder loads, but do not get their own cards. The technical contract
+(endpoints, manifest and collections shapes, artwork and verification steps)
+is in [STREAMUP.md](STREAMUP.md).
 
 ## Finding a setup again
 
