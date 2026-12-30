@@ -54,9 +54,9 @@ function isNoticeRow(stream: Record<string, any>): boolean {
 
 function streamUpCollections(body: any): any[] {
   if (!Array.isArray(body)) return body;
-  return body.map((collection: any) => ({
-    ...collection,
-    folders: (Array.isArray(collection?.folders) ? collection.folders : []).map((folder: any) => {
+  const out: any[] = [];
+  for (const collection of body) {
+    const folders = (Array.isArray(collection?.folders) ? collection.folders : []).map((folder: any, index: number) => {
       const native = Array.isArray(folder?.sources) ? folder.sources : [];
       const addon = (Array.isArray(folder?.catalogSources) ? folder.catalogSources : []).map((source: any) => ({
         provider: 'addon',
@@ -66,9 +66,26 @@ function streamUpCollections(body: any): any[] {
         genre: String(source?.genre || ''),
       }));
       const { catalogSources: _legacy, ...rest } = folder || {};
-      return { ...rest, sources: [...native, ...addon] };
-    }),
-  }));
+      return { ...rest, id: String(folder?.id || `folder-${index}`), sources: [...native, ...addon] };
+    });
+    // sUP groups a collection into one Home card. The operator wants the Hub
+    // folders themselves out on Home, so the facade splits just the Hub into
+    // one single-folder collection per folder (same covers and per-source
+    // tabs inside each folder); every other collection stays grouped.
+    if (collection?.id === 'collection-lelibrary-hub' && folders.length > 1) {
+      for (const folder of folders) {
+        out.push({
+          ...collection,
+          id: `${collection.id}--${folder.id}`,
+          title: String(folder.title || collection.title || 'LeLibrary'),
+          folders: [folder],
+        });
+      }
+    } else {
+      out.push({ ...collection, folders });
+    }
+  }
+  return out;
 }
 
 function streamUpStreams(body: any): any[] {
@@ -106,7 +123,9 @@ const adapter: StreamupAdapter = {
   // ignores collection-level art, and manifest catalogs carry no image.
   // The facade emits the current `sources` shape (not legacy
   // `catalogSources`) so sUP can cross-reference folder sources when it
-  // honours a catalogue's `showInHome: false`.
+  // honours a catalogue's `showInHome: false`. It also splits the Hub into
+  // one collection per folder so each folder gets its own Home card in sUP;
+  // the plain/Nuvio document keeps the single grouped Hub.
   response: ({ route, body }: StreamupResponseInput) => {
     if (route === 'stream') return { ...(body || {}), streams: streamUpStreams(body) };
     if (route === 'collections') return streamUpCollections(body);

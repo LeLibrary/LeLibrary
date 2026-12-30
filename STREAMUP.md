@@ -88,6 +88,15 @@ On the StreamUp facade, folder addon sources use the current `sources` shape
 }
 ```
 
+The facade also splits just the Hub collection into one single-folder
+collection per folder (ids like
+`collection-lelibrary-hub--folder-lelibrary-hub-movies`, titled by the folder),
+so each Hub folder gets its own Home card in StreamUp. The plain/Nuvio
+document keeps the single grouped Hub, and other collections keep their
+grouping on every client. Multi-source folders (Short or Long, Genres, By
+Decade, World Cinema, Favourites, sleeves such as Recently Added) stay one
+folder with one tab per source inside it.
+
 Native TMDB/Trakt sources, when present, stay in `sources` unchanged.
 
 Artwork rules:
@@ -120,8 +129,8 @@ Artwork rules:
 3. Open the sibling `collections.json`: check each folder's `sources`, covers
    and tab expansion (Genres/By Decade/World Cinema carry one source per
    `genre`).
-4. Open the Hub collection in StreamUp: each folder is one tile using its
-   cover; multi-source folders expose one tab per source (labelled by
+4. Check Home in StreamUp: each Hub folder has its own card. Open one folder
+   collection and confirm its cover and per-source tabs (labelled by
    `source.genre`, otherwise the catalogue name).
 5. Fetch one backing catalogue directly (for example
    `torbox-movies-long`, or a genres catalogue with a `genre=` extra) to

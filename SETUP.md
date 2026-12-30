@@ -845,11 +845,12 @@ that link in StreamUp — installing both the plain and StreamUp links can show
 duplicate collection cards.
 
 Your collections and folders appear in StreamUp as they do in Nuvio's
-Collections view, with your folder covers. Catalogues that only back a folder
-(for example Short & Sweet and Long Watch inside Short or Long) stay declared
-so the folder loads, but do not get their own cards. The technical contract
-(endpoints, manifest and collections shapes, artwork and verification steps)
-is in [STREAMUP.md](STREAMUP.md).
+Collections view, with your folder covers. On StreamUp, each Hub folder gets
+its own card on Home instead of being grouped under one LeLibrary card.
+Catalogues that only back a folder (for example Short & Sweet and Long Watch
+inside Short or Long) stay declared so the folder loads, but do not get their
+own cards. The technical contract (endpoints, manifest and collections
+shapes, artwork and verification steps) is in [STREAMUP.md](STREAMUP.md).
 
 ## Finding a setup again
 

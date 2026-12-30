@@ -147,6 +147,9 @@ test('StreamUp policy and response rules match the sUP developer kit limits', ()
     body: [{
       id: 'collection-lelibrary-hub', title: 'LeLibrary',
       folders: [{
+        id: 'folder-movies', title: 'Movies',
+        catalogSources: [{ addonId: 'community.lelibrary.dev', catalogId: 'torbox-movies', type: 'movie', genre: '' }],
+      }, {
         id: 'folder-length', title: 'Short or Long',
         catalogSources: [
           { addonId: 'community.lelibrary.dev', catalogId: 'torbox-movies-short', type: 'movie', genre: '' },
@@ -154,14 +157,30 @@ test('StreamUp policy and response rules match the sUP developer kit limits', ()
         ],
         sources: [{ provider: 'tmdb', tmdbSourceType: 'PERSON', tmdbId: 525 }],
       }],
+    }, {
+      id: 'collection-pack', title: 'Pack',
+      folders: [
+        { id: 'folder-one', title: 'One', catalogSources: [{ addonId: 'community.lelibrary.dev', catalogId: 'lib-one', type: 'movie', genre: '' }] },
+        { id: 'folder-two', title: 'Two', catalogSources: [{ addonId: 'community.lelibrary.dev', catalogId: 'lib-two', type: 'movie', genre: '' }] },
+      ],
     }],
   });
-  assert.deepEqual(collections[0].folders[0].sources, [
+  // The Hub is split one collection per folder so sUP shows each folder as its
+  // own Home card; other collections keep their grouping.
+  assert.deepEqual(collections.map((collection) => collection.id), [
+    'collection-lelibrary-hub--folder-movies',
+    'collection-lelibrary-hub--folder-length',
+    'collection-pack',
+  ]);
+  assert.deepEqual(collections.slice(0, 2).map((collection) => collection.title), ['Movies', 'Short or Long']);
+  assert.deepEqual(collections.slice(0, 2).map((collection) => collection.folders.length), [1, 1]);
+  assert.deepEqual(collections[1].folders[0].sources, [
     { provider: 'tmdb', tmdbSourceType: 'PERSON', tmdbId: 525 },
     { provider: 'addon', addonId: 'community.lelibrary.dev', catalogId: 'torbox-movies-short', type: 'movie', genre: '' },
     { provider: 'addon', addonId: 'community.lelibrary.dev', catalogId: 'torbox-movies-long', type: 'movie', genre: '' },
   ]);
-  assert.equal(collections[0].folders[0].catalogSources, undefined, 'facade uses the current sources shape only');
+  assert.equal(collections[1].folders[0].catalogSources, undefined, 'facade uses the current sources shape only');
+  assert.equal(collections[2].folders.length, 2, 'non-Hub collections stay grouped');
 });
 
 test('the app registers every sibling client facade route', () => {
@@ -464,9 +483,13 @@ test('collections.json hydrates an old Hub with its current folders, order and c
     assert.ok(token.length <= 2048, 'legacy token stays decodable');
     const facade = await invokeRoute('/:token/i/:client/collections.json', { token, client: 'streamup' });
     assert.equal(facade.status, 200);
-    const hub = facade.body.find((collection) => collection.id === 'collection-lelibrary-hub');
-    assert.ok(hub, 'the saved Hub is served');
-    assert.deepEqual(hub.folders.map((folder) => folder.id), [
+    // The facade splits the Hub into one collection per folder (for Home),
+    // while the plain document stays one grouped Hub collection.
+    const hubCollections = facade.body.filter((collection) => collection.id.startsWith('collection-lelibrary-hub--'));
+    assert.ok(hubCollections.length > 1, 'the saved Hub is served split per folder on the facade');
+    assert.ok(hubCollections.every((collection) => collection.folders.length === 1));
+    const hubFolders = hubCollections.map((collection) => collection.folders[0]);
+    assert.deepEqual(hubFolders.map((folder) => folder.id), [
       'folder-lelibrary-hub-movies', 'folder-lelibrary-hub-shows', 'folder-lelibrary-hub-anime',
       'folder-lelibrary-hub-favourites', 'folder-lelibrary-hub-new', 'folder-lelibrary-hub-added',
       'folder-lelibrary-hub-top', 'folder-lelibrary-hub-4k', 'folder-lelibrary-hub-hdr',
@@ -477,13 +500,13 @@ test('collections.json hydrates an old Hub with its current folders, order and c
       ['folder-lelibrary-hub-top', 'top'],
       ['folder-lelibrary-hub-added', 'added'],
     ]) {
-      const folder = hub.folders.find((entry) => entry.id === id);
+      const folder = hubFolders.find((entry) => entry.id === id);
       assert.equal(folder.coverImageUrl, `https://dev.example.invalid/collection-assets/collections/covers/lelibrary-hub-${stem}-v3.jpg?v=3`);
       assert.equal(folder.heroBackdropUrl, folder.coverImageUrl);
       assert.match(folder.focusGifUrl, new RegExp(`lelibrary-hub-${stem}-focus-v3\\.gif\\?v=3$`));
       assert.equal(folder.tileShape, 'LANDSCAPE');
     }
-    const favourites = hub.folders.find((entry) => entry.id === 'folder-lelibrary-hub-favourites');
+    const favourites = hubFolders.find((entry) => entry.id === 'folder-lelibrary-hub-favourites');
     assert.deepEqual(favourites.sources.map((source) => source.catalogId),
       ['lelibrary-user-favourites-movie', 'lelibrary-user-favourites-series']);
   } finally {
