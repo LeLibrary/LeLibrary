@@ -42,7 +42,7 @@ describe('Ready page', () => {
     // Stremio stays outside the fold.
     expect(html.indexOf('Add to Stremio')).toBeLessThan(fold);
     // StreamUp gets its own card between Stremio and Jellyfin, outside the fold.
-    const streamup = html.indexOf('aria-label="StreamUp manifest URL"');
+    const streamup = html.indexOf('aria-label="Copy StreamUp manifest"');
     expect(streamup).toBeGreaterThan(html.indexOf('Add to Stremio'));
     expect(streamup).toBeLessThan(html.indexOf('Jellyfin'));
     expect(streamup).toBeLessThan(fold);

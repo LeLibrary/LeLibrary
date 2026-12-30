@@ -110,14 +110,14 @@ describe('publish panel', () => {
   it('puts StreamUp between Stremio and Jellyfin, outside More players', () => {
     const html = render();
     const stremio = html.indexOf('Add to Stremio');
-    const streamup = html.indexOf('aria-label="StreamUp manifest URL"');
+    const streamup = html.indexOf('aria-label="Copy StreamUp manifest"');
     const jellyfin = html.indexOf('Jellyfin');
     const fold = html.indexOf('More players');
     expect(stremio).toBeGreaterThan(-1);
     expect(streamup).toBeGreaterThan(stremio);
     expect(streamup).toBeLessThan(jellyfin);
     expect(streamup).toBeLessThan(fold);
-    expect(html).toContain('/uuid.secret/i/streamup/manifest.json');
+    expect(html).not.toContain('aria-label="StreamUp manifest URL"');
   });
 
   it('renders extra actions a tier adds, beside the primary', () => {

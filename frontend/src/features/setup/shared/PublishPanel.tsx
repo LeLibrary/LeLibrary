@@ -354,24 +354,18 @@ export function PublishPanel({
         </div>
       </details>
 
-      <details className="install-option">
-        <summary>
-          <span className="install-option-icon"><img src={CLIENT_LOGOS.streamup} alt="" /></span>
-          <span><strong>StreamUp</strong><small>{clientCopy('streamup')[1]}</small></span>
-          <span className="install-option-arrow" aria-hidden="true">›</span>
-        </summary>
-        <div className="install-option-body">
-          <div className="copy-row">
-            <input readOnly value={streamUpManifest} aria-label="StreamUp manifest URL" onFocus={(event) => event.target.select()} />
-            <button
-              type="button" className="created-copy-btn" aria-label="Copy StreamUp manifest"
-              onClick={() => void copy(streamUpManifest, 'streamup', 'StreamUp manifest copied')}
-            >
-              {copied === 'streamup' ? 'Copied ✓' : 'Copy'}
-            </button>
-          </div>
-        </div>
-      </details>
+      <button
+        type="button" className="client-integration-row"
+        aria-label="Copy StreamUp manifest"
+        onClick={() => void copy(streamUpManifest, 'streamup', 'StreamUp manifest copied')}
+      >
+        <span className="client-integration-icon"><img src={CLIENT_LOGOS.streamup} alt="" /></span>
+        <span className="client-integration-copy">
+          <span className="client-integration-title"><strong data-i18n-preserve>StreamUp</strong></span>
+          <small>{clientCopy('streamup')[1]}</small>
+        </span>
+        <b aria-hidden="true">{copied === 'streamup' ? '✓' : '›'}</b>
+      </button>
 
           <details className="install-option">
             <summary>
